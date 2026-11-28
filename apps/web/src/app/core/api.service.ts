@@ -482,14 +482,20 @@ export class ApiService {
 
   payShopSubscription(
     token: string,
-    input: { plan: 'monthly' | 'yearly'; email: string; callbackUrl?: string },
+    input: {
+      plan: 'monthly' | 'yearly';
+      method?: 'cash' | 'squad';
+      email?: string;
+      callbackUrl?: string;
+    },
   ) {
     return this.http.post<{
       data: Shop;
       meta: {
-        checkoutUrl: string;
+        method?: 'cash' | 'squad';
+        checkoutUrl?: string;
         transactionRef: string;
-        publicKey: string;
+        publicKey?: string;
         amountNaira: number;
         plan: string;
       };

@@ -3,9 +3,11 @@ import { Component, DoCheck, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
+import { SelectButtonModule } from 'primeng/selectbutton';
 import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../core/api.service';
 import { Review, StallPlanOption } from '../../core/models';
@@ -38,15 +40,20 @@ const NIGERIAN_BANKS = [
   { name: 'Zenith Bank', code: '057' },
 ] as const;
 
+type SettingsTab = 'visibility' | 'plan' | 'details' | 'photo' | 'bank' | 'reviews';
+type PayMethod = 'cash' | 'squad';
+
 @Component({
   selector: 'app-dash-shop',
   imports: [
     FormsModule,
     DecimalPipe,
     ButtonModule,
+    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
+    SelectButtonModule,
     TagModule,
     PhotoComponent,
     FieldComponent,
@@ -65,6 +72,21 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     name: bank.name,
   }));
 
+  readonly tabs: { id: SettingsTab; label: string }[] = [
+    { id: 'visibility', label: 'Visibility' },
+    { id: 'plan', label: 'Plan' },
+    { id: 'details', label: 'Details' },
+    { id: 'photo', label: 'Photo' },
+    { id: 'bank', label: 'Settlement' },
+    { id: 'reviews', label: 'Reviews' },
+  ];
+
+  readonly payMethods: { id: PayMethod; label: string }[] = [
+    { id: 'cash', label: 'Cash' },
+    { id: 'squad', label: 'Squad' },
+  ];
+
+  tab: SettingsTab = 'visibility';
   name = '';
   spot = '';
   bankCode = '';
@@ -75,6 +97,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   reviews: Review[] = [];
   plans: StallPlanOption[] = [];
   payPlan: 'monthly' | 'yearly' = 'monthly';
+  payMethod: PayMethod = 'cash';
   payEmail = '';
 
   error = '';
@@ -85,6 +108,9 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   busyCover = false;
   busyOpen = false;
   busySub = false;
+
+  resetOpen = false;
+  cashOpen = false;
 
   private seededFor = '';
   private reviewsFor = '';
@@ -103,11 +129,13 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     this.route.queryParamMap.subscribe((params) => {
       const sub = params.get('sub');
       if (!sub || this.subHandled) return;
+      this.tab = 'plan';
       if (sub === 'paid') {
         this.subHandled = true;
+        this.payMethod = 'squad';
         this.verifySubscriptionPay();
       } else if (sub === 'pay') {
-        this.note = 'Finish paying your stall plan below so the shelf can stay on campus.';
+        this.note = 'Finish your stall plan so the shelf can stay on campus.';
       }
     });
   }
@@ -163,6 +191,10 @@ export class DashShopComponent implements DoCheck, OnDestroy {
 
   get payLabel() {
     const amount = this.selectedPayPlan?.amountNaira;
+    if (this.payMethod === 'cash') {
+      if (amount == null) return 'Confirm cash payment';
+      return `Confirm cash ₦${amount.toLocaleString('en-NG')}`;
+    }
     if (amount == null) return 'Pay with Squad';
     return `Pay ₦${amount.toLocaleString('en-NG')} with Squad`;
   }
@@ -223,16 +255,20 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     });
   }
 
-  resetSetup() {
+  askResetSetup() {
+    this.resetOpen = true;
+  }
+
+  confirmResetSetup() {
     const token = this.stall.token;
     if (!token) return;
-    if (!confirm('Hide the stall from the market for another 24 hours?')) return;
     this.busyOpen = true;
     this.error = '';
     this.note = '';
     this.api.resetMyShopSetup(token).subscribe({
       next: (response) => {
         this.busyOpen = false;
+        this.resetOpen = false;
         this.note = response.meta?.detail || 'Setup window reset.';
         this.seededFor = '';
         this.stall.load();
@@ -345,7 +381,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
       .subscribe({
         next: () => {
           this.busyBank = false;
-          this.note = 'Settlement account saved. Connect Squad to receive digital payments.';
+          this.note = 'Settlement account saved.';
           this.seededFor = '';
           this.stall.load();
         },
@@ -384,33 +420,65 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     });
   }
 
+  startPay() {
+    if (this.payMethod === 'cash') {
+      this.cashOpen = true;
+      return;
+    }
+    this.paySubscription();
+  }
+
+  confirmCashPay() {
+    this.cashOpen = false;
+    this.paySubscription();
+  }
+
   paySubscription() {
     const token = this.stall.token;
     if (!token || !this.stall.shop) return;
-    const email = this.payEmail.trim();
-    if (!email) {
-      this.error = 'Enter a real email for the Squad receipt.';
-      return;
+
+    if (this.payMethod === 'squad') {
+      const email = this.payEmail.trim();
+      if (!email) {
+        this.error = 'Enter a real email for the Squad receipt.';
+        return;
+      }
     }
+
     this.busySub = true;
     this.error = '';
     this.note = '';
     const callbackUrl = `${window.location.origin}/dashboard/settings?sub=paid`;
-    this.api.payShopSubscription(token, { plan: this.payPlan, email, callbackUrl }).subscribe({
-      next: (response) => {
-        const url = response.meta?.checkoutUrl;
-        if (url) {
-          window.location.href = url;
-          return;
-        }
-        this.busySub = false;
-        this.error = 'Squad did not return a checkout link. Check Admin → Squad settings.';
-      },
-      error: (err) => {
-        this.busySub = false;
-        this.error = err?.error?.error?.message || 'Could not start stall plan payment.';
-      },
-    });
+    this.api
+      .payShopSubscription(token, {
+        plan: this.payPlan,
+        method: this.payMethod,
+        ...(this.payMethod === 'squad'
+          ? { email: this.payEmail.trim(), callbackUrl }
+          : {}),
+      })
+      .subscribe({
+        next: (response) => {
+          if (this.payMethod === 'cash') {
+            this.busySub = false;
+            this.note = 'Cash plan recorded — subscription is active.';
+            this.seededFor = '';
+            this.stall.load();
+            return;
+          }
+          const url = response.meta?.checkoutUrl;
+          if (url) {
+            window.location.href = url;
+            return;
+          }
+          this.busySub = false;
+          this.error = 'Squad did not return a checkout link. Use Cash for now, or check Admin → Squad settings.';
+        },
+        error: (err) => {
+          this.busySub = false;
+          this.error = err?.error?.error?.message || 'Could not start stall plan payment.';
+        },
+      });
   }
 
   verifySubscriptionPay() {

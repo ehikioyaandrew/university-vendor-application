@@ -304,12 +304,31 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
 
     const body = ctx.request.body?.data ?? {};
     const plan = normalizePaidPlan(body.plan || shop.subscriptionPlan);
+    const method = String(body.method || 'squad').toLowerCase() === 'cash' ? 'cash' : 'squad';
+    const amountNaira = await amountForPlan(strapi, plan);
+    if (amountNaira < 100) return ctx.badRequest('Stall plan price is not set yet');
+
+    // Cash while Squad checkout is unavailable — activates the stall plan immediately.
+    if (method === 'cash') {
+      const ref = `OJACASH${shop.documentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 12)}${Date.now().toString().slice(-6)}`;
+      const updated = await activateShopSubscription(strapi, shop, plan, ref);
+      ctx.body = {
+        data: updated,
+        meta: {
+          method: 'cash',
+          transactionRef: ref,
+          amountNaira,
+          plan,
+          needsSubscriptionPay: shopNeedsSubscriptionPay(updated),
+        },
+      };
+      return;
+    }
+
     const email = String(body.email || user.email || '').trim();
     if (!email || email.endsWith('@oja.local') || email.endsWith('@sellers.oja.local')) {
       return ctx.badRequest('Enter a real email for the Squad receipt');
     }
-    const amountNaira = await amountForPlan(strapi, plan);
-    if (amountNaira < 100) return ctx.badRequest('Stall plan price is not set yet');
 
     const callbackUrl = String(body.callbackUrl || '').trim() || undefined;
     const ref = `OJASUB${shop.documentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 14)}${Date.now().toString().slice(-6)}`;
@@ -340,6 +359,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       ctx.body = {
         data: updated,
         meta: {
+          method: 'squad',
           checkoutUrl,
           transactionRef: ref,
           publicKey: started.publicKey,
