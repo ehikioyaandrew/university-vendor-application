@@ -24,27 +24,35 @@ const deniedTypes = [
 ];
 
 const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin => {
-  const smtpHost = env('SMTP_HOST', '');
-  const email = smtpHost
+  const smtpHost = env('SMTP_HOST', '').trim();
+  const defaultFrom = env('SMTP_FROM', 'Oja <noreply@oja.local>');
+  const defaultReplyTo = env('SMTP_REPLY_TO', defaultFrom);
+
+  // Always set settings.defaultFrom — Strapi admin Email page crashes if settings is missing.
+  const emailConfig = smtpHost
     ? {
-        config: {
-          provider: 'nodemailer',
-          providerOptions: {
-            host: smtpHost,
-            port: env.int('SMTP_PORT', 587),
-            secure: env.bool('SMTP_SECURE', false),
-            auth: {
-              user: env('SMTP_USERNAME'),
-              pass: env('SMTP_PASSWORD'),
-            },
-          },
-          settings: {
-            defaultFrom: env('SMTP_FROM', 'Oja <noreply@oja.local>'),
-            defaultReplyTo: env('SMTP_REPLY_TO', env('SMTP_FROM', 'noreply@oja.local')),
+        provider: 'nodemailer',
+        providerOptions: {
+          host: smtpHost,
+          port: env.int('SMTP_PORT', 587),
+          secure: env.bool('SMTP_SECURE', false),
+          auth: {
+            user: env('SMTP_USERNAME'),
+            pass: env('SMTP_PASSWORD'),
           },
         },
+        settings: {
+          defaultFrom,
+          defaultReplyTo,
+        },
       }
-    : undefined;
+    : {
+        provider: 'sendmail',
+        settings: {
+          defaultFrom,
+          defaultReplyTo,
+        },
+      };
 
   return {
     'users-permissions': {
@@ -63,7 +71,9 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
         },
       },
     },
-    ...(email ? { email } : {}),
+    email: {
+      config: emailConfig,
+    },
   };
 };
 
