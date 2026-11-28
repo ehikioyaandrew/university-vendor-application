@@ -55,12 +55,11 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
       };
 
   return {
+    // legacy-support: Angular stores the JWT; refresh+httpOnly cookies break behind
+    // CloudFront→EC2 HTTP ("Cannot send secure cookie over unencrypted connection").
     'users-permissions': {
       config: {
-        jwtManagement: 'refresh',
-        sessions: {
-          httpOnly: true,
-        },
+        jwtManagement: 'legacy-support',
       },
     },
     upload: {
