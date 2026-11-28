@@ -154,7 +154,7 @@
               <p-button icon="pi pi-replay" label="Restore" size="small" severity="success" [outlined]="true" [disabled]="busy" (onClick)="restore(row)" />
             }
             <p-button icon="pi pi-send" label="Remind" size="small" severity="secondary" [outlined]="true" [disabled]="busy" (onClick)="remind(row)" />
-            <a class="peek-link" [routerLink]="['/admin/peek', row.documentId]">Peek</a>
+            <a class="peek-link" [routerLink]="['/ops/peek', row.documentId]">Peek</a>
             @if (row.shelf === 'opening') {
               <p-button icon="pi pi-bolt" label="Force live" size="small" [text]="true" [disabled]="busy" (onClick)="forceLive(row)" />
               <p-button label="+1d setup" size="small" [text]="true" [disabled]="busy" (onClick)="extendSetup(row, 1)" />

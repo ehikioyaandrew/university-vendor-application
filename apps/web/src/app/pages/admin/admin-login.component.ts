@@ -31,7 +31,7 @@ export class AdminLoginComponent {
       next: (auth) => {
         this.session.save(auth.jwt, auth.user);
         this.busy = false;
-        this.router.navigateByUrl('/admin');
+        this.router.navigateByUrl('/ops');
       },
       error: () => {
         this.busy = false;

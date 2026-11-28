@@ -34,9 +34,9 @@ export const routes: Routes = [
   { path: 'shops/:id', component: StoreComponent },
   { path: 'cart', component: CartComponent },
   { path: 'orders', component: BuyerOrdersComponent },
-  { path: 'admin/login', component: AdminLoginComponent },
+  { path: 'ops/login', component: AdminLoginComponent },
   {
-    path: 'admin',
+    path: 'ops',
     component: AdminShellComponent,
     children: [
       { path: '', component: AdminHomeComponent },

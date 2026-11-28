@@ -7,7 +7,7 @@
     </div>
   </ng-template>
   <ng-template pTemplate="end">
-    <a routerLink="/admin" class="back">← Stall ledger</a>
+    <a routerLink="/ops" class="back">← Stall ledger</a>
     <p-selectbutton [options]="ranges" optionLabel="label" optionValue="id" [ngModel]="range" (ngModelChange)="setRange($event)" />
   </ng-template>
 </p-toolbar>

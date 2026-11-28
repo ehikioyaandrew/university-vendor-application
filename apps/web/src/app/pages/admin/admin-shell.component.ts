@@ -28,6 +28,6 @@ export class AdminShellComponent {
 
   logout() {
     this.session.clear();
-    this.router.navigateByUrl('/admin/login');
+    this.router.navigateByUrl('/ops/login');
   }
 }
