@@ -4,7 +4,7 @@ export interface BookOrder {
   buyerName: string;
   amount: number;
   status: string;
-  paymentMethod?: 'cash' | 'transfer' | null;
+  paymentMethod?: 'cash' | 'transfer' | 'squad' | null;
   quantity?: number | null;
   paidAt?: string | number | Date | null;
   createdAt?: string | number | Date | null;
@@ -86,10 +86,20 @@ export function buildBook(orders: BookOrder[], range: SalesRange, now = new Date
   const sum = (rows: BookOrder[]) => rows.reduce((total, order) => total + Number(order.amount || 0), 0);
   const cashRows = taken.filter((order) => order.paymentMethod === 'cash');
   const transferRows = taken.filter((order) => order.paymentMethod === 'transfer');
+  const squadRows = taken.filter((order) => order.paymentMethod === 'squad');
   const made = sum(taken);
   const cash = sum(cashRows);
   const transfer = sum(transferRows);
-  const owing = sum(orders.filter((order) => order.status === 'owed'));
+  const squad = sum(squadRows);
+  const owing = sum(
+    orders.filter(
+      (order) =>
+        order.status !== 'cancelled' &&
+        order.status !== 'collected' &&
+        !order.paymentMethod &&
+        (order.status === 'owed' || !received(order)),
+    ),
+  );
   const items = new Map<string, { name: string; quantity: number; amount: number }>();
   for (const order of taken) {
     const name = order.product?.name || 'Custom sale';
@@ -113,7 +123,8 @@ export function buildBook(orders: BookOrder[], range: SalesRange, now = new Date
     made,
     cash,
     transfer,
-    unmarked: made - cash - transfer,
+    squad,
+    unmarked: made - cash - transfer - squad,
     owing,
     salesCount: taken.length,
     items: [...items.values()].sort((a, b) => b.amount - a.amount),
@@ -123,7 +134,7 @@ export function buildBook(orders: BookOrder[], range: SalesRange, now = new Date
       item: order.product?.name || 'Custom sale',
       quantity: Number(order.quantity || 1),
       amount: Number(order.amount || 0),
-      paymentMethod: order.paymentMethod ?? null,
+      paymentMethod: (order.paymentMethod as 'cash' | 'transfer' | 'squad' | null) ?? null,
       status: order.status,
     })),
   };

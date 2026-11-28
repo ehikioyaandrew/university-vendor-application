@@ -1,29 +1,144 @@
 <app-header />
-<main class="mx-auto grid w-[min(1180px,calc(100%-2rem))] items-start gap-[18px] py-[18px] pb-10 lg:grid-cols-[220px_1fr]">
-  <aside>
-    <p>Category</p>
-    <button type="button" [class.on]="!categoryId" (click)="categoryId = ''">All</button>
-    @for (category of categories; track category.documentId) {
-      <button type="button" [class.on]="categoryId === category.documentId" (click)="categoryId = category.documentId">
-        {{ category.name }}
-      </button>
-    }
-    <p>Campus</p>
-    <button type="button" [class.on]="!universityId" (click)="universityId = ''">Every campus</button>
+<div class="shell">
+  <app-market-hero [products]="heroProducts" />
+
+  <div class="finder">
+    <form class="search" (ngSubmit)="applySearch()">
+      <i class="pi pi-search"></i>
+      <input
+        pInputText
+        name="q"
+        [(ngModel)]="searchDraft"
+        placeholder="Search items, stalls, spots…"
+        aria-label="Search market"
+      />
+      <button type="submit">Search</button>
+    </form>
+    <p>
+      Browse {{ campusLabel }}
+      @if (categoryId) { · {{ title }} }
+      · shareable filters in the URL.
+      @if (query || categoryId || universityId) {
+        <button type="button" class="clear" (click)="clearFilters()">Clear filters</button>
+      }
+    </p>
+  </div>
+
+  <app-category-chips [categories]="categories" [selected]="categoryId" (selectedChange)="setCategory($event)" />
+
+  <div class="campus-row">
+    <span>Campus</span>
+    <button type="button" class="chip" [class.on]="!universityId" (click)="setCampus('')">Every campus</button>
     @for (campus of universities; track campus.documentId) {
-      <button type="button" [class.on]="universityId === campus.documentId" (click)="universityId = campus.documentId">
+      <button
+        type="button"
+        class="chip"
+        [class.on]="universityId === campus.documentId"
+        (click)="setCampus(campus.documentId)"
+      >
         {{ campus.name }}
       </button>
     }
-  </aside>
-  <section>
-    <div class="section">{{ title }} <span>{{ shown.length }} items</span></div>
+  </div>
+
+  @if (incomingStalls.length) {
+    <div class="section head">
+      <span>Incoming stalls <em>{{ incomingStalls.length }}</em></span>
+      <span class="muted">Almost on the shelf</span>
+    </div>
+    <div class="incoming" aria-live="polite">
+      @for (shop of incomingStalls; track shop.documentId; let i = $index) {
+        <article class="incoming-card" [style.--i]="i">
+          <div class="incoming-rail" aria-hidden="true">
+            <span class="pulse"></span>
+            <span class="pulse delay"></span>
+          </div>
+          <div class="incoming-body">
+            <span class="badge">Coming live</span>
+            <strong>{{ shop.name }}</strong>
+            <p>{{ shop.university?.name || 'Campus' }} · {{ shop.spot || 'Spot TBA' }}</p>
+            @if (shop.opensAt) {
+              <app-countdown
+                [opensAt]="shop.opensAt"
+                [startedAt]="shop.createdAt ?? ''"
+                [shopName]="shop.name"
+                audience="campus"
+                [compact]="true"
+              />
+            } @else {
+              <p class="hint">Oja is clearing this stall for campus.</p>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  @if (liveStalls.length) {
+    <div class="section head">
+      <span>Open stalls <em>{{ liveStalls.length }}</em></span>
+      <span class="muted">{{ campusLabel }}</span>
+    </div>
+    <div class="stalls">
+      @for (shop of liveStalls; track shop.documentId) {
+        <a class="stall" [routerLink]="['/shops', shop.documentId]">
+          <strong>{{ shop.name }}</strong>
+          <p>{{ shop.university?.name || 'Campus' }} · {{ shop.spot }}</p>
+        </a>
+      }
+    </div>
+  }
+
+  @if (opening.length) {
+    <div class="section">Opening soon <span>{{ opening.length }}</span></div>
+    <div class="opening">
+      @for (shop of opening; track shop.documentId) {
+        <a class="soon" [routerLink]="['/shops', shop.documentId]">
+          <app-countdown
+            [opensAt]="shop.opensAt ?? ''"
+            [startedAt]="shop.createdAt ?? ''"
+            [shopName]="shop.name"
+            audience="campus"
+            [compact]="true"
+          />
+          <p>{{ shop.university?.name }} · {{ shop.spot }}</p>
+        </a>
+      }
+    </div>
+  }
+
+  @if (picks.length) {
+    <div class="section head">
+      <span>Campus picks</span>
+      <span class="muted">From live stalls</span>
+    </div>
+    <div class="grid picks">
+      @for (item of picks; track item.documentId) {
+        <app-product-card [product]="item" />
+      }
+    </div>
+  }
+
+  <div class="section head">
+    <span>{{ title }} <em>{{ shown.length }} items</em></span>
+    <p-select
+      [options]="sortOptions"
+      optionLabel="label"
+      optionValue="value"
+      [ngModel]="sort"
+      (ngModelChange)="setSort($event)"
+      placeholder="Sort"
+    />
+  </div>
+  @if (loading) {
+    <p class="empty">Loading campus shelves…</p>
+  } @else {
     <div class="grid">
       @for (item of shown; track item.documentId) {
         <app-product-card [product]="item" />
       } @empty {
-        <p class="empty">Nothing in this filter yet.</p>
+        <p class="empty">Nothing in this filter yet. Try another campus, category, or search.</p>
       }
     </div>
-  </section>
-</main>
+  }
+</div>

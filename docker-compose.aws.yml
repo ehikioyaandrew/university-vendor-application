@@ -1,0 +1,36 @@
+# Local smoke-test of the same images App Runner / ECS will run.
+# Requires built env files; not for production secrets in git.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: oja
+      POSTGRES_PASSWORD: oja
+      POSTGRES_DB: oja
+    ports:
+      - "5432:5432"
+    volumes:
+      - oja_pg:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ./apps/api
+    ports:
+      - "1337:1337"
+    env_file:
+      - ./apps/api/.env.staging
+    depends_on:
+      - postgres
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        ANGULAR_CONFIGURATION: staging
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  oja_pg:

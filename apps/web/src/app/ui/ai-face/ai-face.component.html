@@ -1,0 +1,13 @@
+<span
+  class="face"
+  [class.busy]="busy"
+  [class.sm]="size === 'sm'"
+  [class.lg]="size === 'lg'"
+  [style.--face]="color"
+  [attr.aria-label]="name"
+>
+  <span class="glow"></span>
+  <span class="emoji">{{ emoji }}</span>
+  <span class="eye left"></span>
+  <span class="eye right"></span>
+</span>

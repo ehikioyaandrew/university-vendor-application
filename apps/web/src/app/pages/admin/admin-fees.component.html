@@ -1,0 +1,93 @@
+<p-toolbar styleClass="head-bar">
+  <ng-template pTemplate="start">
+    <div class="title-block">
+      <p class="eyebrow">Platform take</p>
+      <h1>Fee ledger</h1>
+      <p class="muted">{{ ledger?.span || 'Loading…' }} · all-in {{ ledger?.feePercent || 8 }}% on Squad (cash is free)</p>
+    </div>
+  </ng-template>
+  <ng-template pTemplate="end">
+    <p-selectbutton [options]="ranges" optionLabel="label" optionValue="id" [ngModel]="range" (ngModelChange)="setRange($event)" />
+  </ng-template>
+</p-toolbar>
+
+@if (error) { <p-message severity="error" [text]="error" styleClass="flash" /> }
+
+@if (ledger) {
+  <p class="policy">{{ ledger.note }}</p>
+
+  <div class="metrics">
+    <article class="metric hero">
+      <span>Gross · {{ ledger.feePercent }}%</span>
+      <strong>₦{{ ledger.platformFee | number }}</strong>
+      <p>{{ ledger.salesCount }} Squad sale(s)</p>
+    </article>
+    <article class="metric">
+      <span>Squad cost · ~{{ ledger.squadFeePercent }}%</span>
+      <strong class="cost">₦{{ ledger.squadCost | number }}</strong>
+      <p>Est. processor fee (cap ₦{{ ledger.squadFeeCap | number }})</p>
+    </article>
+    <article class="metric net">
+      <span>Oja net</span>
+      <strong>₦{{ ledger.ojaNet | number }}</strong>
+      <p>What you keep after Squad</p>
+    </article>
+    <article class="metric">
+      <span>Squad volume</span>
+      <strong>₦{{ ledger.volume | number }}</strong>
+      <p>Gross paid through Squad</p>
+    </article>
+  </div>
+
+  <p-card styleClass="board">
+    <ng-template pTemplate="header">
+      <div class="board-head">
+        <div>
+          <h2>Squad fee rows</h2>
+          <p>Gross platform fee minus estimated Squad cost = Oja net</p>
+        </div>
+      </div>
+    </ng-template>
+
+    <p-table
+      [value]="ledger.rows"
+      [paginator]="ledger.rows.length > 10"
+      [rows]="10"
+      [rowHover]="true"
+      styleClass="p-datatable-sm"
+      responsiveLayout="scroll"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>When</th>
+          <th>Stall</th>
+          <th>Item</th>
+          <th>Buyer</th>
+          <th>Amount</th>
+          <th>Gross {{ ledger.feePercent }}%</th>
+          <th>Squad ~</th>
+          <th>Oja net</th>
+          <th>Ref</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row>
+        <tr>
+          <td>{{ row.at | date: 'd MMM, HH:mm' }}</td>
+          <td>{{ row.shopName || '—' }}</td>
+          <td>{{ row.item }}</td>
+          <td>{{ row.buyerName }}</td>
+          <td>₦{{ row.amount | number }}</td>
+          <td class="fee">₦{{ row.platformFee | number }}</td>
+          <td class="cost">₦{{ row.squadCost | number }}</td>
+          <td class="net-cell">₦{{ row.ojaNet | number }}</td>
+          <td class="tiny">{{ row.squadRef || '—' }}</td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="9" class="empty">No Squad fees in this period yet.</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+}

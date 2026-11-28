@@ -20,6 +20,8 @@ const publicActions = [
   'api::university.university.findOne',
   'api::shop.shop.find',
   'api::shop.shop.findOne',
+  'api::shop.shop.incoming',
+  'api::shop.shop.plans',
   'api::product.product.find',
   'api::product.product.findOne',
   'api::review.review.find',
@@ -37,13 +39,23 @@ const customerActions = [
   'api::order.order.place',
   'api::order.order.history',
   'api::order.order.findOne',
+  'api::order.order.cart',
+  'api::order.order.cartUpsert',
+  'api::order.order.cartRemove',
+  'api::order.order.cartClear',
+  'api::order.order.checkout',
+  'api::order.order.payWithSquad',
+  'api::order.order.verifySquad',
   'api::review.review.create',
   'api::review.review.find',
   'api::review.review.findOne',
+  'api::ai-job.ai-job.submitFeedback',
   'api::product.product.find',
   'api::product.product.findOne',
   'api::shop.shop.find',
   'api::shop.shop.findOne',
+  'api::shop.shop.incoming',
+  'api::shop.shop.plans',
   'api::university.university.find',
   'api::university.university.findOne',
   'api::category.category.find',
@@ -55,16 +67,28 @@ const sellerActions = [
   'api::shop.shop.find',
   'api::shop.shop.findOne',
   'api::shop.shop.mine',
+  'api::shop.shop.syncSquad',
+  'api::shop.shop.goLive',
+  'api::shop.shop.resetSetup',
+  'api::shop.shop.notifications',
+  'api::shop.shop.plans',
+  'api::shop.shop.paySubscription',
+  'api::shop.shop.verifySubscription',
+  'api::ai-job.ai-job.draftListing',
+  'api::ai-job.ai-job.submitFeedback',
   'api::product.product.create',
   'api::product.product.find',
   'api::product.product.findOne',
   'api::product.product.update',
+  'api::product.product.delete',
   'api::shop.shop.update',
   'api::order.order.create',
   'api::order.order.find',
   'api::order.order.findOne',
   'api::order.order.update',
   'api::order.order.summary',
+  'api::order.order.payWithSquad',
+  'api::order.order.verifySquad',
   'api::university.university.find',
   'api::university.university.findOne',
   'api::category.category.find',
@@ -72,6 +96,43 @@ const sellerActions = [
   'plugin::upload.content-api.upload',
   'plugin::upload.content-api.find',
   'plugin::upload.content-api.findOne',
+];
+
+const ojaAdminActions = [
+  'api::ops.ops.overview',
+  'api::ops.ops.shopsMoney',
+  'api::ops.ops.setShopStatus',
+  'api::ops.ops.setSubscription',
+  'api::ops.ops.sendReminder',
+  'api::ops.ops.notifications',
+  'api::ops.ops.broadcastSms',
+  'api::ops.ops.settings',
+  'api::ops.ops.saveSettings',
+  'api::ops.ops.categories',
+  'api::ops.ops.saveCategory',
+  'api::ops.ops.deleteCategory',
+  'api::ops.ops.universities',
+  'api::ops.ops.saveUniversity',
+  'api::ops.ops.deleteUniversity',
+  'api::ops.ops.saveShopBank',
+  'api::ops.ops.syncShopSquad',
+  'api::ops.ops.feeLedger',
+  'api::ops.ops.auditLogs',
+  'api::ops.ops.setShopOpen',
+  'api::ops.ops.peekShop',
+  'api::ops.ops.smsTemplates',
+  'api::ops.ops.saveSmsTemplate',
+  'api::ops.ops.deleteSmsTemplate',
+  'api::ops.ops.sendCampaign',
+  'api::ai-job.ai-job.crew',
+  'api::ai-job.ai-job.jobs',
+  'api::ai-job.ai-job.tickets',
+  'api::ai-job.ai-job.run',
+  'api::ai-job.ai-job.decideTicket',
+  'api::shop.shop.find',
+  'api::shop.shop.findOne',
+  'api::university.university.find',
+  'api::category.category.find',
 ];
 
 async function allow(app: Core.Strapi, roleType: string, actions: string[]) {
@@ -125,8 +186,56 @@ export default {
       });
     }
 
-    await allow(strapi, 'public', publicActions);
+    let ojaAdmin = await strapi.db.query('plugin::users-permissions.role').findOne({
+      where: { type: 'oja_admin' },
+    });
+    if (!ojaAdmin) {
+      ojaAdmin = await strapi.db.query('plugin::users-permissions.role').create({
+        data: {
+          name: 'Oja Admin',
+          description: 'Platform super admin for shops money, suspensions, and subscriptions',
+          type: 'oja_admin',
+        },
+      });
+    }
+
+    await allow(strapi, 'public', [...publicActions, 'api::order.order.squadWebhook']);
     await allow(strapi, 'authenticated', sellerActions);
     await allow(strapi, 'customer', customerActions);
+    await allow(strapi, 'oja_admin', ojaAdminActions);
+
+    // Backfill shops created before status existed so the market can list them.
+    const legacyShops = await strapi.documents('api::shop.shop').findMany({
+      filters: { status: { $null: true } },
+      limit: 500,
+    });
+    for (const shop of legacyShops) {
+      await strapi.documents('api::shop.shop').update({
+        documentId: shop.documentId,
+        data: { status: 'live' },
+      });
+    }
+    if (legacyShops.length) {
+      strapi.log.info(`Backfilled status=live on ${legacyShops.length} shop(s) with null status`);
+    }
+
+    const adminEmail = 'admin@oja.local';
+    const existingAdmin = await strapi.db.query('plugin::users-permissions.user').findOne({
+      where: { email: adminEmail },
+    });
+    if (!existingAdmin && ojaAdmin) {
+      const password = process.env.OJA_ADMIN_PASSWORD || 'adminsecret';
+      await strapi.plugin('users-permissions').service('user').add({
+        username: 'ojaadmin',
+        email: adminEmail,
+        password,
+        phone: '08030000999',
+        displayName: 'Oja Admin',
+        confirmed: true,
+        provider: 'local',
+        role: ojaAdmin.id,
+      });
+      strapi.log.info('Seeded Oja admin login admin@oja.local (set OJA_ADMIN_PASSWORD to change it)');
+    }
   },
 };

@@ -1,0 +1,296 @@
+:host { display: block; animation: rise 0.45s ease; }
+
+:host ::ng-deep .head-bar {
+  margin-bottom: 18px;
+  padding: 8px 0 18px;
+  border: 0;
+  background: transparent;
+}
+
+.title-block .eyebrow {
+  margin: 0 0 4px;
+  color: var(--orange-deep);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(30px, 4vw, 42px);
+  letter-spacing: -0.05em;
+}
+
+.muted { margin: 6px 0 0; color: var(--muted); font-weight: 600; }
+
+:host ::ng-deep .flash { margin-bottom: 12px; display: block; }
+
+.metrics {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.metric {
+  position: relative;
+  overflow: hidden;
+  padding: 18px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  animation: rise 0.5s ease both;
+}
+
+.metric:nth-child(2) { animation-delay: 0.05s; }
+.metric:nth-child(3) { animation-delay: 0.1s; }
+.metric:nth-child(4) { animation-delay: 0.15s; }
+
+.metric.hero {
+  color: white;
+  background:
+    radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.28), transparent 35%),
+    linear-gradient(145deg, #ff8a2a 0%, #ff6a00 48%, #9a3412 100%);
+}
+
+.metric.warn { background: linear-gradient(180deg, #fff7ed, #fff); }
+
+.metric-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  color: inherit;
+  opacity: 0.85;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.metric strong {
+  display: block;
+  font-family: var(--display);
+  font-size: clamp(28px, 3vw, 36px);
+  letter-spacing: -0.04em;
+}
+
+.metric p { margin: 6px 0 0; font-size: 13px; font-weight: 600; opacity: 0.85; }
+.metric small { display: block; margin-top: 8px; font-size: 12px; font-weight: 700; opacity: 0.9; }
+
+.cash { color: #067647; }
+.transfer { color: #1d4e89; }
+.owing { color: #b54708; }
+
+:host ::ng-deep .share-bar {
+  margin-top: 14px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+:host ::ng-deep .share-bar .p-progressbar-value {
+  background: white;
+}
+
+.pulse {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 0 0 1px transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  color: #344054;
+  cursor: pointer;
+}
+
+button.pill:hover { box-shadow: inset 0 0 0 1px rgba(16, 24, 40, 0.12); }
+.pill.on { box-shadow: inset 0 0 0 2px #ff6a00; }
+.pill.live { color: #067647; background: #ecfdf3; }
+.pill.pending { color: #b54708; background: #fffaeb; }
+.pill i { font-size: 11px; }
+
+.queue-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fff7ed, #fff);
+  box-shadow: inset 0 0 0 1px rgba(255, 106, 0, 0.18);
+}
+
+.queue-banner strong { display: block; font-size: 15px; }
+.queue-banner p { margin: 4px 0 0; color: var(--muted); font-weight: 600; }
+
+:host ::ng-deep .board {
+  border: 0;
+  border-radius: 24px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 18px 40px rgba(18, 20, 26, 0.06);
+}
+
+:host ::ng-deep .board .p-card-body { padding: 0; }
+:host ::ng-deep .board .p-card-content { padding: 0; }
+
+.board-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 20px 20px 8px;
+}
+
+.board-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+
+.board-head p { margin: 4px 0 0; color: var(--muted); font-weight: 600; }
+
+.search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.search i {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search input {
+  width: min(280px, 70vw);
+  padding-left: 36px;
+  border-radius: 999px;
+}
+
+.stall {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+:host ::ng-deep .stall-av {
+  background: #fff1e6 !important;
+  color: var(--orange-deep) !important;
+  font-weight: 800;
+}
+
+.stall strong { display: block; }
+.stall p, .plan, .tiny {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.made-cell strong { display: block; margin-bottom: 6px; }
+
+.bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: #eef0f3;
+  overflow: hidden;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffb070, #ff6a00);
+}
+
+.owing-cell { color: #b54708; font-weight: 800; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.peek-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.65rem;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  background: #fff4eb;
+}
+
+.empty {
+  padding: 28px;
+  text-align: center;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.dialog-lead {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+:host ::ng-deep .stall-table .p-datatable-thead > tr > th {
+  background: #f8fafc;
+  color: #667085;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+:host ::ng-deep .stall-table .p-datatable-tbody > tr:hover {
+  background: #fff7f0 !important;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 1100px) {
+  .metrics { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 700px) {
+  .metrics { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host, .metric { animation: none; }
+}

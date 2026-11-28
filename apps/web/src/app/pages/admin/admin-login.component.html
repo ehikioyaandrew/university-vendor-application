@@ -1,0 +1,18 @@
+<main>
+  <div class="glow" aria-hidden="true"></div>
+  <form (ngSubmit)="submit()">
+    <div class="mark">O</div>
+    <p class="kicker">Oja control room</p>
+    <h1>Super admin</h1>
+    <p class="lead">See every stall’s money, suspend shops, and send subscription reminders.</p>
+    <app-field label="Email">
+      <input pInputText name="email" [(ngModel)]="email" required />
+    </app-field>
+    <app-field label="Password">
+      <p-password name="password" [(ngModel)]="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
+    </app-field>
+    @if (error) { <p-message severity="error" [text]="error" /> }
+    <p-button type="submit" label="Enter admin" icon="pi pi-arrow-right" iconPos="right" [fluid]="true" [loading]="busy" />
+    <p class="fine"><a routerLink="/">Back to Oja market</a></p>
+  </form>
+</main>

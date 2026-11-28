@@ -1,0 +1,25 @@
+@if (slides.length) {
+  <div class="hero">
+    @for (slide of slides; track slide.product.documentId; let i = $index) {
+      <article class="slide" [class.on]="i === index">
+        <app-photo kind="hero-photo" [file]="slide.product.image" [alt]="slide.product.name" />
+        <div class="shade">
+          <p class="tag">{{ slide.product.category?.name ?? 'Campus pick' }}</p>
+          <h2>{{ slide.line }}</h2>
+          <p class="item">{{ slide.product.name }} · ₦{{ slide.product.price | number }}</p>
+          @if (slide.product.shop) {
+            <p class="stall">{{ slide.product.shop.name }} · {{ slide.product.shop.spot }}</p>
+          }
+          <a class="cta" [routerLink]="['/items', slide.product.documentId]">{{ slide.cta }}</a>
+        </div>
+      </article>
+    }
+    @if (slides.length > 1) {
+      <div class="dots">
+        @for (slide of slides; track slide.product.documentId; let i = $index) {
+          <button type="button" [class.on]="i === index" (click)="pick(i)" [attr.aria-label]="'Slide ' + (i + 1)"></button>
+        }
+      </div>
+    }
+  </div>
+}

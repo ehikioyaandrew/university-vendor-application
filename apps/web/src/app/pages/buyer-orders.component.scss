@@ -1,0 +1,147 @@
+main {
+  width: min(720px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 24px 0 48px;
+  display: grid;
+  gap: 14px;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--orange-deep);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(32px, 5vw, 44px);
+  letter-spacing: -0.05em;
+}
+
+.lede, .empty { color: var(--muted); font-weight: 600; }
+
+.empty, .card {
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.list { display: grid; gap: 10px; }
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.head p, .amount, .fulfill { margin: 4px 0 0; color: var(--muted); font-weight: 600; }
+.amount { color: #101828; font-size: 18px; font-weight: 800; }
+.fulfill { font-size: 13px; }
+
+.progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress li {
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(16, 24, 40, 0.05);
+  color: #98a2b3;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+.progress li.done {
+  background: rgba(6, 118, 71, 0.12);
+  color: #067647;
+}
+
+.progress li.on {
+  background: rgba(255, 106, 0, 0.16);
+  color: #b54708;
+}
+
+ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.feedback {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.feedback p { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+
+.rate {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(16, 24, 40, 0.08);
+}
+
+.rate-label,
+.rated {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.rated { color: var(--muted); margin-top: 12px; }
+
+.stars {
+  display: flex;
+  gap: 4px;
+}
+
+.star {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(16, 24, 40, 0.06);
+  color: #98a2b3;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.star.on {
+  background: rgba(255, 106, 0, 0.16);
+  color: #ff6a00;
+}
+
+.rate textarea {
+  width: 100%;
+  resize: vertical;
+}

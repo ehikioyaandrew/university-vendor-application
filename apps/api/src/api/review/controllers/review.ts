@@ -17,8 +17,8 @@ export default factories.createCoreController('api::review.review', ({ strapi })
     if (!order || order.customer?.id !== user.id) {
       return ctx.forbidden('You can only rate your own order');
     }
-    if (order.status !== 'paid' && order.status !== 'collected') {
-      return ctx.badRequest('Rate an order after it is paid or collected');
+    if (order.status !== 'collected') {
+      return ctx.badRequest('Rate an order after it is collected');
     }
 
     const existing = await strapi.documents('api::review.review').findMany({

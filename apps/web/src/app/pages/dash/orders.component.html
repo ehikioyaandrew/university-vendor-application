@@ -1,30 +1,212 @@
-<app-page-heading kicker="The full book" title="Orders" />
-<p-selectbutton [options]="filters" optionLabel="label" optionValue="id" [(ngModel)]="filter" />
-@for (order of visible; track order.documentId) {
-  <app-person-row
-    [name]="order.buyerName"
-    [title]="order.buyerName"
-    [detail]="line(order)"
-    [tag]="payLabel(order)"
-    [severity]="paySeverity(order)"
-  >
-    <div class="actions">
-      @if (order.status === 'owed') {
-        <p-button label="Cash" size="small" severity="success" [outlined]="true" (onClick)="settle(order, 'cash')" />
-        <p-button label="Transfer" size="small" severity="info" [outlined]="true" (onClick)="settle(order, 'transfer')" />
-      }
-      @if (order.status === 'paid') {
-        <p-button label="Collected" size="small" severity="secondary" [outlined]="true" (onClick)="collect(order)" />
-      }
-      @if ((order.status === 'paid' || order.status === 'collected') && !order.paymentMethod) {
-        <p-button label="Tag cash" size="small" severity="success" [outlined]="true" (onClick)="tag(order, 'cash')" />
-        <p-button label="Tag transfer" size="small" severity="info" [outlined]="true" (onClick)="tag(order, 'transfer')" />
+<header class="top">
+  <div>
+    <p class="eyebrow">The full book</p>
+    <h1>Orders</h1>
+    <p class="lede">Select a sale to see item, time, payment, and status.</p>
+  </div>
+</header>
+
+@if (stall.newOrderCount > 0) {
+  <p-message
+    severity="warn"
+    [text]="stall.newOrderCount + ' new order(s) waiting — accept and move them through pickup.'"
+    styleClass="flash"
+  />
+}
+
+<div class="filters">
+  <p-selectbutton
+    [options]="dates"
+    optionLabel="label"
+    optionValue="id"
+    [ngModel]="dateRange"
+    (ngModelChange)="setDateRange($event)"
+  />
+  <p-selectbutton
+    [options]="filters"
+    optionLabel="label"
+    optionValue="id"
+    [ngModel]="filter"
+    (ngModelChange)="setFilter($event)"
+  />
+  <p-selectbutton
+    [options]="stages"
+    optionLabel="label"
+    optionValue="id"
+    [ngModel]="stage"
+    (ngModelChange)="setStage($event)"
+  />
+</div>
+
+@if (!visible.length) {
+  <div class="empty">No orders in this date / payment filter. Try All time, or record a sale from Sales.</div>
+} @else {
+  <div class="split">
+    <div class="list" role="list">
+      @for (order of visible; track order.documentId) {
+        <button
+          type="button"
+          class="row"
+          role="listitem"
+          [class.on]="selected?.documentId === order.documentId"
+          (click)="select(order)"
+        >
+          <span class="av" [style.background]="swatch(order.buyerName)">{{ initial(order.buyerName) }}</span>
+          <span class="copy">
+            <strong>{{ order.buyerName }}</strong>
+            <small>{{ itemName(order) }} · ₦{{ order.amount | number }}</small>
+            <em>{{ order.createdAt | date: 'd MMM, HH:mm' }}</em>
+          </span>
+          <p-tag [value]="payLabel(order)" [severity]="paySeverity(order)" />
+        </button>
       }
     </div>
-    @if (src(order); as photo) {
-      <img [src]="photo" alt="Receipt" />
+
+    @if (selected; as order) {
+      <aside class="detail" [attr.data-id]="order.documentId">
+        <div class="detail-head">
+          <span class="av lg" [style.background]="swatch(order.buyerName)">{{ initial(order.buyerName) }}</span>
+          <div>
+            <p class="meta">Buyer</p>
+            <h2>{{ order.buyerName }}</h2>
+            @if (order.buyerEmail) {
+              <p class="sub">{{ order.buyerEmail }}</p>
+            }
+          </div>
+          <p-tag [value]="payLabel(order)" [severity]="paySeverity(order)" />
+        </div>
+
+        <div class="panel">
+          <h3>What sold</h3>
+          <div class="sold">
+            <div>
+              <strong>{{ itemName(order) }}</strong>
+              <p>{{ order.quantity || 1 }} × ₦{{ ((order.amount || 0) / (order.quantity || 1)) | number }}</p>
+            </div>
+            <b>₦{{ order.amount | number }}</b>
+          </div>
+          @if (order.note) {
+            <p class="note">Note: {{ order.note }}</p>
+          }
+        </div>
+
+        <div class="facts">
+          <div>
+            <span>Payment</span>
+            <strong>{{ payLabel(order) }} · {{ statusLabel(order) }}</strong>
+          </div>
+          <div>
+            <span>Pipeline</span>
+            <strong>{{ fulfillmentLabel(order) }}</strong>
+          </div>
+          <div>
+            <span>Type</span>
+            <strong>{{ order.fulfillment || 'Pickup' }}</strong>
+          </div>
+          @if (order.code) {
+            <div>
+              <span>Code</span>
+              <strong class="mono">{{ order.code }}</strong>
+            </div>
+          }
+          @if (order.items?.length) {
+            <div class="wide">
+              <span>Lines</span>
+              <strong>
+                @for (line of order.items; track line.documentId) {
+                  {{ line.quantity }} × {{ line.name }} (₦{{ line.lineTotal | number }})@if (!$last) { · }
+                }
+              </strong>
+            </div>
+          }
+          <div>
+            <span>Ordered</span>
+            <strong>{{ order.createdAt | date: 'EEE d MMM y, HH:mm' }}</strong>
+          </div>
+          <div>
+            <span>Paid</span>
+            <strong>{{ order.paidAt ? (order.paidAt | date: 'EEE d MMM y, HH:mm') : 'Not yet' }}</strong>
+          </div>
+          @if (order.squadRef) {
+            <div>
+              <span>Squad ref</span>
+              <strong class="mono">{{ order.squadRef }}</strong>
+            </div>
+          }
+          @if (order.platformFee) {
+            <div>
+              <span>Oja fee</span>
+              <strong>₦{{ order.platformFee | number }}</strong>
+            </div>
+          }
+          @if (order.address) {
+            <div class="wide">
+              <span>Address</span>
+              <strong>{{ order.address.label }} · {{ order.address.line }}{{ order.address.area ? ', ' + order.address.area : '' }} · {{ order.address.phone }}</strong>
+            </div>
+          }
+          @if (order.receipt) {
+            <div class="wide">
+              <span>Receipt</span>
+              <app-photo [file]="order.receipt" [alt]="'Receipt for ' + order.buyerName" />
+            </div>
+          }
+        </div>
+
+        @if (error) { <p-message severity="error" [text]="error" /> }
+        @if (note) { <p-message severity="success" [text]="note" /> }
+
+        @if (order.status === 'owed') {
+          <div class="squad-box">
+            <app-field label="Buyer email for Squad">
+              <input
+                pInputText
+                name="squadEmail"
+                [(ngModel)]="squadEmail"
+                [placeholder]="order.buyerEmail || 'buyer@campus.edu'"
+              />
+            </app-field>
+            <div class="actions">
+              <p-button label="Open Squad checkout" icon="pi pi-credit-card" [loading]="busy" (onClick)="startSquad(order)" />
+              @if (order.squadCheckoutUrl) {
+                <p-button label="Reopen link" icon="pi pi-external-link" severity="secondary" [outlined]="true" (onClick)="openCheckout(order)" />
+              }
+              @if (order.squadRef) {
+                <p-button label="Verify Squad" icon="pi pi-verified" severity="secondary" [outlined]="true" [loading]="busy" (onClick)="verifySquad(order)" />
+              }
+            </div>
+          </div>
+        }
+
+        <div class="actions">
+          @if (order.status === 'owed') {
+            <p-button label="Paid cash" icon="pi pi-check" severity="success" [disabled]="busy" (onClick)="settleCash(order)" />
+            <p-button label="Paid transfer" icon="pi pi-building-columns" severity="info" [outlined]="true" [disabled]="busy" (onClick)="settleTransfer(order)" />
+          }
+          @if ((order.fulfillmentStatus || 'placed') === 'placed' && order.status !== 'cancelled') {
+            <p-button label="Accept" icon="pi pi-check-circle" [outlined]="true" [disabled]="busy" (onClick)="accept(order)" />
+          }
+          @if (order.fulfillmentStatus === 'accepted') {
+            <p-button label="Preparing" icon="pi pi-spin pi-cog" [outlined]="true" [disabled]="busy" (onClick)="preparing(order)" />
+          }
+          @if (order.fulfillmentStatus === 'preparing' || order.fulfillmentStatus === 'accepted') {
+            <p-button label="Ready for pickup" icon="pi pi-flag" [outlined]="true" [disabled]="busy" (onClick)="ready(order)" />
+          }
+          @if (order.status === 'paid' || order.fulfillmentStatus === 'ready') {
+            <p-button label="Mark collected" icon="pi pi-box" severity="secondary" [outlined]="true" [disabled]="busy" (onClick)="collect(order)" />
+            @if (order.paymentMethod === 'squad' || order.squadRef) {
+              <p-button label="Re-verify Squad" icon="pi pi-verified" severity="secondary" [text]="true" [loading]="busy" (onClick)="verifySquad(order)" />
+            }
+          }
+          @if ((order.status === 'paid' || order.status === 'collected') && !order.paymentMethod) {
+            <p-button label="Tag cash" icon="pi pi-money-bill" severity="success" [outlined]="true" [disabled]="busy" (onClick)="tagCash(order)" />
+            <p-button label="Tag transfer" icon="pi pi-building-columns" severity="info" [outlined]="true" [disabled]="busy" (onClick)="tagTransfer(order)" />
+          }
+          @if (order.status !== 'cancelled' && order.status !== 'collected') {
+            <p-button label="Cancel order" icon="pi pi-times" severity="danger" [text]="true" [disabled]="busy" (onClick)="cancel(order)" />
+          }
+        </div>
+      </aside>
     }
-  </app-person-row>
-} @empty {
-  <p>No orders in this filter. Record a sale from Sales.</p>
+  </div>
 }

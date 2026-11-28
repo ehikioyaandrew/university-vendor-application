@@ -11,6 +11,29 @@
     "name": { "type": "string", "required": true },
     "slug": { "type": "uid", "targetField": "name" },
     "spot": { "type": "string", "required": true },
+    "opensAt": { "type": "datetime" },
+    "status": {
+      "type": "enumeration",
+      "enum": ["pending", "live", "suspended"],
+      "default": "pending"
+    },
+    "subscriptionPlan": {
+      "type": "enumeration",
+      "enum": ["free", "monthly", "yearly"],
+      "default": "free"
+    },
+    "subscriptionStatus": {
+      "type": "enumeration",
+      "enum": ["active", "grace", "expired", "waived"],
+      "default": "waived"
+    },
+    "subscriptionEndsAt": { "type": "datetime" },
+    "subscriptionSquadRef": { "type": "string" },
+    "bankName": { "type": "string" },
+    "bankCode": { "type": "string" },
+    "accountName": { "type": "string" },
+    "accountNumber": { "type": "string" },
+    "squadSubMerchantId": { "type": "string" },
     "cover": {
       "type": "media",
       "multiple": false,

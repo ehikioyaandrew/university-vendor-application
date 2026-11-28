@@ -6,6 +6,8 @@
       <p-button type="submit" label="Search" />
     </form>
     <div class="actions">
+      <a routerLink="/cart">Cart</a>
+      <a routerLink="/orders">Orders</a>
       @if (session.token()) {
         <a class="who" routerLink="/dashboard">
           <app-avatar [name]="name" size="sm" />

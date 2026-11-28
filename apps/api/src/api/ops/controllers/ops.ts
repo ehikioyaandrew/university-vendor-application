@@ -1,0 +1,824 @@
+import { factories } from '@strapi/strapi';
+import type { Core } from '@strapi/strapi';
+import { buildBook, type SalesRange } from '../../order/book';
+import { SETUP_MS, shopIsOpen } from '../../shop/open';
+import { writeAudit } from '../audit';
+import {
+  createSquadSmsTemplate,
+  createSubMerchant,
+  ensureOps,
+  estimateSquadProcessorFee,
+  getOps,
+  publicSettings,
+  sendInstantSms,
+  SQUAD_PROCESSOR_FEE_CAP_NAIRA,
+  SQUAD_PROCESSOR_FEE_PERCENT,
+} from '../squad';
+
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+async function requireOjaAdmin(strapi: Core.Strapi, ctx: { state: { user?: { id: number } }; unauthorized: Function; forbidden: Function }) {
+  const user = ctx.state.user;
+  if (!user) {
+    ctx.unauthorized('Log in as an Oja admin');
+    return null;
+  }
+  const full = await strapi.db.query('plugin::users-permissions.user').findOne({
+    where: { id: user.id },
+    populate: ['role'],
+  });
+  if (full?.role?.type !== 'oja_admin') {
+    ctx.forbidden('Oja admin only');
+    return null;
+  }
+  return full;
+}
+
+function asRange(raw: unknown): SalesRange {
+  if (raw === 'week' || raw === 'month') return raw;
+  return 'day';
+}
+
+function shelfState(shop: {
+  status?: string | null;
+  opensAt?: string | Date | null;
+  subscriptionStatus?: string | null;
+}) {
+  if (shop.status === 'suspended') return 'suspended';
+  if (shop.status === 'pending') return 'pending';
+  if (shop.subscriptionStatus === 'expired') return 'expired';
+  if (!shopIsOpen(shop)) return 'opening';
+  return 'live';
+}
+
+export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
+  async overview(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const range = asRange(ctx.query?.range);
+    const shops = await strapi.documents('api::shop.shop').findMany({
+      populate: { university: true, owner: true },
+      limit: 500,
+    });
+    const orders = await strapi.documents('api::order.order').findMany({
+      populate: { product: true, shop: true },
+      limit: 2000,
+    });
+    const book = buildBook(orders as any, range);
+    const live = shops.filter((shop) => shelfState(shop) === 'live').length;
+    const opening = shops.filter((shop) => shelfState(shop) === 'opening').length;
+    const pending = shops.filter((shop) => shelfState(shop) === 'pending').length;
+    const suspended = shops.filter((shop) => shelfState(shop) === 'suspended').length;
+    const expiring = shops.filter((shop) => {
+      if (!shop.subscriptionEndsAt || shop.subscriptionStatus === 'waived') return false;
+      const end = new Date(shop.subscriptionEndsAt).getTime();
+      const days = (end - Date.now()) / 86_400_000;
+      return days >= 0 && days <= 7;
+    }).length;
+
+    ctx.body = {
+      data: {
+        range: book.range,
+        label: book.label,
+        span: book.span,
+        shops: shops.length,
+        live,
+        opening,
+        pending,
+        suspended,
+        expiring,
+        made: book.made,
+        cash: book.cash,
+        transfer: book.transfer,
+        unmarked: book.unmarked,
+        owing: book.owing,
+        salesCount: book.salesCount,
+      },
+    };
+  },
+
+  async shopsMoney(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const range = asRange(ctx.query?.range);
+    const shops = await strapi.documents('api::shop.shop').findMany({
+      populate: { university: true, owner: true },
+      limit: 500,
+    });
+    const rows = [];
+    for (const shop of shops) {
+      const orders = await strapi.documents('api::order.order').findMany({
+        filters: { shop: { documentId: shop.documentId } },
+        populate: { product: true },
+        limit: 1000,
+      });
+      const book = buildBook(orders as any, range);
+      const last = book.sales[0]?.at ?? null;
+      rows.push({
+        documentId: shop.documentId,
+        name: shop.name,
+        spot: shop.spot,
+        campus: shop.university?.name ?? '',
+        ownerPhone: (shop.owner as { phone?: string } | undefined)?.phone ?? '',
+        ownerName: (shop.owner as { displayName?: string; username?: string } | undefined)?.displayName
+          || (shop.owner as { username?: string } | undefined)?.username
+          || '',
+        status: shop.status ?? 'live',
+        shelf: shelfState(shop),
+        createdAt: shop.createdAt ?? null,
+        opensAt: shop.opensAt ?? null,
+        subscriptionPlan: shop.subscriptionPlan ?? 'free',
+        subscriptionStatus: shop.subscriptionStatus ?? 'waived',
+        subscriptionEndsAt: shop.subscriptionEndsAt ?? null,
+        made: book.made,
+        cash: book.cash,
+        transfer: book.transfer,
+        unmarked: book.unmarked,
+        owing: book.owing,
+        salesCount: book.salesCount,
+        lastSaleAt: last,
+        bankName: shop.bankName ?? '',
+        accountNumber: shop.accountNumber ?? '',
+        squadSubMerchantId: shop.squadSubMerchantId ?? '',
+        squadReady: !!shop.squadSubMerchantId,
+      });
+    }
+    rows.sort((a, b) => b.made - a.made);
+    ctx.body = { data: rows, meta: { range, count: rows.length } };
+  },
+
+  async setShopStatus(ctx) {
+    const admin = await requireOjaAdmin(strapi, ctx);
+    if (!admin) return;
+    const id = ctx.params.id;
+    const status = ctx.request.body?.data?.status;
+    if (status !== 'live' && status !== 'suspended' && status !== 'pending') {
+      return ctx.badRequest('Status is pending, live, or suspended');
+    }
+    const existing = await strapi.documents('api::shop.shop').findOne({ documentId: id });
+    if (!existing) return ctx.notFound('Shop not found');
+    const data: Record<string, unknown> = { status };
+    // Approve clears the setup countdown so the stall can appear on the market immediately.
+    if (status === 'live' && !shopIsOpen(existing)) {
+      data.opensAt = new Date().toISOString();
+    }
+    const updated = await strapi.documents('api::shop.shop').update({
+      documentId: id,
+      data,
+      populate: { university: true, owner: true },
+    });
+    if (!updated) return ctx.notFound('Shop not found');
+    if (status === 'suspended') {
+      await strapi.documents('api::notification.notification').create({
+        data: {
+          channel: 'in_app',
+          kind: 'shop_suspended',
+          title: 'Stall suspended',
+          body: `${updated.name} was suspended by Oja admin.`,
+          status: 'sent',
+          sentAt: new Date().toISOString(),
+          shop: updated.documentId,
+        },
+      });
+    }
+    if (status === 'live') {
+      await strapi.documents('api::notification.notification').create({
+        data: {
+          channel: 'in_app',
+          kind: 'manual',
+          title: 'Stall approved',
+          body: `${updated.name} is approved and can sell on the campus market.`,
+          status: 'sent',
+          sentAt: new Date().toISOString(),
+          shop: updated.documentId,
+        },
+      });
+    }
+    await writeAudit(strapi, {
+      action:
+        status === 'suspended' ? 'shop.suspend' : status === 'pending' ? 'shop.pending' : 'shop.approve',
+      detail: `${updated.name} set to ${status}`,
+      actor: admin,
+      shop: updated,
+    });
+    ctx.body = { data: updated };
+  },
+
+  async setSubscription(ctx) {
+    const admin = await requireOjaAdmin(strapi, ctx);
+    if (!admin) return;
+    const id = ctx.params.id;
+    const body = ctx.request.body?.data ?? {};
+    const data: Record<string, unknown> = {};
+    if (body.subscriptionPlan === 'free' || body.subscriptionPlan === 'monthly' || body.subscriptionPlan === 'yearly') {
+      data.subscriptionPlan = body.subscriptionPlan;
+    }
+    if (
+      body.subscriptionStatus === 'active' ||
+      body.subscriptionStatus === 'grace' ||
+      body.subscriptionStatus === 'expired' ||
+      body.subscriptionStatus === 'waived'
+    ) {
+      data.subscriptionStatus = body.subscriptionStatus;
+    }
+    if (typeof body.subscriptionEndsAt === 'string' && body.subscriptionEndsAt) {
+      data.subscriptionEndsAt = body.subscriptionEndsAt;
+    }
+    if (!Object.keys(data).length) return ctx.badRequest('No subscription fields to update');
+    const updated = await strapi.documents('api::shop.shop').update({
+      documentId: id,
+      data,
+      populate: { university: true, owner: true },
+    });
+    await writeAudit(strapi, {
+      action: 'shop.subscription',
+      detail: JSON.stringify(data),
+      actor: admin,
+      shop: updated,
+    });
+    ctx.body = { data: updated };
+  },
+
+  async sendReminder(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const id = ctx.params.id;
+    const shop = await strapi.documents('api::shop.shop').findOne({
+      documentId: id,
+      populate: { owner: true },
+    });
+    if (!shop) return ctx.notFound('Shop not found');
+
+    const ends = shop.subscriptionEndsAt
+      ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric' }).format(
+          new Date(shop.subscriptionEndsAt),
+        )
+      : 'an open date';
+    const owner = shop.owner as { displayName?: string; phone?: string } | undefined;
+    const title = 'Subscription reminder';
+    const body = `Hi ${owner?.displayName || shop.name}: your Oja stall plan ends on ${ends}. Renew to stay on the campus shelf.`;
+
+    let channel: 'in_app' | 'sms' = 'in_app';
+    let status: 'queued' | 'sent' | 'failed' = 'sent';
+    let delivery: Record<string, unknown> = { delivery: 'logged' };
+    const phone = owner?.phone;
+    if (phone) {
+      try {
+        const sms = await sendInstantSms(strapi, [{ phone_number: phone, message: body }]);
+        channel = 'sms';
+        delivery = { delivery: 'squad_sms', ...sms };
+      } catch (error: any) {
+        delivery = { delivery: 'logged', smsError: error?.message || 'SMS skipped' };
+      }
+    }
+
+    const note = await strapi.documents('api::notification.notification').create({
+      data: {
+        channel,
+        kind: 'subscription_expiry',
+        title,
+        body: delivery.smsError ? `${body} (SMS: ${delivery.smsError})` : body,
+        status,
+        sentAt: new Date().toISOString(),
+        shop: shop.documentId,
+      },
+    });
+    ctx.body = { data: note, meta: delivery };
+  },
+
+  async broadcastSms(ctx) {
+    const admin = await requireOjaAdmin(strapi, ctx);
+    if (!admin) return;
+    const body = ctx.request.body?.data ?? {};
+    const message = String(body.message ?? '').trim();
+    if (message.length < 3) return ctx.badRequest('Write a message');
+    if (message.length > 320) return ctx.badRequest('Keep the SMS under 320 characters (2 SMS units)');
+
+    const audience = body.audience === 'expiring' || body.audience === 'campus' ? body.audience : 'all';
+    const campusId = String(body.universityId || '').trim();
+
+    const shops = await strapi.documents('api::shop.shop').findMany({
+      populate: { owner: true, university: true },
+      limit: 500,
+    });
+
+    let picked = shops;
+    if (audience === 'campus') {
+      if (!campusId) return ctx.badRequest('Pick a campus');
+      picked = shops.filter((shop) => shop.university?.documentId === campusId);
+    } else if (audience === 'expiring') {
+      picked = shops.filter((shop) => {
+        if (!shop.subscriptionEndsAt || shop.subscriptionStatus === 'waived') return false;
+        const days = (new Date(shop.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000;
+        return days >= 0 && days <= 7;
+      });
+    }
+
+    const messages = [];
+    const shopIds: string[] = [];
+    for (const shop of picked) {
+      const phone = (shop.owner as { phone?: string } | undefined)?.phone;
+      if (!phone) continue;
+      messages.push({ phone_number: phone, message });
+      shopIds.push(shop.documentId);
+    }
+    if (!messages.length) return ctx.badRequest('No seller phones in that audience yet');
+
+    try {
+      const sms = await sendInstantSms(strapi, messages);
+      for (const shopId of shopIds) {
+        await strapi.documents('api::notification.notification').create({
+          data: {
+            channel: 'sms',
+            kind: 'manual',
+            title: 'Squad SMS broadcast',
+            body: message,
+            status: 'sent',
+            sentAt: new Date().toISOString(),
+            shop: shopId,
+          },
+        });
+      }
+      await writeAudit(strapi, {
+        action: 'sms.broadcast',
+        detail: `Broadcast to ${messages.length} · ${message.slice(0, 80)}`,
+        actor: admin,
+      });
+      ctx.body = {
+        data: {
+          audience,
+          recipients: messages.length,
+          ...sms,
+        },
+      };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not send Squad SMS');
+    }
+  },
+
+  async notifications(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const rows = await strapi.documents('api::notification.notification').findMany({
+      populate: { shop: true },
+      sort: { createdAt: 'desc' },
+      limit: 100,
+    });
+    ctx.body = { data: rows };
+  },
+
+  async settings(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const ops = await ensureOps(strapi);
+    ctx.body = { data: publicSettings(ops) };
+  },
+
+  async saveSettings(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const body = ctx.request.body?.data ?? {};
+    const ops = await ensureOps(strapi);
+    const data: Record<string, unknown> = {};
+    if (typeof body.squadEnabled === 'boolean') data.squadEnabled = body.squadEnabled;
+    if (body.squadMode === 'sandbox' || body.squadMode === 'live') data.squadMode = body.squadMode;
+    if (typeof body.squadPublicKey === 'string') data.squadPublicKey = body.squadPublicKey.trim();
+    if (typeof body.squadSecretKey === 'string' && body.squadSecretKey.trim()) {
+      data.squadSecretKey = body.squadSecretKey.trim();
+    }
+    if (Number.isInteger(Number(body.ojaFeePercent))) {
+      data.ojaFeePercent = Math.min(30, Math.max(0, Number(body.ojaFeePercent)));
+    }
+    if (Number.isInteger(Number(body.monthlyPlanNaira))) {
+      data.monthlyPlanNaira = Math.max(0, Math.round(Number(body.monthlyPlanNaira)));
+    }
+    if (Number.isInteger(Number(body.yearlyPlanNaira))) {
+      data.yearlyPlanNaira = Math.max(0, Math.round(Number(body.yearlyPlanNaira)));
+    }
+    if (typeof body.note === 'string') data.note = body.note;
+    if (typeof body.squadSmsEnabled === 'boolean') data.squadSmsEnabled = body.squadSmsEnabled;
+    if (typeof body.squadSenderId === 'string') data.squadSenderId = body.squadSenderId.trim();
+    data.squadWebhookHint = '/api/payments/squad/webhook';
+
+    const updated = await strapi.documents('api::ops.ops').update({
+      documentId: ops.documentId,
+      data,
+    });
+    ctx.body = { data: publicSettings(updated) };
+  },
+
+  async categories(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const rows = await strapi.documents('api::category.category').findMany({
+      sort: { name: 'asc' },
+      limit: 200,
+    });
+    ctx.body = { data: rows };
+  },
+
+  async saveCategory(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const body = ctx.request.body?.data ?? {};
+    const name = String(body.name ?? '').trim();
+    if (name.length < 2) return ctx.badRequest('Category name is required');
+    const slug = slugify(String(body.slug || name));
+    if (body.documentId) {
+      const updated = await strapi.documents('api::category.category').update({
+        documentId: body.documentId,
+        data: { name, slug },
+      });
+      ctx.body = { data: updated };
+      return;
+    }
+    const created = await strapi.documents('api::category.category').create({
+      data: { name, slug },
+    });
+    ctx.body = { data: created };
+  },
+
+  async deleteCategory(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    await strapi.documents('api::category.category').delete({ documentId: ctx.params.id });
+    ctx.body = { data: { ok: true } };
+  },
+
+  async universities(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const rows = await strapi.documents('api::university.university').findMany({
+      sort: { name: 'asc' },
+      limit: 200,
+    });
+    ctx.body = { data: rows };
+  },
+
+  async saveUniversity(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const body = ctx.request.body?.data ?? {};
+    const name = String(body.name ?? '').trim();
+    if (name.length < 2) return ctx.badRequest('University name is required');
+    const slug = slugify(String(body.slug || name));
+    if (body.documentId) {
+      const updated = await strapi.documents('api::university.university').update({
+        documentId: body.documentId,
+        data: { name, slug },
+      });
+      ctx.body = { data: updated };
+      return;
+    }
+    const created = await strapi.documents('api::university.university').create({
+      data: { name, slug },
+    });
+    ctx.body = { data: created };
+  },
+
+  async deleteUniversity(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    await strapi.documents('api::university.university').delete({ documentId: ctx.params.id });
+    ctx.body = { data: { ok: true } };
+  },
+
+  async saveShopBank(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const body = ctx.request.body?.data ?? {};
+    const updated = await strapi.documents('api::shop.shop').update({
+      documentId: ctx.params.id,
+      data: {
+        bankName: String(body.bankName ?? '').trim(),
+        bankCode: String(body.bankCode ?? '').trim(),
+        accountName: String(body.accountName ?? '').trim(),
+        accountNumber: String(body.accountNumber ?? '').trim(),
+      },
+      populate: { university: true, owner: true },
+    });
+    ctx.body = { data: updated };
+  },
+
+  async syncShopSquad(ctx) {
+    const admin = await requireOjaAdmin(strapi, ctx);
+    if (!admin) return;
+    const shop = await strapi.documents('api::shop.shop').findOne({ documentId: ctx.params.id });
+    if (!shop) return ctx.notFound('Shop not found');
+    if (!shop.accountNumber || !shop.accountName || !shop.bankCode || !shop.bankName) {
+      return ctx.badRequest('Save bank name, code, account name and number first');
+    }
+    try {
+      const accountId = await createSubMerchant(strapi, {
+        displayName: shop.name || 'Oja stall',
+        accountName: shop.accountName,
+        accountNumber: shop.accountNumber,
+        bankCode: shop.bankCode,
+        bankName: shop.bankName,
+      });
+      if (!accountId) return ctx.badRequest('Squad did not return a sub-merchant id');
+      const updated = await strapi.documents('api::shop.shop').update({
+        documentId: shop.documentId,
+        data: { squadSubMerchantId: accountId },
+        populate: { university: true, owner: true },
+      });
+      await writeAudit(strapi, {
+        action: 'shop.squad_sync',
+        detail: `Sub-merchant ${accountId}`,
+        actor: admin,
+        shop: updated,
+      });
+      ctx.body = { data: updated };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not create Squad sub-merchant');
+    }
+  },
+
+  async feeLedger(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const range = asRange(ctx.query?.range);
+    const ops = await ensureOps(strapi);
+    const feePercent = Number(ops.ojaFeePercent ?? 8);
+    const orders = await strapi.documents('api::order.order').findMany({
+      filters: {
+        paymentMethod: 'squad',
+        status: { $in: ['paid', 'collected'] },
+      },
+      populate: { shop: true, product: true },
+      sort: { paidAt: 'desc' },
+      limit: 1000,
+    });
+    const book = buildBook(orders as any, range);
+    const from = new Date(book.from).getTime();
+    const rows = [];
+    let feeTotal = 0;
+    let squadCostTotal = 0;
+    let ojaNetTotal = 0;
+    let volume = 0;
+    for (const order of orders as any[]) {
+      const when = new Date(order.paidAt || order.createdAt).getTime();
+      if (when < from) continue;
+      const amount = Number(order.amount || 0);
+      const platformFee = Number(order.platformFee ?? Math.round(amount * (feePercent / 100)));
+      const squadCost = estimateSquadProcessorFee(amount);
+      const ojaNet = Math.max(0, platformFee - squadCost);
+      feeTotal += platformFee;
+      squadCostTotal += squadCost;
+      ojaNetTotal += ojaNet;
+      volume += amount;
+      rows.push({
+        documentId: order.documentId,
+        at: order.paidAt || order.createdAt,
+        shopName: order.shop?.name || '',
+        item: order.product?.name || 'Sale',
+        buyerName: order.buyerName,
+        amount,
+        platformFee,
+        squadCost,
+        ojaNet,
+        squadRef: order.squadRef || '',
+      });
+    }
+    ctx.body = {
+      data: {
+        range: book.range,
+        label: book.label,
+        span: book.span,
+        feePercent,
+        volume,
+        platformFee: feeTotal,
+        squadCost: squadCostTotal,
+        ojaNet: ojaNetTotal,
+        salesCount: rows.length,
+        allInFee: true,
+        squadFeePercent: SQUAD_PROCESSOR_FEE_PERCENT,
+        squadFeeCap: SQUAD_PROCESSOR_FEE_CAP_NAIRA,
+        note: `Sellers see one ${feePercent}% cut. Squad’s ~${SQUAD_PROCESSOR_FEE_PERCENT}% (cap ₦${SQUAD_PROCESSOR_FEE_CAP_NAIRA}) is estimated as Oja’s cost inside that fee.`,
+        rows,
+      },
+    };
+  },
+
+  async auditLogs(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const rows = await strapi.documents('api::audit-log.audit-log').findMany({
+      populate: { shop: true },
+      sort: { createdAt: 'desc' },
+      limit: 200,
+    });
+    ctx.body = { data: rows };
+  },
+
+  async setShopOpen(ctx) {
+    const admin = await requireOjaAdmin(strapi, ctx);
+    if (!admin) return;
+    const body = ctx.request.body?.data ?? {};
+    const mode = body.mode;
+    const shop = await strapi.documents('api::shop.shop').findOne({ documentId: ctx.params.id });
+    if (!shop) return ctx.notFound('Shop not found');
+
+    let opensAt: string | null = null;
+    let detail = '';
+    if (mode === 'force_live') {
+      opensAt = new Date().toISOString();
+      detail = 'Forced live now';
+    } else if (mode === 'extend') {
+      const days = Math.min(14, Math.max(1, Number(body.days) || 1));
+      const base = shop.opensAt && new Date(shop.opensAt).getTime() > Date.now()
+        ? new Date(shop.opensAt).getTime()
+        : Date.now();
+      opensAt = new Date(base + days * 86_400_000).toISOString();
+      detail = `Countdown extended by ${days} day(s)`;
+    } else if (mode === 'reset_setup') {
+      opensAt = new Date(Date.now() + SETUP_MS).toISOString();
+      detail = 'Reset to 24h setup window';
+    } else {
+      return ctx.badRequest('mode is force_live, extend, or reset_setup');
+    }
+
+    const updated = await strapi.documents('api::shop.shop').update({
+      documentId: shop.documentId,
+      data: { opensAt },
+      populate: { university: true, owner: true },
+    });
+    await writeAudit(strapi, {
+      action: `shop.${mode}`,
+      detail,
+      actor: admin,
+      shop: updated,
+    });
+    ctx.body = { data: updated, meta: { detail } };
+  },
+
+  async peekShop(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const range = asRange(ctx.query?.range);
+    const shop = await strapi.documents('api::shop.shop').findOne({
+      documentId: ctx.params.id,
+      populate: {
+        university: true,
+        owner: true,
+        cover: true,
+        products: { populate: { image: true, category: true } },
+      },
+    });
+    if (!shop) return ctx.notFound('Shop not found');
+    const orders = await strapi.documents('api::order.order').findMany({
+      filters: { shop: { documentId: shop.documentId } },
+      populate: { product: true, receipt: true },
+      sort: { createdAt: 'desc' },
+      limit: 100,
+    });
+    const book = buildBook(orders as any, range);
+    ctx.body = {
+      data: {
+        shop: {
+          ...shop,
+          shelf: shelfState(shop),
+          ownerPhone: (shop.owner as { phone?: string } | undefined)?.phone || '',
+          ownerName:
+            (shop.owner as { displayName?: string } | undefined)?.displayName ||
+            (shop.owner as { username?: string } | undefined)?.username ||
+            '',
+        },
+        book,
+        recentOrders: orders.slice(0, 20),
+        readOnly: true,
+      },
+    };
+  },
+
+  async smsTemplates(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const rows = await strapi.documents('api::sms-template.sms-template').findMany({
+      sort: { createdAt: 'desc' },
+      limit: 100,
+    });
+    ctx.body = { data: rows };
+  },
+
+  async saveSmsTemplate(ctx) {
+    const admin = await requireOjaAdmin(strapi, ctx);
+    if (!admin) return;
+    const body = ctx.request.body?.data ?? {};
+    const name = String(body.name ?? '').trim();
+    const message = String(body.message ?? '').trim();
+    const description = String(body.description ?? name).trim();
+    if (name.length < 2 || message.length < 3) return ctx.badRequest('Name and message are required');
+
+    let squadTemplateId = '';
+    try {
+      squadTemplateId = await createSquadSmsTemplate(strapi, { name, description, message });
+    } catch {
+      // Keep local template even if Squad template API is unavailable.
+    }
+
+    let saved;
+    if (body.documentId) {
+      saved = await strapi.documents('api::sms-template.sms-template').update({
+        documentId: body.documentId,
+        data: {
+          name,
+          description,
+          message,
+          ...(squadTemplateId ? { squadTemplateId } : {}),
+        },
+      });
+    } else {
+      saved = await strapi.documents('api::sms-template.sms-template').create({
+        data: { name, description, message, squadTemplateId },
+      });
+    }
+    await writeAudit(strapi, {
+      action: 'sms.template_save',
+      detail: name,
+      actor: admin,
+    });
+    ctx.body = {
+      data: saved,
+      meta: {
+        syncedToSquad: !!squadTemplateId,
+        hint: squadTemplateId
+          ? 'Saved locally and on Squad.'
+          : 'Saved on Oja. Squad template sync skipped or failed — broadcast still works.',
+      },
+    };
+  },
+
+  async deleteSmsTemplate(ctx) {
+    const admin = await requireOjaAdmin(strapi, ctx);
+    if (!admin) return;
+    await strapi.documents('api::sms-template.sms-template').delete({ documentId: ctx.params.id });
+    await writeAudit(strapi, { action: 'sms.template_delete', detail: ctx.params.id, actor: admin });
+    ctx.body = { data: { ok: true } };
+  },
+
+  async sendCampaign(ctx) {
+    const admin = await requireOjaAdmin(strapi, ctx);
+    if (!admin) return;
+    const body = ctx.request.body?.data ?? {};
+    let message = String(body.message ?? '').trim();
+    if (body.templateId) {
+      const template = await strapi.documents('api::sms-template.sms-template').findOne({
+        documentId: body.templateId,
+      });
+      if (!template) return ctx.badRequest('Template not found');
+      message = String(template.message || message).trim();
+    }
+    if (message.length < 3) return ctx.badRequest('Write a message or pick a template');
+    if (message.length > 320) return ctx.badRequest('Keep under 320 characters');
+
+    const audience = body.audience === 'expiring' || body.audience === 'campus' ? body.audience : 'all';
+    const campusId = String(body.universityId || '').trim();
+    const shops = await strapi.documents('api::shop.shop').findMany({
+      populate: { owner: true, university: true },
+      limit: 500,
+    });
+
+    let picked = shops;
+    if (audience === 'campus') {
+      if (!campusId) return ctx.badRequest('Pick a campus');
+      picked = shops.filter((shop) => shop.university?.documentId === campusId);
+    } else if (audience === 'expiring') {
+      picked = shops.filter((shop) => {
+        if (!shop.subscriptionEndsAt || shop.subscriptionStatus === 'waived') return false;
+        const days = (new Date(shop.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000;
+        return days >= 0 && days <= 7;
+      });
+    }
+
+    const messages = [];
+    const shopIds: string[] = [];
+    for (const shop of picked) {
+      const phone = (shop.owner as { phone?: string } | undefined)?.phone;
+      if (!phone) continue;
+      messages.push({ phone_number: phone, message });
+      shopIds.push(shop.documentId);
+    }
+    if (!messages.length) return ctx.badRequest('No seller phones in that audience yet');
+
+    try {
+      const sms = await sendInstantSms(strapi, messages);
+      for (const shopId of shopIds) {
+        await strapi.documents('api::notification.notification').create({
+          data: {
+            channel: 'sms',
+            kind: 'manual',
+            title: 'Squad SMS campaign',
+            body: message,
+            status: 'sent',
+            sentAt: new Date().toISOString(),
+            shop: shopId,
+          },
+        });
+      }
+      await writeAudit(strapi, {
+        action: 'sms.campaign',
+        detail: `Campaign to ${messages.length} · ${message.slice(0, 80)}`,
+        actor: admin,
+      });
+      ctx.body = {
+        data: {
+          audience,
+          recipients: messages.length,
+          ...sms,
+        },
+      };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not send Squad SMS');
+    }
+  },
+}));

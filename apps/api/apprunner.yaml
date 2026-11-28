@@ -1,0 +1,22 @@
+version: 1.0
+runtime: docker
+build:
+  commands:
+    build:
+      - echo "Building Oja API image via Dockerfile"
+run:
+  network:
+    port: 1337
+  env:
+    - name: HOST
+      value: "0.0.0.0"
+    - name: PORT
+      value: "1337"
+    - name: NODE_ENV
+      value: "production"
+    - name: DATABASE_CLIENT
+      value: "postgres"
+    - name: DATABASE_PORT
+      value: "5432"
+    - name: DATABASE_SSL
+      value: "true"

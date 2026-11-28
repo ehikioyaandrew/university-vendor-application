@@ -1,13 +1,19 @@
 <app-header />
 <main>
   @if (shop) {
+    @if (opening) {
+      <app-countdown [opensAt]="shop.opensAt ?? ''" [startedAt]="shop.createdAt ?? ''" [shopName]="shop.name" audience="campus" />
+    }
     <app-photo kind="cover" [file]="shop.cover" [alt]="shop.name" />
     <header>
       <p>{{ shop.university?.name }}</p>
       <h1>{{ shop.name }}</h1>
       <p>{{ shop.spot }}</p>
+      @if (reviews.length) {
+        <p class="rating">{{ avgStars | number: '1.1-1' }} ★ · {{ reviews.length }} reviews</p>
+      }
     </header>
-    <div class="section">From this stall</div>
+    <div class="section">{{ opening ? 'Ready when the stall opens' : 'From this stall' }}</div>
     <div class="grid">
       @for (item of shop.products ?? []; track item.documentId) {
         <app-product-card [product]="item" [showShop]="false" />
@@ -15,5 +21,16 @@
         <p class="empty">This stall has not listed an item yet.</p>
       }
     </div>
+    @if (reviews.length) {
+      <div class="section">Buyer reviews</div>
+      <div class="reviews">
+        @for (row of reviews; track row.documentId) {
+          <article class="review">
+            <strong>{{ row.stars }}/5</strong>
+            <p>{{ row.comment || 'No comment' }}</p>
+          </article>
+        }
+      </div>
+    }
   }
 </main>

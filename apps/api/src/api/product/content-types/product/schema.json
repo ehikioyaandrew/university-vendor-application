@@ -11,6 +11,11 @@
     "name": { "type": "string", "required": true },
     "price": { "type": "integer", "required": true, "min": 0 },
     "soldOut": { "type": "boolean", "default": false },
+    "stock": { "type": "integer", "min": 0 },
+    "lowStockAt": { "type": "integer", "min": 0, "default": 3 },
+    "description": { "type": "text" },
+    "unit": { "type": "string" },
+    "details": { "type": "json" },
     "image": {
       "type": "media",
       "multiple": false,

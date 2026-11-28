@@ -1,0 +1,72 @@
+<div class="title-block">
+  <p class="eyebrow">Payments</p>
+  <h1>Squad settings</h1>
+  <p class="muted">Paste keys from your Squad dashboard. Sandbox first, then Live when KYC is done.</p>
+</div>
+
+@if (error) { <p-message severity="error" [text]="error" /> }
+@if (note) { <p-message severity="success" [text]="note" /> }
+
+@if (settings) {
+  <form class="panel" (ngSubmit)="save()">
+    <div class="row switch">
+      <div>
+        <strong>Enable Squad on Oja</strong>
+        <p>When on, checkout can open Squad for orders.</p>
+      </div>
+      <p-toggleswitch [(ngModel)]="settings.squadEnabled" name="enabled" />
+    </div>
+
+    <app-field label="Mode">
+      <p-selectbutton [options]="modes" optionLabel="label" optionValue="id" [(ngModel)]="settings.squadMode" name="mode" />
+    </app-field>
+
+    <app-field label="Public key">
+      <input pInputText name="pk" [(ngModel)]="settings.squadPublicKey" placeholder="sandbox_pk_… or pk_…" />
+    </app-field>
+
+    <app-field [label]="settings.hasSecretKey ? 'Secret key (leave blank to keep current)' : 'Secret key'">
+      <p-password name="sk" [(ngModel)]="secretKey" [feedback]="false" [toggleMask]="true" [fluid]="true" placeholder="sandbox_sk_…" />
+    </app-field>
+
+    <app-field label="Oja fee percent (all-in)">
+      <p-inputnumber name="fee" [(ngModel)]="settings.ojaFeePercent" [min]="0" [max]="30" [fluid]="true" suffix="%" />
+    </app-field>
+    <p class="fee-note">Sellers see this one cut on Squad sales. Squad’s ~1.2% processor fee (cap ₦1,500) is treated as Oja’s cost inside it — not stacked on top.</p>
+
+    <app-field label="Monthly stall plan (₦)">
+      <p-inputnumber name="monthlyPlan" [(ngModel)]="settings.monthlyPlanNaira" [min]="0" [fluid]="true" />
+    </app-field>
+    <app-field label="Yearly stall plan (₦)">
+      <p-inputnumber name="yearlyPlan" [(ngModel)]="settings.yearlyPlanNaira" [min]="0" [fluid]="true" />
+    </app-field>
+    <p class="fee-note">Shown on seller signup. Sellers pay this with Squad after creating a stall (unless you Waive them on Money).</p>
+
+    <div class="row switch">
+      <div>
+        <strong>Enable Squad SMS</strong>
+        <p>Bulk and reminder texts via Squad VAS (~₦5.41 each).</p>
+      </div>
+      <p-toggleswitch [(ngModel)]="settings.squadSmsEnabled" name="sms" />
+    </div>
+
+    <app-field label="SMS sender ID">
+      <input pInputText name="sender" [(ngModel)]="settings.squadSenderId" placeholder="Approved sender name from Squad" />
+    </app-field>
+
+    <div class="hint">
+      <p><strong>Webhook URL</strong> (set this in Squad): <code>https://YOUR-API-HOST{{ settings.squadWebhookHint }}</code></p>
+      <p>Local testing uses sandbox keys. Live needs api-d.squadco.com and your business KYC.</p>
+      <p>
+        Stall “Connect Squad” calls Squad’s <strong>Aggregator / Sub-merchants</strong> API.
+        If sellers see “Merchant not authorized for feature”, email Squad support and ask them to
+        profile this merchant as an <strong>aggregator</strong> (sandbox and/or live). Until then,
+        save bank details on the stall; settlement linking will wait.
+      </p>
+      <p>POS stays on your Squad/GTBank settlement. Online multi-vendor uses sub-merchants per stall.</p>
+      <p>SMS needs an approved sender ID on your Squad account. Reminders and campus broadcasts use Instant SMS; full template/bucket campaigns can come next.</p>
+    </div>
+
+    <p-button type="submit" label="Save Squad settings" icon="pi pi-check" [loading]="busy" />
+  </form>
+}

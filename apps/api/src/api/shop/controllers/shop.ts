@@ -1,6 +1,91 @@
 import { factories } from '@strapi/strapi';
+import { autoPendingStallJob } from '../../../ai/auto';
+import { createSubMerchant, initiatePayment, verifyPayment } from '../../ops/squad';
+import { SETUP_MS, opensAtFrom, shopIsOpen } from '../open';
+import {
+  activateShopSubscription,
+  amountForPlan,
+  normalizePaidPlan,
+  planPrices,
+  shopNeedsSubscriptionPay,
+} from '../subscription';
+
+async function ownedShop(strapi: any, user: { id: number }, documentId?: string) {
+  const shops = await strapi.documents('api::shop.shop').findMany({
+    filters: { owner: { id: user.id } },
+  });
+  const shop = shops[0];
+  if (!shop) return null;
+  if (documentId && shop.documentId !== documentId) return null;
+  return shop;
+}
+
+function publicStallTeaser(shop: Record<string, any>) {
+  return {
+    documentId: shop.documentId,
+    name: shop.name,
+    spot: shop.spot,
+    opensAt: shop.opensAt ?? null,
+    createdAt: shop.createdAt ?? null,
+    status: shop.status ?? 'pending',
+    cover: shop.cover ?? null,
+    university: shop.university
+      ? {
+          documentId: shop.university.documentId,
+          name: shop.university.name,
+          slug: shop.university.slug,
+        }
+      : null,
+  };
+}
 
 export default factories.createCoreController('api::shop.shop', ({ strapi }) => ({
+  async find(ctx) {
+    const current = ctx.query?.filters ?? {};
+    ctx.query = {
+      ...ctx.query,
+      filters: {
+        $and: [
+          current,
+          {
+            $or: [{ status: { $eq: 'live' } }, { status: { $null: true } }],
+          },
+        ],
+      },
+    };
+    return super.find(ctx);
+  },
+
+  /** Public teaser list: pending stalls students can anticipate on campus. */
+  async incoming(ctx) {
+    const universityId = String(ctx.query?.universityId || ctx.query?.campus || '').trim();
+    const filters: Record<string, unknown> = { status: { $eq: 'pending' } };
+    if (universityId) {
+      filters.university = { documentId: { $eq: universityId } };
+    }
+    const shops = await strapi.documents('api::shop.shop').findMany({
+      filters,
+      sort: { createdAt: 'desc' },
+      limit: 24,
+      populate: { cover: true, university: true },
+    });
+    ctx.body = { data: (shops ?? []).map(publicStallTeaser) };
+  },
+
+  async findOne(ctx) {
+    const shop = await strapi.documents('api::shop.shop').findOne({
+      documentId: ctx.params.id,
+      populate: {
+        cover: true,
+        university: true,
+        products: { populate: { image: true, category: true } },
+      },
+    });
+    // Legacy null status counts as live; pending/suspended stay private.
+    if (!shop || (shop.status && shop.status !== 'live')) return ctx.notFound('Shop not found');
+    ctx.body = { data: shop };
+  },
+
   async create(ctx) {
     const user = ctx.state.user;
     if (!user) return ctx.unauthorized('Log in before opening a shop');
@@ -13,36 +98,93 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     }
 
     const body = ctx.request.body?.data ?? {};
+    const plan = normalizePaidPlan(body.subscriptionPlan);
     const shop = await strapi.documents('api::shop.shop').create({
       data: {
         name: body.name,
         spot: body.spot,
         university: body.university,
         owner: user.documentId,
+        opensAt: opensAtFrom(),
+        status: 'pending',
+        // Self-serve stalls pick a paid plan at signup; unpaid until Squad confirms.
+        subscriptionPlan: plan,
+        subscriptionStatus: 'expired',
         ...(body.cover ? { cover: body.cover } : {}),
       },
     });
-    ctx.body = { data: shop };
+    await autoPendingStallJob(strapi, {
+      shopId: shop.documentId,
+      shopName: shop.name || body.name || 'New stall',
+    });
+    const prices = await planPrices(strapi);
+    ctx.body = {
+      data: shop,
+      meta: {
+        needsSubscriptionPay: true,
+        plan,
+        amountNaira: plan === 'yearly' ? prices.yearlyNaira : prices.monthlyNaira,
+      },
+    };
   },
 
   async update(ctx) {
     const user = ctx.state.user;
     if (!user) return ctx.unauthorized();
-    const shops = await strapi.documents('api::shop.shop').findMany({
-      filters: { owner: { id: user.id } },
-    });
-    const shop = shops[0];
-    if (!shop || shop.documentId !== ctx.params.id) return ctx.forbidden();
+    const shop = await ownedShop(strapi, user, ctx.params.id);
+    if (!shop) return ctx.forbidden();
 
     const body = ctx.request.body?.data ?? {};
     const updated = await strapi.documents('api::shop.shop').update({
       documentId: shop.documentId,
       data: {
+        ...(typeof body.name === 'string' && body.name.trim() ? { name: body.name.trim() } : {}),
+        ...(typeof body.spot === 'string' && body.spot.trim() ? { spot: body.spot.trim() } : {}),
         ...(body.cover ? { cover: body.cover } : {}),
+        ...(typeof body.bankName === 'string' ? { bankName: body.bankName.trim() } : {}),
+        ...(typeof body.bankCode === 'string' ? { bankCode: body.bankCode.trim() } : {}),
+        ...(typeof body.accountName === 'string' ? { accountName: body.accountName.trim() } : {}),
+        ...(typeof body.accountNumber === 'string' ? { accountNumber: body.accountNumber.trim() } : {}),
       },
       populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
     });
     ctx.body = { data: updated };
+  },
+
+  async syncSquad(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
+    if (!shop.accountNumber || !shop.accountName || !shop.bankCode || !shop.bankName) {
+      return ctx.badRequest('Save bank name, code, account name and number first');
+    }
+    if (shop.squadSubMerchantId) {
+      const existing = await strapi.documents('api::shop.shop').findOne({
+        documentId: shop.documentId,
+        populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+      });
+      ctx.body = { data: existing };
+      return;
+    }
+    try {
+      const accountId = await createSubMerchant(strapi, {
+        displayName: shop.name || 'Oja stall',
+        accountName: shop.accountName,
+        accountNumber: shop.accountNumber,
+        bankCode: shop.bankCode,
+        bankName: shop.bankName,
+      });
+      if (!accountId) return ctx.badRequest('Squad did not return a sub-merchant id');
+      const updated = await strapi.documents('api::shop.shop').update({
+        documentId: shop.documentId,
+        data: { squadSubMerchantId: accountId },
+        populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+      });
+      ctx.body = { data: updated };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not create Squad sub-merchant');
+    }
   },
 
   async mine(ctx) {
@@ -53,5 +195,183 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
     });
     ctx.body = { data: shops[0] ?? null };
+  },
+
+  async goLive(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
+    if (shopIsOpen(shop)) {
+      const existing = await strapi.documents('api::shop.shop').findOne({
+        documentId: shop.documentId,
+        populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+      });
+      ctx.body = { data: existing, meta: { detail: 'Already live' } };
+      return;
+    }
+    const updated = await strapi.documents('api::shop.shop').update({
+      documentId: shop.documentId,
+      data: { opensAt: new Date().toISOString() },
+      populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+    });
+    ctx.body = { data: updated, meta: { detail: 'Stall is live on the market now' } };
+  },
+
+  async resetSetup(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
+    const updated = await strapi.documents('api::shop.shop').update({
+      documentId: shop.documentId,
+      data: { opensAt: new Date(Date.now() + SETUP_MS).toISOString() },
+      populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+    });
+    ctx.body = { data: updated, meta: { detail: 'Reset to 24h setup window' } };
+  },
+
+  async notifications(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
+    const rows = await strapi.documents('api::notification.notification').findMany({
+      filters: { shop: { documentId: shop.documentId } },
+      sort: { createdAt: 'desc' },
+      limit: 50,
+    });
+    const unread = rows.filter((row) => !row.readAt).length;
+    ctx.body = { data: rows, meta: { unread } };
+  },
+
+  async markNotificationsRead(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
+    const id = String(ctx.request.body?.data?.id || '').trim();
+    const filters: Record<string, unknown> = {
+      shop: { documentId: shop.documentId },
+    };
+    if (id) filters.documentId = id;
+    const rows = await strapi.documents('api::notification.notification').findMany({
+      filters,
+      limit: id ? 1 : 100,
+    });
+    const unread = rows.filter((row) => !row.readAt);
+    const readAt = new Date().toISOString();
+    for (const row of unread) {
+      await strapi.documents('api::notification.notification').update({
+        documentId: row.documentId,
+        data: { readAt },
+      });
+    }
+    ctx.body = { data: { marked: unread.length } };
+  },
+
+  async plans(ctx) {
+    const prices = await planPrices(strapi);
+    ctx.body = {
+      data: {
+        currency: prices.currency,
+        plans: [
+          {
+            id: 'monthly',
+            label: 'Monthly',
+            amountNaira: prices.monthlyNaira,
+            blurb: 'Pay each month to keep your stall on campus.',
+          },
+          {
+            id: 'yearly',
+            label: 'Yearly',
+            amountNaira: prices.yearlyNaira,
+            blurb: 'One year on the shelf — better rate than monthly.',
+          },
+        ],
+      },
+    };
+  },
+
+  async paySubscription(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
+    if (shop.subscriptionStatus === 'waived') {
+      return ctx.badRequest('This stall is on a waived plan — no payment needed');
+    }
+
+    const body = ctx.request.body?.data ?? {};
+    const plan = normalizePaidPlan(body.plan || shop.subscriptionPlan);
+    const email = String(body.email || user.email || '').trim();
+    if (!email || email.endsWith('@oja.local') || email.endsWith('@sellers.oja.local')) {
+      return ctx.badRequest('Enter a real email for the Squad receipt');
+    }
+    const amountNaira = await amountForPlan(strapi, plan);
+    if (amountNaira < 100) return ctx.badRequest('Stall plan price is not set yet');
+
+    const callbackUrl = String(body.callbackUrl || '').trim() || undefined;
+    const ref = `OJASUB${shop.documentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 14)}${Date.now().toString().slice(-6)}`;
+    try {
+      const started = await initiatePayment(strapi, {
+        email,
+        amountNaira,
+        customerName: shop.name || user.username || 'Oja seller',
+        transactionRef: ref,
+        callbackUrl,
+        metadata: {
+          kind: 'shop_subscription',
+          shopId: shop.documentId,
+          plan,
+        },
+      });
+      const checkoutUrl =
+        started.checkoutUrl ||
+        String((started.raw as any)?.checkout_url || (started.raw as any)?.checkoutUrl || '');
+      const updated = await strapi.documents('api::shop.shop').update({
+        documentId: shop.documentId,
+        data: {
+          subscriptionPlan: plan,
+          subscriptionSquadRef: ref,
+        },
+        populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+      });
+      ctx.body = {
+        data: updated,
+        meta: {
+          checkoutUrl,
+          transactionRef: ref,
+          publicKey: started.publicKey,
+          amountNaira,
+          plan,
+          needsSubscriptionPay: shopNeedsSubscriptionPay(updated),
+        },
+      };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not start stall subscription payment');
+    }
+  },
+
+  async verifySubscription(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
+    const body = ctx.request.body?.data ?? {};
+    const ref = String(body.transactionRef || shop.subscriptionSquadRef || '').trim();
+    if (!ref) return ctx.badRequest('Missing Squad transaction reference');
+    const plan = normalizePaidPlan(body.plan || shop.subscriptionPlan);
+    try {
+      const verified = await verifyPayment(strapi, ref);
+      const status = String(verified?.transaction_status || '').toLowerCase();
+      if (status !== 'success') {
+        return ctx.badRequest(`Squad status is ${verified?.transaction_status || 'unknown'}`);
+      }
+      const updated = await activateShopSubscription(strapi, shop, plan, ref);
+      ctx.body = { data: updated, meta: { verified, plan } };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not verify subscription payment');
+    }
   },
 }));

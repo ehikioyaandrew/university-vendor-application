@@ -1,0 +1,79 @@
+{
+  "kind": "collectionType",
+  "collectionName": "ai_jobs",
+  "info": {
+    "singularName": "ai-job",
+    "pluralName": "ai-jobs",
+    "displayName": "AI Job"
+  },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "code": { "type": "string" },
+    "jobType": {
+      "type": "enumeration",
+      "enum": [
+        "route",
+        "market_search",
+        "order_status",
+        "listing_draft",
+        "whatsapp_reply",
+        "study_explain",
+        "trust_review",
+        "pulse_digest",
+        "feedback_intake",
+        "open_ticket",
+        "propose_frontend_fix",
+        "propose_backend_fix",
+        "escalate"
+      ],
+      "required": true,
+      "default": "route"
+    },
+    "agentId": {
+      "type": "enumeration",
+      "enum": [
+        "pawpaw",
+        "ada",
+        "nneka",
+        "kemi",
+        "bode",
+        "tayo",
+        "gani",
+        "dayo",
+        "fola",
+        "tomi",
+        "remi",
+        "segun"
+      ],
+      "required": true,
+      "default": "pawpaw"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["queued", "running", "done", "needs_confirm", "escalated", "failed"],
+      "required": true,
+      "default": "queued"
+    },
+    "title": { "type": "string" },
+    "input": { "type": "text", "required": true },
+    "summary": { "type": "text" },
+    "output": { "type": "json" },
+    "escalateToOwner": { "type": "boolean", "default": false },
+    "escalateReason": { "type": "text" },
+    "channel": {
+      "type": "enumeration",
+      "enum": ["admin", "seller", "buyer", "whatsapp", "system"],
+      "default": "admin"
+    },
+    "shop": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::shop.shop"
+    },
+    "ticket": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::support-ticket.support-ticket"
+    }
+  }
+}

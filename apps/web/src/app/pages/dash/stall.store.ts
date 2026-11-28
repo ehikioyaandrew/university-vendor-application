@@ -13,9 +13,26 @@ export class StallStore {
   book: SalesBook | null = null;
   range: SalesRange = 'day';
   ready = false;
+  unreadNotifications = 0;
 
   get token() {
     return this.session.token();
+  }
+
+  /** Market / desk orders still in the pickup pipeline. */
+  get openOrderCount() {
+    return this.orders.filter((order) => {
+      if (order.status === 'cancelled') return false;
+      const stage = order.fulfillmentStatus || 'placed';
+      return stage === 'placed' || stage === 'accepted' || stage === 'preparing' || stage === 'ready';
+    }).length;
+  }
+
+  get newOrderCount() {
+    return this.orders.filter((order) => {
+      if (order.status === 'cancelled') return false;
+      return (order.fulfillmentStatus || 'placed') === 'placed';
+    }).length;
   }
 
   load() {
@@ -51,6 +68,30 @@ export class StallStore {
     });
     this.api.summary(token, this.range).subscribe({
       next: (response) => (this.book = response.data),
+    });
+    this.refreshNotifications();
+  }
+
+  refreshNotifications() {
+    const token = this.token;
+    if (!token) return;
+    this.api.myNotifications(token).subscribe({
+      next: (response) => {
+        const rows = response.data ?? [];
+        this.unreadNotifications =
+          response.meta?.unread ?? rows.filter((row) => !row.readAt).length;
+      },
+      error: () => {
+        this.unreadNotifications = 0;
+      },
+    });
+  }
+
+  markNotificationsRead(id?: string) {
+    const token = this.token;
+    if (!token) return;
+    this.api.markNotificationsRead(token, id).subscribe({
+      next: () => this.refreshNotifications(),
     });
   }
 }

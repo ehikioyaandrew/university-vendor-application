@@ -1,0 +1,30 @@
+.row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 14px;
+  scrollbar-width: thin;
+}
+
+.chip {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(28, 31, 41, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  font-weight: 800;
+  color: #344054;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.chip.on {
+  border-color: transparent;
+  background: #1c1f29;
+  color: #ffd7b8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip { transition: none; }
+}

@@ -22,3 +22,26 @@ h1 { margin: 8px 0 0; font-size: 40px; }
 }
 
 .empty { color: var(--muted); font-weight: 600; }
+
+.rating {
+  margin-top: 8px !important;
+  color: var(--orange-deep) !important;
+  font-weight: 800 !important;
+}
+
+.reviews {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.review {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.review strong { font-size: 13px; }
+.review p { margin: 0; color: var(--muted); font-weight: 600; }

@@ -7,8 +7,10 @@
     "dev:web": "npm --prefix apps/web run start",
     "dev:api:test": "npm --prefix apps/api run develop:test",
     "dev:web:test": "npm --prefix apps/web run start -- --configuration=test",
+    "dev:web:staging": "npm --prefix apps/web run start -- --configuration=staging --host 0.0.0.0 --port 4200",
     "build": "npm --prefix apps/api run build && npm --prefix apps/web run build -- --configuration=production",
     "build:test": "npm --prefix apps/web run build -- --configuration=test",
+    "build:web:staging": "npm --prefix apps/web run build -- --configuration=staging",
     "start:api:prod": "npm --prefix apps/api run start:prod",
     "db": "docker compose up -d"
   },

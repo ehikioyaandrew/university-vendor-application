@@ -1,5 +1,50 @@
 import { factories, type Core } from '@strapi/strapi';
 import { buildBook, type BookOrder, type SalesRange } from '../book';
+import { autoOrderDeskJob } from '../../../ai/auto';
+import { notifyShop } from '../notify';
+import { consumeStock, loadSellableProduct, orderCode, productAvailable } from '../stock';
+import { shopIsOpen } from '../../shop/open';
+import { activateShopSubscription, normalizePaidPlan } from '../../shop/subscription';
+import { getOps, initiatePayment, validSquadSignature, verifyPayment } from '../../ops/squad';
+
+const FULFILLMENT = ['placed', 'accepted', 'preparing', 'ready', 'collected', 'cancelled'] as const;
+type FulfillmentStatus = (typeof FULFILLMENT)[number];
+
+async function markOrderSquadPaid(
+  strapi: Core.Strapi,
+  order: {
+    documentId: string;
+    amount: number;
+    code?: string | null;
+    buyerName?: string | null;
+    shopId?: string | null;
+  },
+  ref: string,
+) {
+  const ops = await getOps(strapi);
+  const feePercent = Number(ops?.ojaFeePercent ?? 8);
+  const platformFee = Math.round(Number(order.amount) * (feePercent / 100));
+  const updated = await strapi.documents('api::order.order').update({
+    documentId: order.documentId,
+    data: {
+      status: 'paid',
+      paymentMethod: 'squad',
+      paidAt: new Date().toISOString(),
+      squadRef: ref,
+      platformFee,
+    },
+  });
+  if (order.shopId) {
+    const label = order.code || order.documentId.slice(0, 8);
+    await notifyShop(strapi, {
+      shopId: order.shopId,
+      kind: 'new_order',
+      title: 'Order paid',
+      body: `${order.buyerName || 'Buyer'} paid ₦${Number(order.amount).toLocaleString('en-NG')} · ${label} — start preparing`,
+    });
+  }
+  return updated;
+}
 
 async function ownedShop(strapi: Core.Strapi, user: { id: number }) {
   const shops = await strapi.documents('api::shop.shop').findMany({
@@ -8,12 +53,46 @@ async function ownedShop(strapi: Core.Strapi, user: { id: number }) {
   return shops[0] ?? null;
 }
 
+async function cartRows(strapi: Core.Strapi, userId: number) {
+  return strapi.documents('api::cart-item.cart-item').findMany({
+    filters: { customer: { id: userId } },
+    populate: {
+      product: { populate: { shop: { populate: { university: true } }, image: true, category: true } },
+    },
+    sort: 'updatedAt:desc',
+    limit: 100,
+  });
+}
+
+function cartPayload(rows: any[]) {
+  const items = rows.map((row) => ({
+    documentId: row.documentId,
+    quantity: row.quantity,
+    product: row.product,
+    lineTotal: Number(row.product?.price || 0) * Number(row.quantity || 1),
+  }));
+  const subtotal = items.reduce((sum, row) => sum + row.lineTotal, 0);
+  return { items, subtotal, count: items.length };
+}
+
+const orderPopulate = {
+  receipt: true,
+  product: true,
+  shop: true,
+  customer: true,
+  address: true,
+  items: { populate: { product: true } },
+};
+
 export default factories.createCoreController('api::order.order', ({ strapi }) => ({
   async create(ctx) {
     const user = ctx.state.user;
     if (!user) return ctx.unauthorized();
     const shop = await ownedShop(strapi, user);
     if (!shop) return ctx.badRequest('Open a shop before recording a sale');
+    if (shop.status === 'suspended') return ctx.badRequest('This stall is suspended');
+    if (shop.status === 'pending') return ctx.badRequest('Your stall is pending Oja approval');
+    if (!shopIsOpen(shop)) return ctx.badRequest('Your stall opens when the countdown ends');
 
     const body = ctx.request.body?.data ?? {};
     const buyerName = String(body.buyerName ?? '').trim();
@@ -23,16 +102,16 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
 
     let amount = Number(body.amount);
     let productId: string | undefined;
+    let productName = 'Custom sale';
     if (body.product) {
-      const product = await strapi.documents('api::product.product').findOne({
-        documentId: body.product,
-        populate: { shop: true },
-      });
+      const product = await loadSellableProduct(strapi, body.product);
       if (!product || product.shop?.documentId !== shop.documentId) {
         return ctx.badRequest('That item is not on your stall');
       }
+      if (!productAvailable(product, quantity)) return ctx.badRequest('Not enough stock');
       amount = Number(product.price) * quantity;
       productId = product.documentId;
+      productName = product.name || 'Item';
     }
     if (!Number.isInteger(amount) || amount < 0) return ctx.badRequest('Amount is in whole naira');
 
@@ -44,23 +123,42 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       paymentMethod = body.paymentMethod;
     }
 
-    const order = await strapi.documents('api::order.order').create({
-      data: {
-        buyerName,
-        amount,
-        quantity,
-        status: paymentMethod ? 'paid' : 'owed',
-        shop: shop.documentId,
-        ...(productId ? { product: productId } : {}),
-        ...(paymentMethod ? { paymentMethod, paidAt: new Date().toISOString() } : {}),
-        ...(body.receipt ? { receipt: body.receipt } : {}),
-      },
-    });
-    const populated = await strapi.documents('api::order.order').findOne({
-      documentId: order.documentId,
-      populate: { receipt: true, product: true },
-    });
-    ctx.body = { data: populated };
+    try {
+      if (productId) await consumeStock(strapi, productId, quantity);
+      const order = await strapi.documents('api::order.order').create({
+        data: {
+          code: orderCode(),
+          buyerName,
+          amount,
+          quantity,
+          status: paymentMethod ? 'paid' : 'owed',
+          fulfillmentStatus: paymentMethod ? 'collected' : 'placed',
+          shop: shop.documentId,
+          ...(productId ? { product: productId } : {}),
+          ...(paymentMethod ? { paymentMethod, paidAt: new Date().toISOString() } : {}),
+          ...(body.receipt ? { receipt: body.receipt } : {}),
+        },
+      });
+      if (productId) {
+        await strapi.documents('api::order-item.order-item').create({
+          data: {
+            name: productName,
+            unitPrice: Math.round(amount / quantity),
+            quantity,
+            lineTotal: amount,
+            product: productId,
+            order: order.documentId,
+          },
+        });
+      }
+      const populated = await strapi.documents('api::order.order').findOne({
+        documentId: order.documentId,
+        populate: orderPopulate,
+      });
+      ctx.body = { data: populated };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'That sale was not saved');
+    }
   },
 
   async place(ctx) {
@@ -72,13 +170,12 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       return ctx.badRequest('Add a delivery address before placing this order');
     }
 
-    const product = await strapi.documents('api::product.product').findOne({
-      documentId: body.product,
-      populate: { shop: true },
-    });
-    if (!product || product.soldOut || !product.shop) {
-      return ctx.badRequest('That item is not available');
-    }
+    const linesInput: Array<{ product: string; quantity?: number }> = Array.isArray(body.items)
+      ? body.items
+      : body.product
+        ? [{ product: body.product, quantity: body.quantity || 1 }]
+        : [];
+    if (!linesInput.length) return ctx.badRequest('Add at least one item');
 
     if (body.address) {
       const address = await strapi.documents('api::address.address').findOne({
@@ -88,25 +185,268 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       if (!address || address.owner?.id !== user.id) return ctx.forbidden('That address is not yours');
     }
 
-    const order = await strapi.documents('api::order.order').create({
-      data: {
-        buyerName: user.displayName || user.username,
-        amount: Number(product.price),
-        quantity: 1,
-        status: 'owed',
-        fulfillment,
-        note: body.note ?? '',
-        shop: product.shop.documentId,
-        product: product.documentId,
-        customer: user.documentId,
-        ...(body.address ? { address: body.address } : {}),
-      },
+    const resolved = [];
+    for (const line of linesInput) {
+      const qty = Math.max(1, Math.round(Number(line.quantity) || 1));
+      const product = await loadSellableProduct(strapi, line.product);
+      if (!productAvailable(product, qty) || !shopIsOpen(product?.shop as any)) {
+        return ctx.badRequest(`${product?.name || 'An item'} is not available`);
+      }
+      resolved.push({ product: product!, quantity: qty });
+    }
+
+    const shopId = resolved[0].product.shop!.documentId!;
+    if (resolved.some((row) => row.product.shop?.documentId !== shopId)) {
+      return ctx.badRequest('Checkout one stall at a time, or use the cart');
+    }
+
+    try {
+      let amount = 0;
+      let quantity = 0;
+      const lines = resolved.map((row) => {
+        const unitPrice = Number(row.product.price);
+        const lineTotal = unitPrice * row.quantity;
+        amount += lineTotal;
+        quantity += row.quantity;
+        return {
+          productId: row.product.documentId,
+          name: row.product.name || 'Item',
+          unitPrice,
+          quantity: row.quantity,
+          lineTotal,
+        };
+      });
+
+      const order = await strapi.documents('api::order.order').create({
+        data: {
+          code: orderCode(),
+          buyerName: user.displayName || user.username,
+          amount,
+          quantity,
+          status: 'owed',
+          fulfillmentStatus: 'placed',
+          fulfillment,
+          note: String(body.note ?? '').trim(),
+          shop: shopId,
+          product: lines[0].productId,
+          customer: user.documentId,
+          ...(body.address ? { address: body.address } : {}),
+        },
+      });
+
+      for (const line of lines) {
+        await consumeStock(strapi, line.productId, line.quantity);
+        await strapi.documents('api::order-item.order-item').create({
+          data: {
+            name: line.name,
+            unitPrice: line.unitPrice,
+            quantity: line.quantity,
+            lineTotal: line.lineTotal,
+            product: line.productId,
+            order: order.documentId,
+          },
+        });
+      }
+
+      await notifyShop(strapi, {
+        shopId,
+        kind: 'new_order',
+        title: 'New order',
+        body: `${user.displayName || user.username} ordered ₦${amount.toLocaleString('en-NG')} · ${quantity} item(s) · ${order.code || 'new'}`,
+      });
+      await autoOrderDeskJob(strapi, {
+        shopId,
+        buyerName: user.displayName || user.username || 'Buyer',
+        amount,
+        quantity,
+        code: order.code || undefined,
+      });
+
+      const populated = await strapi.documents('api::order.order').findOne({
+        documentId: order.documentId,
+        populate: orderPopulate,
+      });
+      ctx.body = { data: populated };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not place that order');
+    }
+  },
+
+  async cart(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const rows = await cartRows(strapi, user.id);
+    ctx.body = { data: cartPayload(rows as any[]) };
+  },
+
+  async cartUpsert(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const body = ctx.request.body?.data ?? {};
+    const productId = String(body.product || '').trim();
+    const quantity = Math.max(1, Math.round(Number(body.quantity) || 1));
+    if (!productId) return ctx.badRequest('Pick an item');
+
+    const product = await loadSellableProduct(strapi, productId);
+    if (!productAvailable(product, quantity) || !shopIsOpen(product?.shop as any)) {
+      return ctx.badRequest('That item is not available');
+    }
+
+    const existing = await strapi.documents('api::cart-item.cart-item').findMany({
+      filters: { customer: { id: user.id }, product: { documentId: productId } },
+      limit: 1,
     });
-    const populated = await strapi.documents('api::order.order').findOne({
-      documentId: order.documentId,
-      populate: { product: true, shop: true, address: true },
+    if (existing[0]) {
+      await strapi.documents('api::cart-item.cart-item').update({
+        documentId: existing[0].documentId,
+        data: { quantity },
+      });
+    } else {
+      await strapi.documents('api::cart-item.cart-item').create({
+        data: { quantity, product: productId, customer: user.documentId },
+      });
+    }
+    const rows = await cartRows(strapi, user.id);
+    ctx.body = { data: cartPayload(rows as any[]) };
+  },
+
+  async cartRemove(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const row = await strapi.documents('api::cart-item.cart-item').findOne({
+      documentId: ctx.params.id,
+      populate: { customer: true },
     });
-    ctx.body = { data: populated };
+    if (!row || row.customer?.id !== user.id) return ctx.notFound();
+    await strapi.documents('api::cart-item.cart-item').delete({ documentId: row.documentId });
+    const rows = await cartRows(strapi, user.id);
+    ctx.body = { data: cartPayload(rows as any[]) };
+  },
+
+  async cartClear(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const rows = await strapi.documents('api::cart-item.cart-item').findMany({
+      filters: { customer: { id: user.id } },
+      limit: 100,
+    });
+    for (const row of rows) {
+      await strapi.documents('api::cart-item.cart-item').delete({ documentId: row.documentId });
+    }
+    ctx.body = { data: { items: [], subtotal: 0, count: 0 } };
+  },
+
+  async checkout(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const body = ctx.request.body?.data ?? {};
+    const fulfillment = body.fulfillment === 'delivery' ? 'delivery' : 'pickup';
+    if (fulfillment === 'delivery' && !body.address) {
+      return ctx.badRequest('Add a delivery address before placing this order');
+    }
+    if (body.address) {
+      const address = await strapi.documents('api::address.address').findOne({
+        documentId: body.address,
+        populate: { owner: true },
+      });
+      if (!address || address.owner?.id !== user.id) return ctx.forbidden('That address is not yours');
+    }
+
+    const rows = (await cartRows(strapi, user.id)) as any[];
+    if (!rows.length) return ctx.badRequest('Your cart is empty');
+
+    const byShop = new Map<string, any[]>();
+    for (const row of rows) {
+      if (!productAvailable(row.product, row.quantity) || !shopIsOpen(row.product?.shop)) {
+        return ctx.badRequest(`${row.product?.name || 'An item'} is no longer available`);
+      }
+      const shopId = row.product.shop.documentId;
+      const list = byShop.get(shopId) || [];
+      list.push(row);
+      byShop.set(shopId, list);
+    }
+
+    const created = [];
+    try {
+      for (const [shopId, shopRows] of byShop) {
+        let amount = 0;
+        let quantity = 0;
+        const lines = shopRows.map((row: any) => {
+          const unitPrice = Number(row.product.price);
+          const qty = Number(row.quantity);
+          const lineTotal = unitPrice * qty;
+          amount += lineTotal;
+          quantity += qty;
+          return {
+            productId: row.product.documentId,
+            name: row.product.name,
+            unitPrice,
+            quantity: qty,
+            lineTotal,
+          };
+        });
+
+        const order = await strapi.documents('api::order.order').create({
+          data: {
+            code: orderCode(),
+            buyerName: user.displayName || user.username,
+            amount,
+            quantity,
+            status: 'owed',
+            fulfillmentStatus: 'placed',
+            fulfillment,
+            note: String(body.note || '').trim(),
+            shop: shopId,
+            product: lines[0].productId,
+            customer: user.documentId,
+            ...(body.address ? { address: body.address } : {}),
+          },
+        });
+
+        for (const line of lines) {
+          await consumeStock(strapi, line.productId, line.quantity);
+          await strapi.documents('api::order-item.order-item').create({
+            data: {
+              name: line.name,
+              unitPrice: line.unitPrice,
+              quantity: line.quantity,
+              lineTotal: line.lineTotal,
+              product: line.productId,
+              order: order.documentId,
+            },
+          });
+        }
+
+        await notifyShop(strapi, {
+          shopId,
+          kind: 'new_order',
+          title: 'New order',
+          body: `${user.displayName || user.username} ordered ₦${amount.toLocaleString('en-NG')} · ${quantity} item(s) · ${order.code || 'new'}`,
+        });
+        await autoOrderDeskJob(strapi, {
+          shopId,
+          buyerName: user.displayName || user.username || 'Buyer',
+          amount,
+          quantity,
+          code: order.code || undefined,
+        });
+
+        created.push(
+          await strapi.documents('api::order.order').findOne({
+            documentId: order.documentId,
+            populate: orderPopulate,
+          }),
+        );
+      }
+
+      for (const row of rows) {
+        await strapi.documents('api::cart-item.cart-item').delete({ documentId: row.documentId });
+      }
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Checkout failed');
+    }
+
+    ctx.body = { data: created };
   },
 
   async history(ctx) {
@@ -114,7 +454,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     if (!user) return ctx.unauthorized();
     const orders = await strapi.documents('api::order.order').findMany({
       filters: { customer: { id: user.id } },
-      populate: { product: true, shop: true, address: true, receipt: true },
+      populate: orderPopulate,
       sort: 'createdAt:desc',
     });
     ctx.body = { data: orders };
@@ -130,7 +470,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     }
     const orders = await strapi.documents('api::order.order').findMany({
       filters: { shop: { documentId: shop.documentId } },
-      populate: { receipt: true, product: true, customer: true, address: true },
+      populate: orderPopulate,
       sort: 'createdAt:desc',
       limit: 500,
     });
@@ -149,7 +489,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     }
     const orders = await strapi.documents('api::order.order').findMany({
       filters: { shop: { documentId: shop.documentId } },
-      populate: { product: true },
+      populate: { product: true, items: true },
       sort: 'createdAt:desc',
       limit: 500,
     });
@@ -165,29 +505,45 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       populate: { shop: true },
     });
     const saved = current as typeof current & {
-      paymentMethod?: 'cash' | 'transfer' | null;
+      paymentMethod?: 'cash' | 'transfer' | 'squad' | null;
       paidAt?: string | null;
+      fulfillmentStatus?: FulfillmentStatus | null;
+      status?: string | null;
     };
     if (!saved || !shop || saved.shop?.documentId !== shop.documentId) return ctx.notFound();
     const body = ctx.request.body?.data ?? {};
     const data: {
       status?: 'owed' | 'paid' | 'collected' | 'cancelled';
-      paymentMethod?: 'cash' | 'transfer';
+      fulfillmentStatus?: FulfillmentStatus;
+      paymentMethod?: 'cash' | 'transfer' | 'squad';
       paidAt?: string;
     } = {};
+
     if (body.status) {
       if (!['owed', 'paid', 'collected', 'cancelled'].includes(body.status)) {
         return ctx.badRequest('Unknown order status');
       }
       data.status = body.status;
+      if (body.status === 'cancelled') data.fulfillmentStatus = 'cancelled';
+      if (body.status === 'collected') data.fulfillmentStatus = 'collected';
+    }
+    if (body.fulfillmentStatus) {
+      if (!FULFILLMENT.includes(body.fulfillmentStatus)) {
+        return ctx.badRequest('Unknown fulfillment status');
+      }
+      data.fulfillmentStatus = body.fulfillmentStatus;
+      if (body.fulfillmentStatus === 'cancelled') data.status = 'cancelled';
+      if (body.fulfillmentStatus === 'collected') data.status = data.status || 'collected';
     }
     if (body.paymentMethod) {
-      if (body.paymentMethod !== 'cash' && body.paymentMethod !== 'transfer') {
-        return ctx.badRequest('Payment is cash or transfer');
+      if (!['cash', 'transfer', 'squad'].includes(body.paymentMethod)) {
+        return ctx.badRequest('Payment is cash, transfer, or squad');
       }
       data.paymentMethod = body.paymentMethod;
     }
-    if (!data.status && !data.paymentMethod) return ctx.badRequest('Nothing to update');
+    if (!data.status && !data.paymentMethod && !data.fulfillmentStatus) {
+      return ctx.badRequest('Nothing to update');
+    }
 
     const status = data.status ?? saved.status;
     const method = data.paymentMethod ?? saved.paymentMethod;
@@ -197,10 +553,15 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     if ((status === 'paid' || status === 'collected') && !saved.paidAt) {
       data.paidAt = new Date().toISOString();
     }
+    if (data.paymentMethod && status === 'owed') {
+      data.status = 'paid';
+      if (!data.paidAt && !saved.paidAt) data.paidAt = new Date().toISOString();
+    }
 
     const order = await strapi.documents('api::order.order').update({
       documentId: saved.documentId,
       data,
+      populate: orderPopulate,
     });
     ctx.body = { data: order };
   },
@@ -211,7 +572,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     const shop = await ownedShop(strapi, user);
     const order = await strapi.documents('api::order.order').findOne({
       documentId: ctx.params.id,
-      populate: { receipt: true, product: true, shop: true, customer: true, address: true },
+      populate: orderPopulate,
     });
     const ownsShop = Boolean(shop && order?.shop?.documentId === shop.documentId);
     const ownsOrder = order?.customer?.id === user.id;
@@ -219,5 +580,151 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       return ctx.notFound();
     }
     ctx.body = { data: order };
+  },
+
+  async payWithSquad(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const order = await strapi.documents('api::order.order').findOne({
+      documentId: ctx.params.id,
+      populate: { shop: true, customer: true, product: true },
+    });
+    if (!order) return ctx.notFound();
+    const owns = order.customer?.id === user.id;
+    const shopOwner = await ownedShop(strapi, user);
+    const sellerOwns = Boolean(shopOwner && order.shop?.documentId === shopOwner.documentId);
+    if (!owns && !sellerOwns) return ctx.forbidden();
+    if (order.status === 'paid' || order.status === 'collected') {
+      return ctx.badRequest('This order is already paid');
+    }
+    const body = ctx.request.body?.data ?? {};
+    const email = String(body.email || user.email || '').trim();
+    if (!email || email.endsWith('@oja.local')) {
+      return ctx.badRequest('Enter a real email for the Squad receipt');
+    }
+    const callbackUrl = String(body.callbackUrl || '').trim() || undefined;
+    const ref = `OJA${order.documentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 18)}${Date.now().toString().slice(-6)}`;
+    try {
+      const started = await initiatePayment(strapi, {
+        email,
+        amountNaira: Number(order.amount),
+        customerName: order.buyerName || 'Oja buyer',
+        transactionRef: ref,
+        callbackUrl,
+        subMerchantId: order.shop?.squadSubMerchantId || null,
+        metadata: {
+          orderId: order.documentId,
+          shopId: order.shop?.documentId,
+          product: order.product?.name,
+        },
+      });
+      const checkoutUrl =
+        started.checkoutUrl ||
+        String((started.raw as any)?.checkout_url || (started.raw as any)?.checkoutUrl || '');
+      const updated = await strapi.documents('api::order.order').update({
+        documentId: order.documentId,
+        data: {
+          squadRef: ref,
+          squadCheckoutUrl: checkoutUrl,
+          buyerEmail: email,
+          platformFee: Math.round(Number(order.amount) * (started.feePercent / 100)),
+        },
+        populate: orderPopulate,
+      });
+      ctx.body = {
+        data: updated,
+        meta: {
+          checkoutUrl,
+          transactionRef: ref,
+          publicKey: started.publicKey,
+          feePercent: started.feePercent,
+        },
+      };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not start Squad payment');
+    }
+  },
+
+  async verifySquad(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const order = await strapi.documents('api::order.order').findOne({
+      documentId: ctx.params.id,
+      populate: { shop: true, customer: true },
+    });
+    if (!order) return ctx.notFound();
+    const owns = order.customer?.id === user.id;
+    const shopOwner = await ownedShop(strapi, user);
+    const sellerOwns = Boolean(shopOwner && order.shop?.documentId === shopOwner.documentId);
+    if (!owns && !sellerOwns) return ctx.forbidden();
+    const ref = String(ctx.request.body?.data?.transactionRef || order.squadRef || '').trim();
+    if (!ref) return ctx.badRequest('Missing Squad transaction reference');
+    try {
+      const verified = await verifyPayment(strapi, ref);
+      const status = String(verified?.transaction_status || '').toLowerCase();
+      if (status !== 'success') {
+        return ctx.badRequest(`Squad status is ${verified?.transaction_status || 'unknown'}`);
+      }
+      const updated = await markOrderSquadPaid(
+        strapi,
+        {
+          documentId: order.documentId,
+          amount: Number(order.amount || 0),
+          code: order.code,
+          buyerName: order.buyerName,
+          shopId: order.shop?.documentId,
+        },
+        ref,
+      );
+      ctx.body = { data: updated, meta: { verified } };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not verify Squad payment');
+    }
+  },
+
+  async squadWebhook(ctx) {
+    const ops = await getOps(strapi);
+    const raw = typeof ctx.request.body === 'string' ? ctx.request.body : JSON.stringify(ctx.request.body ?? {});
+    const header = ctx.request.headers['x-squad-encrypted-body'] as string | undefined;
+    if (!ops?.squadSecretKey || !validSquadSignature(ops.squadSecretKey, raw, header)) {
+      return ctx.unauthorized('Invalid Squad signature');
+    }
+    const payload = typeof ctx.request.body === 'object' ? ctx.request.body : JSON.parse(raw);
+    const body = payload?.Body || payload?.body || payload?.data || payload;
+    const ref = String(body?.transaction_ref || body?.transactionRef || '').trim();
+    const status = String(body?.transaction_status || body?.TransactionStatus || '').toLowerCase();
+    if (!ref) {
+      ctx.body = { ok: true };
+      return;
+    }
+    const orders = await strapi.documents('api::order.order').findMany({
+      filters: { squadRef: ref },
+      populate: { shop: true },
+      limit: 1,
+    });
+    const order = orders[0];
+    if (order && status === 'success' && order.status !== 'paid' && order.status !== 'collected') {
+      await markOrderSquadPaid(
+        strapi,
+        {
+          documentId: order.documentId,
+          amount: Number(order.amount || 0),
+          code: order.code,
+          buyerName: order.buyerName,
+          shopId: order.shop?.documentId,
+        },
+        ref,
+      );
+    } else if (status === 'success') {
+      const shops = await strapi.documents('api::shop.shop').findMany({
+        filters: { subscriptionSquadRef: ref },
+        limit: 1,
+      });
+      const shop = shops[0];
+      if (shop && shop.subscriptionStatus !== 'active' && shop.subscriptionStatus !== 'waived') {
+        await activateShopSubscription(strapi, shop, normalizePaidPlan(shop.subscriptionPlan), ref);
+      }
+    }
+    ctx.body = { ok: true };
   },
 }));

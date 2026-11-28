@@ -1,0 +1,243 @@
+<header class="top">
+  <div>
+    <p class="eyebrow">AI company</p>
+    <h1>Pawpaw’s crew</h1>
+    <p class="muted">
+      Auto mode: feedback, orders, pending stalls, low stock, and pulse run themselves.
+      You only approve bug-fix proposals.
+      @if (crew) {
+        · LLM polish {{ crew.llmEnabled ? 'on' : 'off' }}
+      }
+    </p>
+  </div>
+</header>
+
+@if (error) { <p-message severity="error" [text]="error" styleClass="flash" /> }
+@if (note) { <p-message severity="success" [text]="note" styleClass="flash" /> }
+
+@if (pawpaw) {
+  <article class="boss">
+    <app-ai-face [name]="pawpaw.name" [color]="pawpaw.color" [emoji]="pawpaw.emoji" [busy]="busy" size="lg" />
+    <div>
+      <strong>{{ pawpaw.name }}</strong>
+      <p>{{ pawpaw.title }} · reports to you · auto dispatch on</p>
+      <span>{{ pawpaw.blurb }}</span>
+    </div>
+    @if ((crew?.openEscalations?.length || 0) > 0) {
+      <p-tag severity="danger" [value]="(crew?.openEscalations?.length || 0) + ' need you'" [rounded]="true" />
+    }
+  </article>
+}
+
+<div class="crew-grid">
+  @for (agent of agents; track agent.id) {
+    @if (agent.id !== 'pawpaw') {
+      <article class="agent">
+        <app-ai-face
+          [name]="agent.name"
+          [color]="agent.color"
+          [emoji]="agent.emoji"
+          [busy]="runningId === agent.id"
+        />
+        <div>
+          <strong>{{ agent.name }}</strong>
+          <p>{{ agent.title }}</p>
+          <span>{{ agent.blurb }}</span>
+        </div>
+      </article>
+    }
+  }
+</div>
+
+<p-card styleClass="board">
+  <ng-template pTemplate="header">
+    <div class="board-head">
+      <div>
+        <h2>Bugs awaiting your approval</h2>
+        <p>Fola → Tomi → Remi/Segun auto-propose. Nothing deploys until you approve.</p>
+      </div>
+    </div>
+  </ng-template>
+
+  <div class="job-list">
+    @for (ticket of awaiting; track ticket.documentId) {
+      <article class="job hot">
+        @if (agentFor(ticket.assignedAgent || 'tomi'); as agent) {
+          <app-ai-face [name]="agent.name" [color]="agent.color" [emoji]="agent.emoji" size="sm" />
+        }
+        <div class="job-body">
+          <div class="job-top">
+            <strong>{{ ticket.code }} · {{ ticket.title }}</strong>
+            <p-tag [value]="ticket.status" [severity]="statusSeverity(ticket.status)" [rounded]="true" />
+          </div>
+          <p>{{ ticket.body }}</p>
+          <div class="meta">
+            <span>{{ ticket.category }}</span>
+            <span>{{ ticket.area }}</span>
+            <span>{{ ticket.priority }}</span>
+            <span>{{ ticket.audience }}</span>
+          </div>
+          <div class="ticket-actions">
+            <p-button
+              label="Approve"
+              icon="pi pi-check"
+              size="small"
+              severity="success"
+              [loading]="decidingId === ticket.documentId"
+              (onClick)="decide(ticket, 'approve')"
+            />
+            <p-button
+              label="Reject"
+              icon="pi pi-times"
+              size="small"
+              severity="danger"
+              [outlined]="true"
+              [loading]="decidingId === ticket.documentId"
+              (onClick)="decide(ticket, 'reject')"
+            />
+          </div>
+        </div>
+      </article>
+    } @empty {
+      <p class="empty">No bug fixes waiting. When vendors/students report bugs, Remi/Segun appear here automatically.</p>
+    }
+  </div>
+</p-card>
+
+<div class="split-boards">
+  <p-card styleClass="board">
+    <ng-template pTemplate="header">
+      <div class="board-head">
+        <div>
+          <h2>Improvements</h2>
+          <p>Ideas & UX — tracked, no auto-code</p>
+        </div>
+      </div>
+    </ng-template>
+    <div class="job-list">
+      @for (ticket of improvements; track ticket.documentId) {
+        <article class="job">
+          <div class="job-body">
+            <div class="job-top">
+              <strong>{{ ticket.code }} · {{ ticket.title }}</strong>
+              <p-tag value="improvement" severity="info" [rounded]="true" />
+            </div>
+            <p>{{ ticket.body }}</p>
+            <div class="meta">
+              <span>{{ ticket.priority }}</span>
+              <span>{{ ticket.audience }}</span>
+              <p-button label="Done" size="small" [text]="true" (onClick)="decide(ticket, 'done')" />
+            </div>
+          </div>
+        </article>
+      } @empty {
+        <p class="empty">No open improvements.</p>
+      }
+    </div>
+  </p-card>
+
+  <p-card styleClass="board">
+    <ng-template pTemplate="header">
+      <div class="board-head">
+        <div>
+          <h2>Praise / good views</h2>
+          <p>Logged by Fola — no tickets for Remi/Segun</p>
+        </div>
+      </div>
+    </ng-template>
+    <div class="job-list">
+      @for (ticket of praise; track ticket.documentId) {
+        <article class="job praise">
+          <div class="job-body">
+            <div class="job-top">
+              <strong>{{ ticket.title }}</strong>
+              <p-tag value="praise" severity="success" [rounded]="true" />
+            </div>
+            <p>{{ ticket.body }}</p>
+            <div class="meta">
+              <span>{{ ticket.audience }}</span>
+              @if (ticket.createdAt) {
+                <span>{{ ticket.createdAt | date: 'd MMM, HH:mm' }}</span>
+              }
+            </div>
+          </div>
+        </article>
+      } @empty {
+        <p class="empty">No praise yet.</p>
+      }
+    </div>
+  </p-card>
+</div>
+
+<p-card styleClass="board">
+  <ng-template pTemplate="header">
+    <div class="board-head">
+      <div>
+        <h2>All tickets</h2>
+        <p>Full support board</p>
+      </div>
+      <p-button label="Refresh" icon="pi pi-refresh" severity="secondary" [text]="true" (onClick)="load()" />
+    </div>
+  </ng-template>
+  <div class="job-list">
+    @for (ticket of tickets; track ticket.documentId) {
+      <article class="job">
+        <div class="job-body">
+          <div class="job-top">
+            <strong>{{ ticket.code }} · {{ ticket.title }}</strong>
+            <p-tag [value]="ticket.status" [severity]="statusSeverity(ticket.status)" [rounded]="true" />
+          </div>
+          <p>{{ ticket.body }}</p>
+          <div class="meta">
+            <span>{{ ticket.category }}</span>
+            <span>{{ ticket.area }}</span>
+            <span>{{ ticket.priority }}</span>
+            @if (ticket.createdAt) {
+              <span>{{ ticket.createdAt | date: 'd MMM, HH:mm' }}</span>
+            }
+          </div>
+        </div>
+      </article>
+    } @empty {
+      <p class="empty">No tickets yet — send feedback from seller Notifications or buyer My orders.</p>
+    }
+  </div>
+</p-card>
+
+<p-card styleClass="board jobs">
+  <ng-template pTemplate="header">
+    <div class="board-head">
+      <div>
+        <h2>Auto activity</h2>
+        <p>Jobs the crew ran on its own</p>
+      </div>
+    </div>
+  </ng-template>
+
+  <div class="job-list">
+    @for (job of jobs; track job.documentId) {
+      <article class="job" [class.hot]="job.status === 'escalated'">
+        @if (agentFor(job.agentId); as agent) {
+          <app-ai-face [name]="agent.name" [color]="agent.color" [emoji]="agent.emoji" size="sm" />
+        }
+        <div class="job-body">
+          <div class="job-top">
+            <strong>{{ job.title || job.jobType }}</strong>
+            <p-tag [value]="job.status" [severity]="statusSeverity(job.status)" [rounded]="true" />
+          </div>
+          <p>{{ job.summary || job.input }}</p>
+          <div class="meta">
+            <span>{{ job.code || job.documentId }}</span>
+            <span>{{ job.agentId }}</span>
+            <span>{{ job.channel || 'system' }}</span>
+            @if (job.createdAt) {
+              <span>{{ job.createdAt | date: 'd MMM, HH:mm' }}</span>
+            }
+          </div>
+        </div>
+      </article>
+    } @empty {
+      <p class="empty">No auto jobs yet.</p>
+    }
+  </div>
+</p-card>

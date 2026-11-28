@@ -1,0 +1,331 @@
+import { factories } from '@strapi/strapi';
+import type { Core } from '@strapi/strapi';
+import { autoHandleFeedback, autoPulseIfStale } from '../../../ai/auto';
+import { publicCrew } from '../../../ai/roster';
+import { runAiJob } from '../../../ai/run';
+
+async function requireOjaAdmin(strapi: Core.Strapi, ctx: any) {
+  const user = ctx.state.user;
+  if (!user) {
+    ctx.unauthorized('Log in as an Oja admin');
+    return null;
+  }
+  const full = await strapi.db.query('plugin::users-permissions.user').findOne({
+    where: { id: user.id },
+    populate: ['role'],
+  });
+  if (full?.role?.type !== 'oja_admin') {
+    ctx.forbidden('Oja admin only');
+    return null;
+  }
+  return full;
+}
+
+async function ownedShop(strapi: Core.Strapi, user: { id: number }) {
+  const shops = await strapi.documents('api::shop.shop').findMany({
+    filters: { owner: { id: user.id } },
+    limit: 1,
+  });
+  return shops[0] ?? null;
+}
+
+function jobCode() {
+  return `AI${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 90 + 10)}`;
+}
+
+function ticketCode() {
+  return `TKT${Date.now().toString(36).toUpperCase().slice(-6)}`;
+}
+
+async function persistTicketFromResult(
+  strapi: Core.Strapi,
+  result: Awaited<ReturnType<typeof runAiJob>>,
+  meta: { reporterName?: string; reporterRole?: string; shopId?: string },
+) {
+  const out = result.output || {};
+  const title = String(out.title || result.title || 'Campus ticket');
+  const body = String(out.body || '');
+  if (!body) return null;
+
+  const assigned = String(out.assignedAgent || 'tomi');
+  const status =
+    result.agentId === 'remi' || result.agentId === 'segun'
+      ? 'awaiting_approval'
+      : result.agentId === 'tomi'
+        ? 'triaged'
+        : 'open';
+
+  return strapi.documents('api::support-ticket.support-ticket').create({
+    data: {
+      code: ticketCode(),
+      title,
+      body,
+      audience: (out.audience as any) || 'unknown',
+      category: (out.category as any) || 'other',
+      area: (out.area as any) || 'other',
+      priority: (out.priority as any) || 'medium',
+      status: status as any,
+      assignedAgent: (['fola', 'tomi', 'remi', 'segun', 'pawpaw'].includes(assigned)
+        ? assigned
+        : 'tomi') as any,
+      proposedFix:
+        result.agentId === 'remi' || result.agentId === 'segun'
+          ? (result.output as any)
+          : undefined,
+      reporterName: meta.reporterName || '',
+      reporterRole: meta.reporterRole || '',
+      ...(meta.shopId ? { shop: meta.shopId } : {}),
+    },
+  });
+}
+
+export default factories.createCoreController('api::ai-job.ai-job', ({ strapi }) => ({
+  async crew(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    // Dayo auto pulse if nothing in the last 6 hours
+    await autoPulseIfStale(strapi);
+
+    const openEscalations = await strapi.documents('api::ai-job.ai-job').findMany({
+      filters: { status: 'escalated' },
+      sort: { createdAt: 'desc' },
+      limit: 20,
+    });
+    const recent = await strapi.documents('api::ai-job.ai-job').findMany({
+      sort: { createdAt: 'desc' },
+      limit: 40,
+      populate: { ticket: true },
+    });
+    const tickets = await strapi.documents('api::support-ticket.support-ticket').findMany({
+      sort: { createdAt: 'desc' },
+      limit: 60,
+      populate: { shop: true },
+    });
+    const awaiting = tickets.filter((row) => row.status === 'awaiting_approval');
+    const praise = tickets.filter((row) => row.category === 'praise');
+    const improvements = tickets.filter(
+      (row) =>
+        (row.category === 'improvement' || row.category === 'idea' || row.category === 'ux') &&
+        row.status !== 'done' &&
+        row.status !== 'rejected',
+    );
+    ctx.body = {
+      data: {
+        boss: 'pawpaw',
+        owner: 'human',
+        llmEnabled: Boolean(process.env.OPENAI_API_KEY),
+        autoMode: true,
+        agents: publicCrew(),
+        openEscalations,
+        recentJobs: recent,
+        tickets,
+        awaitingApproval: awaiting,
+        praise,
+        improvements,
+      },
+    };
+  },
+
+  async jobs(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const rows = await strapi.documents('api::ai-job.ai-job').findMany({
+      sort: { createdAt: 'desc' },
+      limit: 50,
+      populate: { shop: true, ticket: true },
+    });
+    ctx.body = { data: rows };
+  },
+
+  async tickets(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const rows = await strapi.documents('api::support-ticket.support-ticket').findMany({
+      sort: { createdAt: 'desc' },
+      limit: 80,
+      populate: { shop: true },
+    });
+    ctx.body = { data: rows };
+  },
+
+  async run(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const body = ctx.request.body?.data ?? {};
+    const message = String(body.message || '').trim();
+    if (!message) return ctx.badRequest('Tell Pawpaw what to do');
+
+    const created = await strapi.documents('api::ai-job.ai-job').create({
+      data: {
+        code: jobCode(),
+        jobType: body.jobType || 'route',
+        agentId: 'pawpaw',
+        status: 'running',
+        title: 'Running…',
+        input: message,
+        channel: 'admin',
+      },
+    });
+
+    const result = await runAiJob(strapi, {
+      jobType: body.jobType || 'route',
+      message,
+      agentId: body.agentId,
+    });
+
+    let ticket: any = null;
+    if (
+      result.agentId === 'fola' ||
+      result.agentId === 'tomi' ||
+      result.agentId === 'remi' ||
+      result.agentId === 'segun'
+    ) {
+      ticket = await persistTicketFromResult(strapi, result, {
+        reporterName: 'Admin desk',
+        reporterRole: 'admin',
+      });
+    }
+
+    // If admin asked for a fix on an existing ticket, attach proposal.
+    const ticketId = String(body.ticketId || '').trim();
+    if (ticketId && (result.agentId === 'remi' || result.agentId === 'segun')) {
+      ticket = await strapi.documents('api::support-ticket.support-ticket').update({
+        documentId: ticketId,
+        data: {
+          status: 'awaiting_approval',
+          assignedAgent: result.agentId,
+          proposedFix: result.output as any,
+        },
+      });
+    }
+
+    const updated = await strapi.documents('api::ai-job.ai-job').update({
+      documentId: created.documentId,
+      data: {
+        agentId: result.agentId,
+        status: result.status,
+        title: result.title,
+        summary: result.summary,
+        output: { ...result.output, resolvedBy: result.agentId } as any,
+        escalateToOwner: !!result.escalateToOwner,
+        escalateReason: result.escalateReason || '',
+        ...(ticket?.documentId ? { ticket: ticket.documentId } : {}),
+      },
+    });
+
+    ctx.body = { data: updated, meta: { result, ticket } };
+  },
+
+  async submitFeedback(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const body = ctx.request.body?.data ?? {};
+    const message = String(body.message || '').trim();
+    if (message.length < 8) return ctx.badRequest('Tell us what went wrong (a bit more detail helps).');
+
+    const full = await strapi.db.query('plugin::users-permissions.user').findOne({
+      where: { id: user.id },
+      populate: ['role'],
+    });
+    const roleType = full?.role?.type || 'authenticated';
+    const audienceHint = roleType === 'customer' ? 'student' : 'vendor';
+    const shop = roleType === 'customer' ? null : await ownedShop(strapi, user);
+
+    const handled = await autoHandleFeedback(strapi, {
+      message,
+      audienceHint,
+      reporterName: full?.displayName || full?.username || 'User',
+      reporterRole: audienceHint,
+      shopId: shop?.documentId,
+      channel: audienceHint === 'student' ? 'buyer' : 'seller',
+    });
+
+    ctx.body = {
+      data: {
+        ok: true,
+        kind: handled.kind,
+        ticket: handled.ticket,
+        summary: handled.summary,
+      },
+    };
+  },
+
+  async decideTicket(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const id = ctx.params.id;
+    const body = ctx.request.body?.data ?? {};
+    const decision = String(body.decision || '').toLowerCase();
+    if (!['approve', 'reject', 'done'].includes(decision)) {
+      return ctx.badRequest('decision is approve, reject, or done');
+    }
+    const ticket = await strapi.documents('api::support-ticket.support-ticket').findOne({
+      documentId: id,
+    });
+    if (!ticket) return ctx.notFound('Ticket not found');
+
+    const status = decision === 'approve' ? 'approved' : decision === 'reject' ? 'rejected' : 'done';
+    const updated = await strapi.documents('api::support-ticket.support-ticket').update({
+      documentId: id,
+      data: {
+        status,
+        ownerNote: String(body.note || ticket.ownerNote || ''),
+      },
+    });
+
+    await strapi.documents('api::ai-job.ai-job').create({
+      data: {
+        code: jobCode(),
+        jobType: 'escalate',
+        agentId: 'pawpaw',
+        status: decision === 'approve' ? 'done' : decision === 'reject' ? 'failed' : 'done',
+        title: `Owner ${decision}d ${ticket.code}`,
+        input: `${decision}: ${ticket.title}`,
+        summary: `Pawpaw recorded your ${decision} on ${ticket.code}. ${
+          decision === 'approve'
+            ? 'Staff may implement when you ask — still no auto-deploy.'
+            : decision === 'reject'
+              ? 'Proposal rejected.'
+              : 'Ticket closed.'
+        }`,
+        channel: 'admin',
+        escalateToOwner: false,
+        ticket: ticket.documentId,
+      },
+    });
+
+    ctx.body = { data: updated };
+  },
+
+  async draftListing(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.badRequest('Open a stall first');
+    const body = ctx.request.body?.data ?? {};
+    const message = String(body.message || body.notes || '').trim();
+    if (message.length < 4) return ctx.badRequest('Describe the item for Kemi');
+
+    const created = await strapi.documents('api::ai-job.ai-job').create({
+      data: {
+        code: jobCode(),
+        jobType: 'listing_draft',
+        agentId: 'kemi',
+        status: 'running',
+        title: 'Kemi drafting…',
+        input: message,
+        channel: 'seller',
+        shop: shop.documentId,
+      },
+    });
+
+    const result = await runAiJob(strapi, { jobType: 'listing_draft', message });
+    const updated = await strapi.documents('api::ai-job.ai-job').update({
+      documentId: created.documentId,
+      data: {
+        agentId: result.agentId,
+        status: result.status,
+        title: result.title,
+        summary: result.summary,
+        output: result.output as any,
+      },
+    });
+
+    ctx.body = { data: updated, meta: { draft: result.output, summary: result.summary } };
+  },
+}));

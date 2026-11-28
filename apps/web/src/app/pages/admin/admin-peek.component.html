@@ -1,0 +1,81 @@
+<p-toolbar styleClass="head-bar">
+  <ng-template pTemplate="start">
+    <div class="title-block">
+      <p class="eyebrow">Read-only</p>
+      <h1>View as seller</h1>
+      <p class="muted">Peek at stall money and orders — no seller login, no edits.</p>
+    </div>
+  </ng-template>
+  <ng-template pTemplate="end">
+    <a routerLink="/admin" class="back">← Stall ledger</a>
+    <p-selectbutton [options]="ranges" optionLabel="label" optionValue="id" [ngModel]="range" (ngModelChange)="setRange($event)" />
+  </ng-template>
+</p-toolbar>
+
+@if (error) { <p-message severity="error" [text]="error" styleClass="flash" /> }
+@if (note) { <p-message severity="success" [text]="note" styleClass="flash" /> }
+
+@if (peek) {
+  <div class="hero-row">
+    <p-avatar [label]="initial(peek.shop.name)" shape="circle" styleClass="peek-av" size="large" />
+    <div>
+      <h2>{{ peek.shop.name }}</h2>
+      <p>{{ peek.shop.university?.name || 'Campus' }} · {{ peek.shop.spot }}</p>
+      <p class="tiny">{{ peek.shop.ownerName }} · {{ peek.shop.ownerPhone || 'no phone' }}</p>
+    </div>
+    <p-tag [value]="peek.shop.shelf" [severity]="shelfSeverity(peek.shop.shelf)" [rounded]="true" />
+    @if (canApprove) {
+      <p-button label="Approve live" icon="pi pi-check" severity="success" [loading]="busy" [disabled]="busy" (onClick)="approve()" />
+    }
+  </div>
+
+  <div class="metrics">
+    <article class="metric"><span>Made</span><strong>₦{{ peek.book.made | number }}</strong></article>
+    <article class="metric"><span>Cash</span><strong>₦{{ peek.book.cash | number }}</strong></article>
+    <article class="metric"><span>Transfer</span><strong>₦{{ peek.book.transfer | number }}</strong></article>
+    <article class="metric"><span>Owing</span><strong>₦{{ peek.book.owing | number }}</strong></article>
+  </div>
+
+  <div class="grid">
+    <p-card styleClass="panel">
+      <ng-template pTemplate="header"><h3>Items on shelf</h3></ng-template>
+      <ul class="list">
+        @for (item of peek.shop.products || []; track item.documentId) {
+          <li>
+            <strong>{{ item.name }}</strong>
+            <span>₦{{ item.price | number }}{{ item.soldOut ? ' · sold out' : '' }}</span>
+          </li>
+        } @empty {
+          <li class="empty">No products yet.</li>
+        }
+      </ul>
+    </p-card>
+
+    <p-card styleClass="panel">
+      <ng-template pTemplate="header"><h3>Recent orders</h3></ng-template>
+      <p-table [value]="peek.recentOrders" styleClass="p-datatable-sm" responsiveLayout="scroll">
+        <ng-template pTemplate="header">
+          <tr>
+            <th>When</th>
+            <th>Buyer</th>
+            <th>Item</th>
+            <th>Amount</th>
+            <th>Status</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-row>
+          <tr>
+            <td>{{ row.createdAt | date: 'd MMM, HH:mm' }}</td>
+            <td>{{ row.buyerName }}</td>
+            <td>{{ row.product?.name || 'Sale' }}</td>
+            <td>₦{{ row.amount | number }}</td>
+            <td>{{ row.status }}{{ row.paymentMethod ? ' · ' + row.paymentMethod : '' }}</td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr><td colspan="5" class="empty">No orders yet.</td></tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  </div>
+}

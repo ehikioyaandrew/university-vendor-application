@@ -1,0 +1,66 @@
+<div class="title-block">
+  <p class="eyebrow">Catalog</p>
+  <h1>Categories & campuses</h1>
+  <p class="muted">What buyers filter by on the market. Edit here instead of Strapi admin.</p>
+</div>
+
+@if (error) { <p-message severity="error" [text]="error" /> }
+@if (note) { <p-message severity="success" [text]="note" /> }
+
+<div class="grid">
+  <section class="panel">
+    <h2>Categories</h2>
+    <form class="inline" (ngSubmit)="saveCategory()">
+      <app-field [label]="editingCategory ? 'Edit category' : 'New category'">
+        <input pInputText name="cat" [(ngModel)]="categoryName" required />
+      </app-field>
+      <p-button type="submit" [label]="editingCategory ? 'Update' : 'Add'" [loading]="busy" />
+      @if (editingCategory) {
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="editingCategory = null; categoryName = ''" />
+      }
+    </form>
+    <p-table [value]="categories" styleClass="p-datatable-sm">
+      <ng-template pTemplate="header">
+        <tr><th>Name</th><th>Slug</th><th></th></tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row>
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.slug }}</td>
+          <td class="acts">
+            <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (onClick)="editCategory(row)" />
+            <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [text]="true" (onClick)="removeCategory(row)" />
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </section>
+
+  <section class="panel">
+    <h2>Campuses</h2>
+    <form class="inline" (ngSubmit)="saveUniversity()">
+      <app-field [label]="editingUniversity ? 'Edit campus' : 'New campus'">
+        <input pInputText name="uni" [(ngModel)]="universityName" required />
+      </app-field>
+      <p-button type="submit" [label]="editingUniversity ? 'Update' : 'Add'" [loading]="busy" />
+      @if (editingUniversity) {
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="editingUniversity = null; universityName = ''" />
+      }
+    </form>
+    <p-table [value]="universities" styleClass="p-datatable-sm">
+      <ng-template pTemplate="header">
+        <tr><th>Name</th><th>Slug</th><th></th></tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row>
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.slug }}</td>
+          <td class="acts">
+            <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (onClick)="editUniversity(row)" />
+            <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [text]="true" (onClick)="removeUniversity(row)" />
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </section>
+</div>

@@ -11,9 +11,227 @@ export interface Shop {
   name: string;
   slug?: string;
   spot: string;
+  opensAt?: string | null;
+  createdAt?: string;
+  status?: 'pending' | 'live' | 'suspended' | null;
+  subscriptionPlan?: 'free' | 'monthly' | 'yearly' | null;
+  subscriptionStatus?: 'active' | 'grace' | 'expired' | 'waived' | null;
+  subscriptionEndsAt?: string | null;
+  subscriptionSquadRef?: string | null;
+  bankName?: string | null;
+  bankCode?: string | null;
+  accountName?: string | null;
+  accountNumber?: string | null;
+  squadSubMerchantId?: string | null;
   cover?: MediaAsset | null;
   university?: University | null;
   products?: Product[];
+}
+
+export interface AdminOverview {
+  range: SalesRange;
+  label: string;
+  span: string;
+  shops: number;
+  live: number;
+  opening: number;
+  pending: number;
+  suspended: number;
+  expiring: number;
+  made: number;
+  cash: number;
+  transfer: number;
+  unmarked: number;
+  owing: number;
+  salesCount: number;
+}
+
+export interface ShopMoneyRow {
+  documentId: string;
+  name: string;
+  spot: string;
+  campus: string;
+  ownerPhone: string;
+  ownerName: string;
+  status: string;
+  shelf: string;
+  createdAt?: string | null;
+  opensAt: string | null;
+  subscriptionPlan: string;
+  subscriptionStatus: string;
+  subscriptionEndsAt: string | null;
+  made: number;
+  cash: number;
+  transfer: number;
+  unmarked: number;
+  owing: number;
+  salesCount: number;
+  lastSaleAt: string | null;
+  bankName?: string;
+  accountNumber?: string;
+  squadSubMerchantId?: string;
+  squadReady?: boolean;
+}
+
+export interface SquadSettings {
+  squadEnabled: boolean;
+  squadMode: 'sandbox' | 'live';
+  squadPublicKey: string;
+  ojaFeePercent: number;
+  monthlyPlanNaira: number;
+  yearlyPlanNaira: number;
+  squadWebhookHint: string;
+  hasSecretKey: boolean;
+  squadSmsEnabled: boolean;
+  squadSenderId: string;
+}
+
+export interface StallPlanOption {
+  id: 'monthly' | 'yearly';
+  label: string;
+  amountNaira: number;
+  blurb: string;
+}
+
+export interface StallPlans {
+  currency: string;
+  plans: StallPlanOption[];
+}
+
+export interface AdminNotification {
+  documentId: string;
+  channel: string;
+  kind: string;
+  title: string;
+  body: string;
+  status: string;
+  sentAt?: string | null;
+  readAt?: string | null;
+  shop?: Shop | null;
+  createdAt?: string;
+}
+
+export interface AiAgent {
+  id: string;
+  name: string;
+  title: string;
+  reportsTo: string;
+  color: string;
+  emoji: string;
+  jobs: string[];
+  blurb: string;
+}
+
+export interface AiJob {
+  documentId: string;
+  code?: string;
+  jobType: string;
+  agentId: string;
+  status: string;
+  title?: string;
+  input: string;
+  summary?: string;
+  output?: Record<string, unknown>;
+  escalateToOwner?: boolean;
+  escalateReason?: string;
+  channel?: string;
+  createdAt?: string;
+  shop?: Shop | null;
+}
+
+export interface SupportTicket {
+  documentId: string;
+  code: string;
+  title: string;
+  body: string;
+  audience?: string;
+  category?: string;
+  area?: string;
+  priority?: string;
+  status: string;
+  proposedFix?: Record<string, unknown> | null;
+  assignedAgent?: string;
+  reporterName?: string;
+  reporterRole?: string;
+  ownerNote?: string;
+  createdAt?: string;
+  shop?: Shop | null;
+}
+
+export interface AiCrew {
+  boss: string;
+  owner: string;
+  llmEnabled: boolean;
+  autoMode?: boolean;
+  agents: AiAgent[];
+  openEscalations: AiJob[];
+  recentJobs: AiJob[];
+  tickets?: SupportTicket[];
+  awaitingApproval?: SupportTicket[];
+  praise?: SupportTicket[];
+  improvements?: SupportTicket[];
+}
+
+export interface FeeLedgerRow {
+  documentId: string;
+  at: string;
+  shopName: string;
+  item: string;
+  buyerName: string;
+  amount: number;
+  platformFee: number;
+  squadCost: number;
+  ojaNet: number;
+  squadRef: string;
+}
+
+export interface FeeLedger {
+  range: SalesRange;
+  label: string;
+  span: string;
+  feePercent: number;
+  volume: number;
+  platformFee: number;
+  squadCost: number;
+  ojaNet: number;
+  salesCount: number;
+  allInFee: boolean;
+  squadFeePercent: number;
+  squadFeeCap: number;
+  note: string;
+  rows: FeeLedgerRow[];
+}
+
+export interface AuditLogRow {
+  documentId: string;
+  action: string;
+  detail?: string;
+  actorEmail?: string;
+  actorName?: string;
+  shopName?: string;
+  createdAt?: string;
+}
+
+export interface SmsTemplate {
+  documentId: string;
+  name: string;
+  description?: string;
+  message: string;
+  squadTemplateId?: string;
+}
+
+export interface AdminPeek {
+  shop: Shop & {
+    shelf: string;
+    ownerPhone: string;
+    ownerName: string;
+    bankName?: string;
+    accountNumber?: string;
+    squadSubMerchantId?: string;
+  };
+  book: SalesBook;
+  recentOrders: Order[];
+  readOnly: true;
 }
 
 export interface Category {
@@ -22,14 +240,46 @@ export interface Category {
   slug: string;
 }
 
+export interface ProductDetail {
+  label: string;
+  value: string;
+}
+
 export interface Product {
   documentId: string;
   name: string;
   price: number;
   soldOut: boolean;
+  stock?: number | null;
+  lowStockAt?: number | null;
+  description?: string | null;
+  unit?: string | null;
+  details?: ProductDetail[] | null;
   image?: MediaAsset | null;
   category?: Category | null;
   shop?: Shop | null;
+}
+
+export interface OrderItem {
+  documentId: string;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+  product?: Product | null;
+}
+
+export interface CartLine {
+  documentId: string;
+  quantity: number;
+  lineTotal: number;
+  product?: Product | null;
+}
+
+export interface Cart {
+  items: CartLine[];
+  subtotal: number;
+  count: number;
 }
 
 export interface Address {
@@ -42,17 +292,24 @@ export interface Address {
 
 export interface Order {
   documentId: string;
+  code?: string | null;
   buyerName: string;
   amount: number;
   quantity?: number;
   status: 'owed' | 'paid' | 'collected' | 'cancelled';
-  paymentMethod?: 'cash' | 'transfer' | null;
+  fulfillmentStatus?: 'placed' | 'accepted' | 'preparing' | 'ready' | 'collected' | 'cancelled' | null;
+  paymentMethod?: 'cash' | 'transfer' | 'squad' | null;
+  squadRef?: string | null;
+  squadCheckoutUrl?: string | null;
+  platformFee?: number | null;
+  buyerEmail?: string | null;
   paidAt?: string | null;
   createdAt?: string;
   fulfillment?: 'pickup' | 'delivery';
   note?: string;
   receipt?: MediaAsset | null;
   product?: Product | null;
+  items?: OrderItem[] | null;
   shop?: Shop | null;
   address?: Address | null;
 }
@@ -65,7 +322,7 @@ export interface SaleLine {
   item: string;
   quantity: number;
   amount: number;
-  paymentMethod: 'cash' | 'transfer' | null;
+  paymentMethod: 'cash' | 'transfer' | 'squad' | null;
   status: string;
 }
 
@@ -84,6 +341,7 @@ export interface SalesBook {
   made: number;
   cash: number;
   transfer: number;
+  squad?: number;
   unmarked: number;
   owing: number;
   salesCount: number;
@@ -104,6 +362,7 @@ export interface AuthUser {
   email: string;
   phone?: string;
   displayName?: string;
+  role?: { type?: string; name?: string } | string;
 }
 
 export interface AuthResponse {

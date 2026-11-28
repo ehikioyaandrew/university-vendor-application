@@ -1,5 +1,6 @@
 @tailwind components;
 @tailwind utilities;
+@import 'primeicons/primeicons.css';
 
 :root {
   --orange: #ff6a00;
@@ -8,6 +9,10 @@
   --muted: #667085;
   --page: #f4f5f7;
   --sans: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  --display: "Syne", "Plus Jakarta Sans", sans-serif;
+  --admin-rail: #12141a;
+  --admin-rail-2: #1c1f29;
+  --admin-glow: rgba(255, 106, 0, 0.35);
 }
 
 * { box-sizing: border-box; }

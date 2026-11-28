@@ -1,16 +1,34 @@
-<a class="block overflow-hidden rounded-xl bg-white" [routerLink]="['/items', product.documentId]">
-  <app-photo [file]="product.image" [alt]="product.name" />
-  <div class="px-3.5 pb-4 pt-3">
-    <p class="m-0 text-base font-extrabold">₦{{ product.price | number }}</p>
-    <h2 class="m-0 mt-1 text-[15px] font-extrabold">{{ product.name }}</h2>
-    @if (showShop && product.shop?.name) {
-      <p class="by">{{ product.shop?.name }}</p>
+<a class="card" [routerLink]="['/items', product.documentId]">
+  <div class="frame">
+    @if (photoUrl; as src) {
+      <img [src]="src" [alt]="product.name" />
+    } @else {
+      <div class="mono" [style.background]="swatch">
+        <span>{{ initial }}</span>
+      </div>
     }
-    @if (showCategory && product.category?.name) {
-      <p class="by">{{ product.category?.name }}</p>
+    @if (product.soldOut) {
+      <span class="badge">Sold out</span>
+    } @else if (showCategory && product.category?.name) {
+      <span class="badge soft">{{ product.category?.name }}</span>
     }
-    @if (showShop && product.shop?.university?.name) {
-      <p class="meta">{{ product.shop?.university?.name }}@if (product.category) { · {{ product.category.name }} }</p>
-    }
+  </div>
+  <div class="info">
+    <div class="meta">
+      @if (showShop && product.shop?.name) {
+        <span>{{ product.shop?.name }}</span>
+      } @else if (product.category?.name) {
+        <span>{{ product.category?.name }}</span>
+      } @else {
+        <span>Oja</span>
+      }
+      @if (product.category?.name && showShop) {
+        <span>{{ product.category?.name }}</span>
+      } @else if (product.shop?.university?.name) {
+        <span>{{ product.shop?.university?.name }}</span>
+      }
+    </div>
+    <h2>{{ product.name }}</h2>
+    <strong>₦{{ product.price | number }}</strong>
   </div>
 </a>

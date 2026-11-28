@@ -1,12 +1,211 @@
-<app-page-heading kicker="How buyers see you" title="Shop" />
-@if (stall.shop) {
-  <app-photo kind="cover" [file]="stall.shop.cover" [alt]="stall.shop.name" />
-  <p>{{ stall.shop.name }} · {{ stall.shop.spot }}</p>
+<header class="top">
+  <div>
+    <p class="eyebrow">Your stall</p>
+    <h1>Settings</h1>
+    <p class="lede">Stall details, shop photo, and Squad settlement account.</p>
+  </div>
+  @if (squadReady) {
+    <p-tag severity="success" value="Squad linked" icon="pi pi-check" />
+  } @else {
+    <p-tag severity="warn" value="Settlement pending" icon="pi pi-wallet" />
+  }
+</header>
+
+@if (error) {
+  <p-message severity="error" [text]="error" styleClass="flash" />
 }
-<form (ngSubmit)="save()">
-  <app-field label="Shop photo">
-    <input name="cover" type="file" accept="image/*" (change)="pick($event)" />
-  </app-field>
-  @if (error) { <p-message severity="error" [text]="error" /> }
-  <p-button type="submit" label="Save shop photo" [loading]="busy" />
-</form>
+@if (note) {
+  <p-message severity="success" [text]="note" styleClass="flash" />
+}
+
+@if (stall.shop) {
+  <div class="layout">
+    <section class="card">
+      <h2>Market visibility</h2>
+      <p>
+        @if (opening) {
+          Stall is in the setup countdown — buyers cannot order yet.
+        } @else {
+          Stall is live on the campus market.
+        }
+      </p>
+      <div class="actions">
+        @if (opening) {
+          <p-button label="Go live now" icon="pi pi-bolt" [loading]="busyOpen" (onClick)="goLive()" />
+        }
+        <p-button
+          label="Reset 24h setup"
+          icon="pi pi-replay"
+          severity="secondary"
+          [outlined]="true"
+          [loading]="busyOpen"
+          (onClick)="resetSetup()"
+        />
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Stall subscription</h2>
+      <p>{{ planSummary }}</p>
+      @if (showSubscriptionPay) {
+        <p class="sub-note">
+          @if (needsSubscriptionPay) {
+            Pay your stall plan so items can stay visible once Oja approves you.
+          } @else {
+            Renew early so the stall does not drop off campus.
+          }
+        </p>
+        <div class="plan-picks" role="radiogroup" aria-label="Stall plan">
+          @for (row of plans; track row.id) {
+            <button
+              type="button"
+              class="plan-pick"
+              [class.on]="payPlan === row.id"
+              (click)="payPlan = row.id"
+            >
+              <strong>{{ row.label }}</strong>
+              <span>₦{{ row.amountNaira | number }}</span>
+            </button>
+          }
+        </div>
+        <form class="stack" (ngSubmit)="paySubscription()">
+          <app-field label="Email for Squad receipt">
+            <input pInputText name="payEmail" type="email" [(ngModel)]="payEmail" placeholder="you@gmail.com" required />
+          </app-field>
+          <div class="actions">
+            <p-button type="submit" [label]="payLabel" icon="pi pi-credit-card" [loading]="busySub" />
+            @if (stall.shop?.subscriptionSquadRef) {
+              <p-button
+                type="button"
+                label="Verify payment"
+                icon="pi pi-check"
+                severity="secondary"
+                [outlined]="true"
+                [loading]="busySub"
+                (onClick)="verifySubscriptionPay()"
+              />
+            }
+          </div>
+        </form>
+      } @else if (stall.shop?.subscriptionStatus === 'active') {
+        <p class="sub-note">Plan is active. Renew from here in the last 7 days, or when Oja reminds you.</p>
+      } @else if (stall.shop?.subscriptionStatus === 'waived') {
+        <p class="sub-note">Oja waived fees for this stall. No Squad charge needed.</p>
+      }
+    </section>
+
+    <section class="card">
+      <h2>Stall details</h2>
+      <p>How your stall appears on Oja and your public page.</p>
+      <form class="stack" (ngSubmit)="saveProfile()">
+        <app-field label="Stall name">
+          <input pInputText name="name" [(ngModel)]="name" placeholder="Amaka's kitchen" />
+        </app-field>
+        <app-field label="Spot">
+          <input pInputText name="spot" [(ngModel)]="spot" placeholder="Near senate / North gate" />
+        </app-field>
+        <app-field label="Campus">
+          <input pInputText [ngModel]="stall.shop.university?.name || '—'" name="campus" [disabled]="true" />
+        </app-field>
+        <p-button type="submit" label="Save details" icon="pi pi-check" [loading]="busyProfile" />
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Shop photo</h2>
+      <p>First image students see on your public stall page.</p>
+      <div class="preview">
+        @if (previewUrl) {
+          <img [src]="previewUrl" [alt]="name || 'Shop photo preview'" />
+        } @else {
+          <app-photo kind="cover" [file]="stall.shop.cover" [alt]="stall.shop.name" />
+        }
+      </div>
+      <form class="stack" (ngSubmit)="saveCover()">
+        <app-field label="Upload photo">
+          <input name="cover" type="file" accept="image/*" (change)="pick($event)" />
+        </app-field>
+        <p-button type="submit" label="Save shop photo" icon="pi pi-image" [loading]="busyCover" />
+      </form>
+    </section>
+
+    <section class="card span">
+      <div class="card-head">
+        <div>
+          <h2>Settlement account</h2>
+          <p>
+            Squad pays digital sales into this Nigerian bank account (T+1). Save a real account, then
+            Connect Squad. That step needs Oja’s Squad merchant to be enabled as an aggregator —
+            bank details can be saved either way.
+          </p>
+        </div>
+        @if (squadReady) {
+          <p-tag severity="success" [value]="'ID ' + stall.shop.squadSubMerchantId" />
+        }
+      </div>
+      <form class="stack bank" (ngSubmit)="saveBank()">
+        <app-field label="Bank">
+          <p-select
+            [options]="banks"
+            [(ngModel)]="bankCode"
+            name="bank"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Select bank"
+            [filter]="true"
+            [fluid]="true"
+            appendTo="body"
+          />
+        </app-field>
+        <app-field label="Account name">
+          <input pInputText name="accountName" [(ngModel)]="accountName" placeholder="Name on the account" />
+        </app-field>
+        <app-field label="Account number">
+          <input
+            pInputText
+            name="accountNumber"
+            [(ngModel)]="accountNumber"
+            inputmode="numeric"
+            maxlength="10"
+            placeholder="0123456789"
+          />
+        </app-field>
+        <div class="actions">
+          <p-button type="submit" label="Save account" icon="pi pi-save" [loading]="busyBank" />
+          <p-button
+            type="button"
+            [label]="squadReady ? 'Squad connected' : 'Connect Squad'"
+            icon="pi pi-link"
+            severity="secondary"
+            [outlined]="true"
+            [loading]="busySquad"
+            [disabled]="squadReady || busyBank"
+            (onClick)="connectSquad()"
+          />
+        </div>
+      </form>
+    </section>
+
+    <section class="card span">
+      <div class="card-head">
+        <div>
+          <h2>Reviews</h2>
+          <p>What buyers wrote after collecting from your stall.</p>
+        </div>
+        @if (reviews.length) {
+          <p-tag severity="info" [value]="(avgStars | number: '1.1-1') + ' · ' + reviews.length" />
+        }
+      </div>
+      <div class="reviews">
+        @for (row of reviews; track row.documentId) {
+          <article class="review">
+            <strong>{{ row.stars }}/5</strong>
+            <p>{{ row.comment || 'No comment' }}</p>
+          </article>
+        } @empty {
+          <p class="empty-note">No reviews yet.</p>
+        }
+      </div>
+    </section>
+  </div>
+}

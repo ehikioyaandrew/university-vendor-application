@@ -10,6 +10,7 @@ coverage
 .env
 apps/api/.env
 apps/api/.env.test
+apps/api/.env.staging
 apps/api/.env.production
 apps/web/.env
 .DS_Store

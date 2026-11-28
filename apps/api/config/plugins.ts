@@ -23,23 +23,48 @@ const deniedTypes = [
   'application/x-mach-binary',
 ];
 
-const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin => ({
-  'users-permissions': {
-    config: {
-      jwtManagement: 'refresh',
-      sessions: {
-        httpOnly: true,
+const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin => {
+  const smtpHost = env('SMTP_HOST', '');
+  const email = smtpHost
+    ? {
+        config: {
+          provider: 'nodemailer',
+          providerOptions: {
+            host: smtpHost,
+            port: env.int('SMTP_PORT', 587),
+            secure: env.bool('SMTP_SECURE', false),
+            auth: {
+              user: env('SMTP_USERNAME'),
+              pass: env('SMTP_PASSWORD'),
+            },
+          },
+          settings: {
+            defaultFrom: env('SMTP_FROM', 'Oja <noreply@oja.local>'),
+            defaultReplyTo: env('SMTP_REPLY_TO', env('SMTP_FROM', 'noreply@oja.local')),
+          },
+        },
+      }
+    : undefined;
+
+  return {
+    'users-permissions': {
+      config: {
+        jwtManagement: 'refresh',
+        sessions: {
+          httpOnly: true,
+        },
       },
     },
-  },
-  upload: {
-    config: {
-      security: {
-        allowedTypes: allowedMediaTypes,
-        deniedTypes,
+    upload: {
+      config: {
+        security: {
+          allowedTypes: allowedMediaTypes,
+          deniedTypes,
+        },
       },
     },
-  },
-});
+    ...(email ? { email } : {}),
+  };
+};
 
 export default config;

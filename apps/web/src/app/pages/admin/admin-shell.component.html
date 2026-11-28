@@ -1,0 +1,72 @@
+@if (!ready) {
+  <div class="gate">
+    <p>Log in to open the control room.</p>
+    <p-button label="Admin login" icon="pi pi-lock" (onClick)="logout()" />
+  </div>
+} @else {
+  <div class="layout">
+    <aside>
+      <a class="brand" routerLink="/admin">
+        <span class="mark">O</span>
+        <span>
+          <strong>Oja</strong>
+          <small>Control room</small>
+        </span>
+      </a>
+
+      <nav>
+        <p class="nav-label">Platform</p>
+        <a routerLink="/admin" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">
+          <i class="pi pi-chart-bar"></i>
+          <span>Money</span>
+        </a>
+        <a routerLink="/admin/fees" routerLinkActive="on">
+          <i class="pi pi-percentage"></i>
+          <span>Fees</span>
+        </a>
+        <a routerLink="/admin/notifications" routerLinkActive="on">
+          <i class="pi pi-bell"></i>
+          <span>Notifications</span>
+        </a>
+        <a routerLink="/admin/messages" routerLinkActive="on">
+          <i class="pi pi-comments"></i>
+          <span>Messages</span>
+        </a>
+        <a routerLink="/admin/audit" routerLinkActive="on">
+          <i class="pi pi-history"></i>
+          <span>Audit</span>
+        </a>
+        <a routerLink="/admin/catalog" routerLinkActive="on">
+          <i class="pi pi-tags"></i>
+          <span>Categories</span>
+        </a>
+        <a routerLink="/admin/ai" routerLinkActive="on">
+          <i class="pi pi-android"></i>
+          <span>AI crew</span>
+        </a>
+        <a routerLink="/admin/settings" routerLinkActive="on">
+          <i class="pi pi-credit-card"></i>
+          <span>Squad</span>
+        </a>
+        <p class="nav-label">Campus</p>
+        <a routerLink="/market">
+          <i class="pi pi-shop"></i>
+          <span>Open market</span>
+        </a>
+      </nav>
+
+      <div class="aside-foot">
+        <p-avatar [label]="initial" shape="circle" styleClass="admin-av" />
+        <div>
+          <strong>{{ name }}</strong>
+          <span>Super admin</span>
+        </div>
+        <p-button icon="pi pi-sign-out" [rounded]="true" [text]="true" severity="secondary" (onClick)="logout()" />
+      </div>
+    </aside>
+
+    <section class="stage">
+      <router-outlet />
+    </section>
+  </div>
+}

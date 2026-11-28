@@ -2,7 +2,32 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { MediaAsset } from './media';
-import { Address, AuthResponse, Category, ListResponse, Order, Product, Review, SalesBook, SalesRange, Shop, University } from './models';
+import {
+  Address,
+  AdminNotification,
+  AdminOverview,
+  AdminPeek,
+  AiCrew,
+  AiJob,
+  AuditLogRow,
+  SupportTicket,
+  AuthResponse,
+  Cart,
+  Category,
+  FeeLedger,
+  ListResponse,
+  Order,
+  Product,
+  Review,
+  SalesBook,
+  SalesRange,
+  Shop,
+  ShopMoneyRow,
+  SmsTemplate,
+  SquadSettings,
+  StallPlans,
+  University,
+} from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -17,16 +42,35 @@ export class ApiService {
     return this.http.get<ListResponse<Category>>(`${this.base}/api/categories`);
   }
 
-  products() {
-    return this.http.get<ListResponse<Product>>(
-      `${this.base}/api/products?populate[category]=true&populate[image]=true&populate[shop][populate]=university`,
-    );
+  products(opts?: { universityId?: string; categoryId?: string; q?: string }) {
+    const params = new URLSearchParams();
+    params.set('populate[category]', 'true');
+    params.set('populate[image]', 'true');
+    params.set('populate[shop][populate]', 'university');
+    if (opts?.categoryId) params.set('filters[category][documentId][$eq]', opts.categoryId);
+    if (opts?.universityId) params.set('filters[shop][university][documentId][$eq]', opts.universityId);
+    if (opts?.q?.trim()) params.set('filters[name][$containsi]', opts.q.trim());
+    return this.http.get<ListResponse<Product>>(`${this.base}/api/products?${params.toString()}`);
   }
 
   product(documentId: string) {
     return this.http.get<{ data: Product }>(
-      `${this.base}/api/products/${documentId}?populate[image]=true&populate[shop][populate]=university`,
+      `${this.base}/api/products/${documentId}?populate[image]=true&populate[category]=true&populate[shop][populate]=university`,
     );
+  }
+
+  shops(opts?: { universityId?: string }) {
+    const params = new URLSearchParams();
+    params.set('populate[university]', 'true');
+    if (opts?.universityId) params.set('filters[university][documentId][$eq]', opts.universityId);
+    return this.http.get<ListResponse<Shop>>(`${this.base}/api/shops?${params.toString()}`);
+  }
+
+  incomingShops(opts?: { universityId?: string }) {
+    const params = new URLSearchParams();
+    if (opts?.universityId) params.set('universityId', opts.universityId);
+    const q = params.toString();
+    return this.http.get<ListResponse<Shop>>(`${this.base}/api/shops/incoming${q ? `?${q}` : ''}`);
   }
 
   shop(documentId: string) {
@@ -50,6 +94,283 @@ export class ApiService {
       identifier: `${digits}@sellers.oja.local`,
       password: input.password,
     });
+  }
+
+  loginAdmin(input: { email: string; password: string }) {
+    return this.http.post<AuthResponse>(`${this.base}/api/auth/local`, {
+      identifier: input.email,
+      password: input.password,
+    });
+  }
+
+  adminOverview(token: string, range: SalesRange) {
+    return this.http.get<{ data: AdminOverview }>(`${this.base}/api/admin/overview?range=${range}`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminShopsMoney(token: string, range: SalesRange) {
+    return this.http.get<{ data: ShopMoneyRow[]; meta: { range: SalesRange; count: number } }>(
+      `${this.base}/api/admin/shops/money?range=${range}`,
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminSetShopStatus(token: string, shopId: string, status: 'pending' | 'live' | 'suspended') {
+    return this.http.put(
+      `${this.base}/api/admin/shops/${shopId}/status`,
+      { data: { status } },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminSetSubscription(
+    token: string,
+    shopId: string,
+    input: { subscriptionPlan?: string; subscriptionStatus?: string; subscriptionEndsAt?: string | null },
+  ) {
+    return this.http.put(
+      `${this.base}/api/admin/shops/${shopId}/subscription`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminRemind(token: string, shopId: string) {
+    return this.http.post<{ data: AdminNotification }>(
+      `${this.base}/api/admin/shops/${shopId}/remind`,
+      {},
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminNotifications(token: string) {
+    return this.http.get<ListResponse<AdminNotification>>(`${this.base}/api/admin/notifications`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminSettings(token: string) {
+    return this.http.get<{ data: SquadSettings }>(`${this.base}/api/admin/settings`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminSaveSettings(
+    token: string,
+    input: {
+      squadEnabled?: boolean;
+      squadMode?: 'sandbox' | 'live';
+      squadPublicKey?: string;
+      squadSecretKey?: string;
+      ojaFeePercent?: number;
+      monthlyPlanNaira?: number;
+      yearlyPlanNaira?: number;
+      squadSmsEnabled?: boolean;
+      squadSenderId?: string;
+    },
+  ) {
+    return this.http.put<{ data: SquadSettings }>(
+      `${this.base}/api/admin/settings`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminBroadcastSms(
+    token: string,
+    input: { message: string; audience: 'all' | 'campus' | 'expiring'; universityId?: string },
+  ) {
+    return this.http.post<{ data: { recipients: number; sent: number; senderId: string } }>(
+      `${this.base}/api/admin/sms/broadcast`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminCategories(token: string) {
+    return this.http.get<ListResponse<Category>>(`${this.base}/api/admin/categories`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminSaveCategory(token: string, input: { documentId?: string; name: string; slug?: string }) {
+    return this.http.post<{ data: Category }>(
+      `${this.base}/api/admin/categories`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminDeleteCategory(token: string, id: string) {
+    return this.http.delete(`${this.base}/api/admin/categories/${id}`, { headers: this.auth(token) });
+  }
+
+  adminUniversities(token: string) {
+    return this.http.get<ListResponse<University>>(`${this.base}/api/admin/universities`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminSaveUniversity(token: string, input: { documentId?: string; name: string; slug?: string }) {
+    return this.http.post<{ data: University }>(
+      `${this.base}/api/admin/universities`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminDeleteUniversity(token: string, id: string) {
+    return this.http.delete(`${this.base}/api/admin/universities/${id}`, { headers: this.auth(token) });
+  }
+
+  adminSaveShopBank(
+    token: string,
+    shopId: string,
+    input: { bankName: string; bankCode: string; accountName: string; accountNumber: string },
+  ) {
+    return this.http.put(
+      `${this.base}/api/admin/shops/${shopId}/bank`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminSyncShopSquad(token: string, shopId: string) {
+    return this.http.post(`${this.base}/api/admin/shops/${shopId}/squad`, {}, { headers: this.auth(token) });
+  }
+
+  adminFeeLedger(token: string, range: SalesRange) {
+    return this.http.get<{ data: FeeLedger }>(`${this.base}/api/admin/fees?range=${range}`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminAuditLogs(token: string) {
+    return this.http.get<ListResponse<AuditLogRow>>(`${this.base}/api/admin/audit`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminAiCrew(token: string) {
+    return this.http.get<{ data: AiCrew }>(`${this.base}/api/admin/ai/crew`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminAiJobs(token: string) {
+    return this.http.get<ListResponse<AiJob>>(`${this.base}/api/admin/ai/jobs`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminAiRun(token: string, input: { message: string; jobType?: string; ticketId?: string }) {
+    return this.http.post<{ data: AiJob; meta?: { result?: unknown; ticket?: SupportTicket } }>(
+      `${this.base}/api/admin/ai/run`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminAiTickets(token: string) {
+    return this.http.get<ListResponse<SupportTicket>>(`${this.base}/api/admin/ai/tickets`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminDecideTicket(token: string, ticketId: string, decision: 'approve' | 'reject' | 'done', note = '') {
+    return this.http.post<{ data: SupportTicket }>(
+      `${this.base}/api/admin/ai/tickets/${ticketId}/decide`,
+      { data: { decision, note } },
+      { headers: this.auth(token) },
+    );
+  }
+
+  submitAiFeedback(token: string, message: string) {
+    return this.http.post<{ data: { ok: boolean; summary?: string; ticket?: SupportTicket } }>(
+      `${this.base}/api/ai/feedback`,
+      { data: { message } },
+      { headers: this.auth(token) },
+    );
+  }
+
+  aiListingDraft(token: string, message: string) {
+    return this.http.post<{ data: AiJob; meta?: { draft?: Record<string, unknown>; summary?: string } }>(
+      `${this.base}/api/shops/mine/ai/listing-draft`,
+      { data: { message } },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminSetShopOpen(
+    token: string,
+    shopId: string,
+    input: { mode: 'force_live' | 'extend' | 'reset_setup'; days?: number },
+  ) {
+    return this.http.put(
+      `${this.base}/api/admin/shops/${shopId}/open`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminPeekShop(token: string, shopId: string, range: SalesRange = 'day') {
+    return this.http.get<{ data: AdminPeek }>(`${this.base}/api/admin/shops/${shopId}/peek?range=${range}`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminSmsTemplates(token: string) {
+    return this.http.get<ListResponse<SmsTemplate>>(`${this.base}/api/admin/sms/templates`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminSaveSmsTemplate(
+    token: string,
+    input: { documentId?: string; name: string; description?: string; message: string },
+  ) {
+    return this.http.post<{ data: SmsTemplate; meta: { syncedToSquad: boolean; hint: string } }>(
+      `${this.base}/api/admin/sms/templates`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminDeleteSmsTemplate(token: string, id: string) {
+    return this.http.delete(`${this.base}/api/admin/sms/templates/${id}`, { headers: this.auth(token) });
+  }
+
+  adminSendCampaign(
+    token: string,
+    input: {
+      message?: string;
+      templateId?: string;
+      audience: 'all' | 'campus' | 'expiring';
+      universityId?: string;
+    },
+  ) {
+    return this.http.post<{ data: { recipients: number; sent: number; senderId: string } }>(
+      `${this.base}/api/admin/sms/campaign`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  payWithSquad(token: string, orderId: string, input: { email: string; callbackUrl?: string }) {
+    return this.http.post<{ data: Order; meta: { checkoutUrl: string; transactionRef: string; publicKey: string } }>(
+      `${this.base}/api/orders/${orderId}/pay/squad`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  verifySquad(token: string, orderId: string, transactionRef?: string) {
+    return this.http.post<{ data: Order }>(
+      `${this.base}/api/orders/${orderId}/verify/squad`,
+      { data: transactionRef ? { transactionRef } : {} },
+      { headers: this.auth(token) },
+    );
   }
 
   registerBuyer(input: { phone: string; password: string; name: string }) {
@@ -78,10 +399,50 @@ export class ApiService {
 
   placeOrder(
     token: string,
-    input: { product: string; fulfillment: 'pickup' | 'delivery'; address?: string; note?: string },
+    input: {
+      product?: string;
+      quantity?: number;
+      items?: Array<{ product: string; quantity: number }>;
+      fulfillment: 'pickup' | 'delivery';
+      address?: string;
+      note?: string;
+    },
   ) {
     return this.http.post<{ data: Order }>(
       `${this.base}/api/orders/place`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  cart(token: string) {
+    return this.http.get<{ data: Cart }>(`${this.base}/api/cart`, { headers: this.auth(token) });
+  }
+
+  cartUpsert(token: string, input: { product: string; quantity: number }) {
+    return this.http.put<{ data: Cart }>(
+      `${this.base}/api/cart/items`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  cartRemove(token: string, itemId: string) {
+    return this.http.delete<{ data: Cart }>(`${this.base}/api/cart/items/${itemId}`, {
+      headers: this.auth(token),
+    });
+  }
+
+  cartClear(token: string) {
+    return this.http.delete<{ data: Cart }>(`${this.base}/api/cart`, { headers: this.auth(token) });
+  }
+
+  checkoutCart(
+    token: string,
+    input: { fulfillment: 'pickup' | 'delivery'; address?: string; note?: string },
+  ) {
+    return this.http.post<{ data: Order[] }>(
+      `${this.base}/api/cart/checkout`,
       { data: input },
       { headers: this.auth(token) },
     );
@@ -105,10 +466,40 @@ export class ApiService {
     );
   }
 
-  openShop(token: string, input: { name: string; spot: string; university: string }) {
+  stallPlans() {
+    return this.http.get<{ data: StallPlans }>(`${this.base}/api/shops/plans`);
+  }
+
+  openShop(
+    token: string,
+    input: { name: string; spot: string; university: string; subscriptionPlan?: 'monthly' | 'yearly' },
+  ) {
+    return this.http.post<{
+      data: Shop;
+      meta?: { needsSubscriptionPay?: boolean; plan?: string; amountNaira?: number };
+    }>(`${this.base}/api/shops`, { data: input }, { headers: this.auth(token) });
+  }
+
+  payShopSubscription(
+    token: string,
+    input: { plan: 'monthly' | 'yearly'; email: string; callbackUrl?: string },
+  ) {
+    return this.http.post<{
+      data: Shop;
+      meta: {
+        checkoutUrl: string;
+        transactionRef: string;
+        publicKey: string;
+        amountNaira: number;
+        plan: string;
+      };
+    }>(`${this.base}/api/shops/mine/subscription/pay`, { data: input }, { headers: this.auth(token) });
+  }
+
+  verifyShopSubscription(token: string, input?: { transactionRef?: string; plan?: 'monthly' | 'yearly' }) {
     return this.http.post<{ data: Shop }>(
-      `${this.base}/api/shops`,
-      { data: input },
+      `${this.base}/api/shops/mine/subscription/verify`,
+      { data: input ?? {} },
       { headers: this.auth(token) },
     );
   }
@@ -119,8 +510,40 @@ export class ApiService {
     });
   }
 
-  addProduct(token: string, input: { name: string; price: number; category: string; image?: number }) {
+  addProduct(
+    token: string,
+    input: {
+      name: string;
+      price: number;
+      category: string;
+      description?: string;
+      unit?: string;
+      details?: { label: string; value: string }[];
+      stock?: number | null;
+      lowStockAt?: number | null;
+      image?: number;
+    },
+  ) {
     return this.http.post(`${this.base}/api/products`, { data: input }, { headers: this.auth(token) });
+  }
+
+  updateProduct(
+    token: string,
+    productId: string,
+    input: {
+      name?: string;
+      price?: number;
+      category?: string;
+      description?: string;
+      unit?: string;
+      details?: { label: string; value: string }[];
+      soldOut?: boolean;
+      stock?: number | null;
+      lowStockAt?: number | null;
+      image?: number;
+    },
+  ) {
+    return this.http.put(`${this.base}/api/products/${productId}`, { data: input }, { headers: this.auth(token) });
   }
 
   updateShopCover(token: string, shopId: string, cover: number) {
@@ -129,6 +552,71 @@ export class ApiService {
       { data: { cover } },
       { headers: this.auth(token) },
     );
+  }
+
+  updateShop(
+    token: string,
+    shopId: string,
+    input: {
+      name?: string;
+      spot?: string;
+      cover?: number;
+      bankName?: string;
+      bankCode?: string;
+      accountName?: string;
+      accountNumber?: string;
+    },
+  ) {
+    return this.http.put<{ data: Shop }>(
+      `${this.base}/api/shops/${shopId}`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  syncMyShopSquad(token: string) {
+    return this.http.post<{ data: Shop }>(
+      `${this.base}/api/shops/mine/squad`,
+      {},
+      { headers: this.auth(token) },
+    );
+  }
+
+  goLiveMyShop(token: string) {
+    return this.http.post<{ data: Shop; meta?: { detail?: string } }>(
+      `${this.base}/api/shops/mine/go-live`,
+      {},
+      { headers: this.auth(token) },
+    );
+  }
+
+  resetMyShopSetup(token: string) {
+    return this.http.post<{ data: Shop; meta?: { detail?: string } }>(
+      `${this.base}/api/shops/mine/reset-setup`,
+      {},
+      { headers: this.auth(token) },
+    );
+  }
+
+  myNotifications(token: string) {
+    return this.http.get<{ data: AdminNotification[]; meta?: { unread?: number } }>(
+      `${this.base}/api/shops/mine/notifications`,
+      { headers: this.auth(token) },
+    );
+  }
+
+  markNotificationsRead(token: string, id?: string) {
+    return this.http.post<{ data: { marked: number } }>(
+      `${this.base}/api/shops/mine/notifications/read`,
+      { data: id ? { id } : {} },
+      { headers: this.auth(token) },
+    );
+  }
+
+  deleteProduct(token: string, productId: string) {
+    return this.http.delete<{ data: { ok: boolean } }>(`${this.base}/api/products/${productId}`, {
+      headers: this.auth(token),
+    });
   }
 
   upload(token: string, file: File) {
@@ -164,7 +652,11 @@ export class ApiService {
   settleOrder(
     token: string,
     documentId: string,
-    input: { status?: Order['status']; paymentMethod?: 'cash' | 'transfer' },
+    input: {
+      status?: Order['status'];
+      fulfillmentStatus?: Order['fulfillmentStatus'];
+      paymentMethod?: 'cash' | 'transfer' | 'squad';
+    },
   ) {
     return this.http.put<{ data: Order }>(
       `${this.base}/api/orders/${documentId}`,

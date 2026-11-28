@@ -1,0 +1,107 @@
+<app-header />
+<main>
+  <header class="top">
+    <div>
+      <p class="eyebrow">Buyer</p>
+      <h1>My orders</h1>
+      <p class="lede">Pay with Squad, track pickup, then rate after collect.</p>
+    </div>
+    <a routerLink="/cart">Cart</a>
+  </header>
+
+  <app-field label="Email for Squad receipts">
+    <input pInputText [(ngModel)]="email" name="email" type="email" placeholder="you@campus.edu" />
+  </app-field>
+
+  @if (error) { <p-message severity="error" [text]="error" /> }
+  @if (note) { <p-message severity="success" [text]="note" /> }
+
+  <section class="feedback">
+    <strong>Feedback (auto)</strong>
+    <p>Bugs get fix proposals for the owner. Ideas go to the backlog. Nice words are logged as praise.</p>
+    <textarea pTextarea rows="2" [(ngModel)]="feedback" name="feedback" placeholder="e.g. Pay button failed · or · Pickup was super fast, thanks!"></textarea>
+    <p-button label="Send feedback" icon="pi pi-send" size="small" [loading]="feedbackBusy" [disabled]="feedbackBusy" (onClick)="sendFeedback()" />
+  </section>
+
+  @if (!orders.length) {
+    <div class="empty">No orders yet. Add items to your cart from the market.</div>
+  } @else {
+    <div class="list">
+      @for (order of orders; track order.documentId) {
+        <article class="card">
+          <div class="head">
+            <div>
+              <strong>{{ order.shop?.name || 'Stall' }}</strong>
+              <p>{{ order.code || order.documentId }} · {{ order.createdAt | date: 'd MMM, HH:mm' }}</p>
+            </div>
+            <p-tag [value]="statusLabel(order)" [severity]="statusSeverity(order)" [rounded]="true" />
+          </div>
+          <p class="amount">₦{{ order.amount | number }}</p>
+          <p class="fulfill">Pickup · {{ fulfillmentLabel(order) }}</p>
+          @if (order.status !== 'cancelled') {
+            <ol class="progress">
+              @for (step of progressSteps(order); track step.id) {
+                <li [class.done]="step.state === 'done'" [class.on]="step.state === 'on'">{{ step.label }}</li>
+              }
+            </ol>
+          }
+          @if (order.items?.length) {
+            <ul>
+              @for (line of order.items; track line.documentId) {
+                <li>{{ line.quantity }} × {{ line.name }}</li>
+              }
+            </ul>
+          } @else if (order.product) {
+            <p>{{ order.quantity || 1 }} × {{ order.product.name }}</p>
+          }
+          <div class="actions">
+            @if (order.status === 'owed') {
+              <p-button label="Pay with Squad" icon="pi pi-credit-card" size="small" [loading]="busyId === order.documentId" (onClick)="pay(order)" />
+            }
+            @if (order.squadRef && order.status === 'owed') {
+              <p-button label="Verify" icon="pi pi-verified" size="small" severity="secondary" [outlined]="true" [loading]="busyId === order.documentId" (onClick)="verify(order)" />
+            }
+          </div>
+
+          @if (rated.has(order.documentId)) {
+            <p class="rated">You rated this stall. Thanks.</p>
+          } @else if (canRate(order)) {
+            <div class="rate">
+              <p class="rate-label">Rate this stall</p>
+              <div class="stars" role="group" [attr.aria-label]="'Rate ' + (order.shop?.name || 'stall')">
+                @for (n of [1, 2, 3, 4, 5]; track n) {
+                  <button
+                    type="button"
+                    class="star"
+                    [class.on]="(rateStars[order.documentId] || 0) >= n"
+                    (click)="setStars(order.documentId, n)"
+                  >
+                    ★
+                  </button>
+                }
+              </div>
+              <textarea
+                pTextarea
+                rows="2"
+                [ngModel]="rateComment[order.documentId] || ''"
+                (ngModelChange)="rateComment[order.documentId] = $event"
+                [name]="'rate' + order.documentId"
+                placeholder="How was pickup / the item?"
+              ></textarea>
+              <p-button
+                label="Submit rating"
+                icon="pi pi-star"
+                size="small"
+                [loading]="busyId === order.documentId"
+                [disabled]="busyId === order.documentId"
+                (onClick)="rate(order)"
+              />
+            </div>
+          } @else if (order.status === 'paid') {
+            <p class="rated">Rate after the stall marks your order collected.</p>
+          }
+        </article>
+      }
+    </div>
+  }
+</main>

@@ -2,7 +2,9 @@
   <form (ngSubmit)="submit()">
     <p class="kicker">New stall</p>
     <h1>Open your shop.</h1>
-    <p class="lead">Share one link on your status. The rest of campus can find the stall.</p>
+    <p class="lead">
+      Pick a stall plan, create your account, then pay with Squad. Oja still reviews the stall before students can buy.
+    </p>
     <app-field label="University">
       <p-select name="university" [options]="universities" optionLabel="name" optionValue="documentId" [(ngModel)]="university" placeholder="Choose a campus" [fluid]="true" />
     </app-field>
@@ -11,6 +13,9 @@
     </app-field>
     <app-field label="Phone">
       <input pInputText name="phone" [(ngModel)]="phone" required />
+    </app-field>
+    <app-field label="Email for Squad receipt">
+      <input pInputText name="email" type="email" [(ngModel)]="email" required placeholder="you@gmail.com" />
     </app-field>
     <app-field label="Password">
       <p-password name="password" [(ngModel)]="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
@@ -21,8 +26,31 @@
     <app-field label="Where buyers collect">
       <input pInputText name="spot" [(ngModel)]="spot" required />
     </app-field>
+
+    <div class="plans" role="radiogroup" aria-label="Stall subscription plan">
+      <p class="plans-label">Stall plan</p>
+      @for (row of plans; track row.id) {
+        <button
+          type="button"
+          class="plan"
+          [class.on]="plan === row.id"
+          (click)="plan = row.id"
+          [attr.aria-pressed]="plan === row.id"
+        >
+          <span class="plan-top">
+            <strong>{{ row.label }}</strong>
+            <em>₦{{ row.amountNaira | number }}</em>
+          </span>
+          <span>{{ row.blurb }}</span>
+        </button>
+      }
+      @if (selectedPlan) {
+        <p class="pay-hint">You pay ₦{{ selectedPlan.amountNaira | number }} after create — Squad opens next.</p>
+      }
+    </div>
+
     @if (error) { <p-message severity="error" [text]="error" /> }
-    <p-button type="submit" label="Create my shop" [fluid]="true" [loading]="busy" />
+    <p-button type="submit" [label]="submitLabel" [fluid]="true" [loading]="busy" />
     <p class="fine">Already selling? <a routerLink="/login">Log in</a></p>
   </form>
 </app-auth-stage>

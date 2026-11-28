@@ -1,0 +1,60 @@
+<header class="top">
+  <div>
+    <p class="eyebrow">Stall desk</p>
+    <h1>Notifications</h1>
+    <p class="lede">New buyer orders, paid alerts, and notes from Oja.</p>
+  </div>
+  @if (stall.openOrderCount > 0) {
+    <a routerLink="/dashboard/orders" class="jump">Open orders · {{ stall.openOrderCount }}</a>
+  }
+</header>
+
+@if (error) {
+  <p class="err">{{ error }}</p>
+}
+@if (feedbackNote) {
+  <p class="ok">{{ feedbackNote }}</p>
+}
+
+<section class="feedback">
+  <strong>Tell Fola (auto)</strong>
+  <p>Bugs → Tomi + Remi/Segun (owner approval). Improvements → backlog. Praise → good views log.</p>
+  <textarea pTextarea rows="2" [(ngModel)]="feedback" placeholder="e.g. Orders filter breaks on mobile · or · Love the new low-stock alerts"></textarea>
+  <p-button
+    label="Send feedback"
+    icon="pi pi-send"
+    size="small"
+    [loading]="feedbackBusy"
+    [disabled]="feedbackBusy"
+    (onClick)="sendFeedback()"
+  />
+</section>
+
+@if (loading) {
+  <p class="muted">Loading…</p>
+} @else if (!rows.length) {
+  <div class="empty">No notifications yet. New campus orders will show up here when buyers check out.</div>
+} @else {
+  <div class="timeline">
+    @for (row of rows; track row.documentId) {
+      <article class="note" [class.unread]="!row.readAt">
+        <div class="note-top">
+          <div>
+            <strong>{{ row.title }}</strong>
+            <p>{{ row.body }}</p>
+          </div>
+          <p-tag [value]="kindLabel(row.kind)" [severity]="kindSeverity(row.kind)" />
+        </div>
+        <div class="meta">
+          <span>{{ row.channel }}</span>
+          @if (row.sentAt || row.createdAt) {
+            <span>{{ (row.sentAt || row.createdAt) | date: 'd MMM y, HH:mm' }}</span>
+          }
+          @if (isOrderNote(row)) {
+            <a routerLink="/dashboard/orders">View orders</a>
+          }
+        </div>
+      </article>
+    }
+  </div>
+}

@@ -1,14 +1,25 @@
-.page { width: min(1180px, calc(100% - 32px)); margin: 0 auto; }
+.page { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 18px 0 40px; }
 
-.hero { background: var(--orange); color: white; padding: 56px 0; }
-h1 { margin: 0; max-width: 680px; font-size: clamp(36px, 5vw, 60px); line-height: 0.98; letter-spacing: -0.05em; }
-.hero p { max-width: 520px; font-size: 18px; }
-.actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.actions ::ng-deep .p-button-outlined {
-  background: transparent;
-  color: white;
-  border-color: white;
+.intro {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 8px;
+  padding: 24px;
+  border-radius: 20px;
+  background: white;
 }
+
+h1 {
+  margin: 0;
+  max-width: 680px;
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.intro p { margin: 0; max-width: 520px; color: #344054; font-weight: 600; }
+
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
 
 .section {
   display: flex;
@@ -19,11 +30,18 @@ h1 { margin: 0; max-width: 680px; font-size: clamp(36px, 5vw, 60px); line-height
 }
 .section span { color: var(--muted); font-size: 13px; }
 
+.empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 14px;
-  padding-bottom: 32px;
+  padding-bottom: 24px;
 }
 
 .steps { display: grid; gap: 12px; padding-bottom: 40px; }

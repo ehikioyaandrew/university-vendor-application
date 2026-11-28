@@ -1,0 +1,103 @@
+import { DatePipe } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { ButtonModule } from 'primeng/button';
+import { TagModule } from 'primeng/tag';
+import { TextareaModule } from 'primeng/textarea';
+import { ApiService } from '../../core/api.service';
+import { AdminNotification } from '../../core/models';
+import { StallStore } from './stall.store';
+
+@Component({
+  selector: 'app-dash-notifications',
+  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, TagModule, TextareaModule],
+  templateUrl: './notifications.component.html',
+  styleUrl: './notifications.component.scss',
+})
+export class DashNotificationsComponent {
+  readonly stall = inject(StallStore);
+  private readonly api = inject(ApiService);
+  rows: AdminNotification[] = [];
+  error = '';
+  feedback = '';
+  feedbackNote = '';
+  feedbackBusy = false;
+  loading = true;
+
+  constructor() {
+    this.reload(true);
+  }
+
+  reload(markRead = false) {
+    const token = this.stall.token;
+    if (!token) return;
+    this.loading = true;
+    this.error = '';
+    this.api.myNotifications(token).subscribe({
+      next: (response) => {
+        this.rows = response.data ?? [];
+        this.loading = false;
+        this.stall.unreadNotifications =
+          response.meta?.unread ?? this.rows.filter((row) => !row.readAt).length;
+        const unreadIds = this.rows.filter((row) => !row.readAt).map((row) => row.documentId);
+        if (markRead && unreadIds.length) {
+          this.stall.markNotificationsRead();
+          const now = new Date().toISOString();
+          this.rows = this.rows.map((row) => ({
+            ...row,
+            readAt: row.readAt || now,
+          }));
+          this.stall.unreadNotifications = 0;
+        }
+      },
+      error: (err) => {
+        this.loading = false;
+        this.error = err?.error?.error?.message || 'Could not load notifications.';
+      },
+    });
+  }
+
+  kindLabel(kind: string) {
+    if (kind === 'new_order') return 'Order';
+    if (kind === 'subscription_expiry') return 'Subscription';
+    if (kind === 'shop_suspended') return 'Suspended';
+    if (kind === 'manual') return 'Message';
+    return kind || 'Note';
+  }
+
+  kindSeverity(kind: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
+    if (kind === 'new_order') return 'warn';
+    if (kind === 'shop_suspended') return 'danger';
+    if (kind === 'subscription_expiry') return 'warn';
+    if (kind === 'manual') return 'info';
+    return 'secondary';
+  }
+
+  isOrderNote(row: AdminNotification) {
+    return row.kind === 'new_order';
+  }
+
+  sendFeedback() {
+    const token = this.stall.token;
+    const message = this.feedback.trim();
+    if (!token || message.length < 8) {
+      this.error = 'Describe the issue in a short sentence for Fola.';
+      return;
+    }
+    this.feedbackBusy = true;
+    this.error = '';
+    this.feedbackNote = '';
+    this.api.submitAiFeedback(token, message).subscribe({
+      next: (response) => {
+        this.feedbackBusy = false;
+        this.feedback = '';
+        this.feedbackNote = response.data.summary || 'Thanks — Fola handled it automatically.';
+      },
+      error: (err) => {
+        this.feedbackBusy = false;
+        this.error = err?.error?.error?.message || 'Could not send feedback.';
+      },
+    });
+  }
+}

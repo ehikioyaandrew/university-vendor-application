@@ -478,6 +478,166 @@ export interface ApiAddressAddress extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiAiJobAiJob extends Struct.CollectionTypeSchema {
+  collectionName: 'ai_jobs';
+  info: {
+    displayName: 'AI Job';
+    pluralName: 'ai-jobs';
+    singularName: 'ai-job';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    agentId: Schema.Attribute.Enumeration<
+      [
+        'pawpaw',
+        'ada',
+        'nneka',
+        'kemi',
+        'bode',
+        'tayo',
+        'gani',
+        'dayo',
+        'fola',
+        'tomi',
+        'remi',
+        'segun',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'pawpaw'>;
+    channel: Schema.Attribute.Enumeration<
+      ['admin', 'seller', 'buyer', 'whatsapp', 'system']
+    > &
+      Schema.Attribute.DefaultTo<'admin'>;
+    code: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    escalateReason: Schema.Attribute.Text;
+    escalateToOwner: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    input: Schema.Attribute.Text & Schema.Attribute.Required;
+    jobType: Schema.Attribute.Enumeration<
+      [
+        'route',
+        'market_search',
+        'order_status',
+        'listing_draft',
+        'whatsapp_reply',
+        'study_explain',
+        'trust_review',
+        'pulse_digest',
+        'feedback_intake',
+        'open_ticket',
+        'propose_frontend_fix',
+        'propose_backend_fix',
+        'escalate',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'route'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::ai-job.ai-job'
+    > &
+      Schema.Attribute.Private;
+    output: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
+    status: Schema.Attribute.Enumeration<
+      ['queued', 'running', 'done', 'needs_confirm', 'escalated', 'failed']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'queued'>;
+    summary: Schema.Attribute.Text;
+    ticket: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::support-ticket.support-ticket'
+    >;
+    title: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiAuditLogAuditLog extends Struct.CollectionTypeSchema {
+  collectionName: 'audit_logs';
+  info: {
+    displayName: 'Audit Log';
+    pluralName: 'audit-logs';
+    singularName: 'audit-log';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    action: Schema.Attribute.String & Schema.Attribute.Required;
+    actorEmail: Schema.Attribute.String;
+    actorName: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    detail: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::audit-log.audit-log'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
+    shopName: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCartItemCartItem extends Struct.CollectionTypeSchema {
+  collectionName: 'cart_items';
+  info: {
+    displayName: 'Cart Item';
+    pluralName: 'cart-items';
+    singularName: 'cart-item';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    customer: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::cart-item.cart-item'
+    > &
+      Schema.Attribute.Private;
+    product: Schema.Attribute.Relation<'manyToOne', 'api::product.product'>;
+    publishedAt: Schema.Attribute.DateTime;
+    quantity: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<1>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiCategoryCategory extends Struct.CollectionTypeSchema {
   collectionName: 'categories';
   info: {
@@ -510,6 +670,164 @@ export interface ApiCategoryCategory extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiNotificationNotification
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'notifications';
+  info: {
+    displayName: 'Notification';
+    pluralName: 'notifications';
+    singularName: 'notification';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    body: Schema.Attribute.Text & Schema.Attribute.Required;
+    channel: Schema.Attribute.Enumeration<
+      ['whatsapp', 'email', 'in_app', 'sms']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'in_app'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    kind: Schema.Attribute.Enumeration<
+      ['subscription_expiry', 'manual', 'shop_suspended', 'new_order']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'manual'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::notification.notification'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    readAt: Schema.Attribute.DateTime;
+    sentAt: Schema.Attribute.DateTime;
+    shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
+    status: Schema.Attribute.Enumeration<['queued', 'sent', 'failed']> &
+      Schema.Attribute.DefaultTo<'queued'>;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiOpsOps extends Struct.SingleTypeSchema {
+  collectionName: 'ops_settings';
+  info: {
+    displayName: 'Ops';
+    pluralName: 'ops-settings';
+    singularName: 'ops';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<'oneToMany', 'api::ops.ops'> &
+      Schema.Attribute.Private;
+    monthlyPlanNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<5000>;
+    note: Schema.Attribute.String;
+    ojaFeePercent: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 30;
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<8>;
+    publishedAt: Schema.Attribute.DateTime;
+    squadEnabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    squadMode: Schema.Attribute.Enumeration<['sandbox', 'live']> &
+      Schema.Attribute.DefaultTo<'sandbox'>;
+    squadPublicKey: Schema.Attribute.String;
+    squadSecretKey: Schema.Attribute.Text & Schema.Attribute.Private;
+    squadSenderId: Schema.Attribute.String;
+    squadSmsEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    squadWebhookHint: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    yearlyPlanNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<50000>;
+  };
+}
+
+export interface ApiOrderItemOrderItem extends Struct.CollectionTypeSchema {
+  collectionName: 'order_items';
+  info: {
+    displayName: 'Order Item';
+    pluralName: 'order-items';
+    singularName: 'order-item';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    lineTotal: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::order-item.order-item'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    order: Schema.Attribute.Relation<'manyToOne', 'api::order.order'>;
+    product: Schema.Attribute.Relation<'manyToOne', 'api::product.product'>;
+    publishedAt: Schema.Attribute.DateTime;
+    quantity: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
+    unitPrice: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
   collectionName: 'orders';
   info: {
@@ -530,7 +848,9 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
         },
         number
       >;
+    buyerEmail: Schema.Attribute.Email;
     buyerName: Schema.Attribute.String & Schema.Attribute.Required;
+    code: Schema.Attribute.String;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -540,12 +860,24 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
     >;
     fulfillment: Schema.Attribute.Enumeration<['pickup', 'delivery']> &
       Schema.Attribute.DefaultTo<'pickup'>;
+    fulfillmentStatus: Schema.Attribute.Enumeration<
+      ['placed', 'accepted', 'preparing', 'ready', 'collected', 'cancelled']
+    > &
+      Schema.Attribute.DefaultTo<'placed'>;
+    items: Schema.Attribute.Relation<'oneToMany', 'api::order-item.order-item'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::order.order'> &
       Schema.Attribute.Private;
     note: Schema.Attribute.Text;
     paidAt: Schema.Attribute.DateTime;
-    paymentMethod: Schema.Attribute.Enumeration<['cash', 'transfer']>;
+    paymentMethod: Schema.Attribute.Enumeration<['cash', 'transfer', 'squad']>;
+    platformFee: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
     product: Schema.Attribute.Relation<'manyToOne', 'api::product.product'>;
     publishedAt: Schema.Attribute.DateTime;
     quantity: Schema.Attribute.Integer &
@@ -558,6 +890,8 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
       Schema.Attribute.DefaultTo<1>;
     receipt: Schema.Attribute.Media<'images'>;
     shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
+    squadCheckoutUrl: Schema.Attribute.String;
+    squadRef: Schema.Attribute.String;
     status: Schema.Attribute.Enumeration<
       ['owed', 'paid', 'collected', 'cancelled']
     > &
@@ -583,6 +917,8 @@ export interface ApiProductProduct extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    description: Schema.Attribute.Text;
+    details: Schema.Attribute.JSON;
     image: Schema.Attribute.Media<'images'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -590,6 +926,14 @@ export interface ApiProductProduct extends Struct.CollectionTypeSchema {
       'api::product.product'
     > &
       Schema.Attribute.Private;
+    lowStockAt: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<3>;
     name: Schema.Attribute.String & Schema.Attribute.Required;
     price: Schema.Attribute.Integer &
       Schema.Attribute.Required &
@@ -602,6 +946,14 @@ export interface ApiProductProduct extends Struct.CollectionTypeSchema {
     publishedAt: Schema.Attribute.DateTime;
     shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
     soldOut: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    stock: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    unit: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -662,6 +1014,10 @@ export interface ApiShopShop extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
+    accountName: Schema.Attribute.String;
+    accountNumber: Schema.Attribute.String;
+    bankCode: Schema.Attribute.String;
+    bankName: Schema.Attribute.String;
     cover: Schema.Attribute.Media<'images'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -670,6 +1026,7 @@ export interface ApiShopShop extends Struct.CollectionTypeSchema {
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::shop.shop'> &
       Schema.Attribute.Private;
     name: Schema.Attribute.String & Schema.Attribute.Required;
+    opensAt: Schema.Attribute.DateTime;
     orders: Schema.Attribute.Relation<'oneToMany', 'api::order.order'>;
     owner: Schema.Attribute.Relation<
       'manyToOne',
@@ -679,10 +1036,131 @@ export interface ApiShopShop extends Struct.CollectionTypeSchema {
     publishedAt: Schema.Attribute.DateTime;
     slug: Schema.Attribute.UID<'name'>;
     spot: Schema.Attribute.String & Schema.Attribute.Required;
+    squadSubMerchantId: Schema.Attribute.String;
+    status: Schema.Attribute.Enumeration<['pending', 'live', 'suspended']> &
+      Schema.Attribute.DefaultTo<'pending'>;
+    subscriptionEndsAt: Schema.Attribute.DateTime;
+    subscriptionPlan: Schema.Attribute.Enumeration<
+      ['free', 'monthly', 'yearly']
+    > &
+      Schema.Attribute.DefaultTo<'free'>;
+    subscriptionSquadRef: Schema.Attribute.String;
+    subscriptionStatus: Schema.Attribute.Enumeration<
+      ['active', 'grace', 'expired', 'waived']
+    > &
+      Schema.Attribute.DefaultTo<'waived'>;
     university: Schema.Attribute.Relation<
       'manyToOne',
       'api::university.university'
     >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiSmsTemplateSmsTemplate extends Struct.CollectionTypeSchema {
+  collectionName: 'sms_templates';
+  info: {
+    displayName: 'SMS Template';
+    pluralName: 'sms-templates';
+    singularName: 'sms-template';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::sms-template.sms-template'
+    > &
+      Schema.Attribute.Private;
+    message: Schema.Attribute.Text & Schema.Attribute.Required;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    squadTemplateId: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiSupportTicketSupportTicket
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'support_tickets';
+  info: {
+    displayName: 'Support Ticket';
+    pluralName: 'support-tickets';
+    singularName: 'support-ticket';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    area: Schema.Attribute.Enumeration<
+      ['frontend', 'backend', 'both', 'product', 'other']
+    > &
+      Schema.Attribute.DefaultTo<'other'>;
+    assignedAgent: Schema.Attribute.Enumeration<
+      ['fola', 'tomi', 'remi', 'segun', 'pawpaw', 'none']
+    > &
+      Schema.Attribute.DefaultTo<'tomi'>;
+    audience: Schema.Attribute.Enumeration<
+      ['vendor', 'student', 'admin', 'unknown']
+    > &
+      Schema.Attribute.DefaultTo<'unknown'>;
+    body: Schema.Attribute.Text & Schema.Attribute.Required;
+    category: Schema.Attribute.Enumeration<
+      [
+        'bug',
+        'improvement',
+        'praise',
+        'ux',
+        'payment',
+        'stall',
+        'study',
+        'idea',
+        'other',
+      ]
+    > &
+      Schema.Attribute.DefaultTo<'other'>;
+    code: Schema.Attribute.String & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::support-ticket.support-ticket'
+    > &
+      Schema.Attribute.Private;
+    ownerNote: Schema.Attribute.Text;
+    priority: Schema.Attribute.Enumeration<['low', 'medium', 'high']> &
+      Schema.Attribute.DefaultTo<'medium'>;
+    proposedFix: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    reporterName: Schema.Attribute.String;
+    reporterRole: Schema.Attribute.String;
+    shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
+    status: Schema.Attribute.Enumeration<
+      [
+        'open',
+        'triaged',
+        'fix_proposed',
+        'awaiting_approval',
+        'approved',
+        'rejected',
+        'done',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'open'>;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1235,11 +1713,19 @@ declare module '@strapi/strapi' {
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
       'api::address.address': ApiAddressAddress;
+      'api::ai-job.ai-job': ApiAiJobAiJob;
+      'api::audit-log.audit-log': ApiAuditLogAuditLog;
+      'api::cart-item.cart-item': ApiCartItemCartItem;
       'api::category.category': ApiCategoryCategory;
+      'api::notification.notification': ApiNotificationNotification;
+      'api::ops.ops': ApiOpsOps;
+      'api::order-item.order-item': ApiOrderItemOrderItem;
       'api::order.order': ApiOrderOrder;
       'api::product.product': ApiProductProduct;
       'api::review.review': ApiReviewReview;
       'api::shop.shop': ApiShopShop;
+      'api::sms-template.sms-template': ApiSmsTemplateSmsTemplate;
+      'api::support-ticket.support-ticket': ApiSupportTicketSupportTicket;
       'api::university.university': ApiUniversityUniversity;
       'plugin::content-releases.release': PluginContentReleasesRelease;
       'plugin::content-releases.release-action': PluginContentReleasesReleaseAction;

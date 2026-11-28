@@ -1,0 +1,63 @@
+{
+  "kind": "collectionType",
+  "collectionName": "support_tickets",
+  "info": {
+    "singularName": "support-ticket",
+    "pluralName": "support-tickets",
+    "displayName": "Support Ticket"
+  },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "code": { "type": "string", "required": true },
+    "title": { "type": "string", "required": true },
+    "body": { "type": "text", "required": true },
+    "audience": {
+      "type": "enumeration",
+      "enum": ["vendor", "student", "admin", "unknown"],
+      "default": "unknown"
+    },
+    "category": {
+      "type": "enumeration",
+      "enum": ["bug", "improvement", "praise", "ux", "payment", "stall", "study", "idea", "other"],
+      "default": "other"
+    },
+    "area": {
+      "type": "enumeration",
+      "enum": ["frontend", "backend", "both", "product", "other"],
+      "default": "other"
+    },
+    "priority": {
+      "type": "enumeration",
+      "enum": ["low", "medium", "high"],
+      "default": "medium"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "open",
+        "triaged",
+        "fix_proposed",
+        "awaiting_approval",
+        "approved",
+        "rejected",
+        "done"
+      ],
+      "default": "open",
+      "required": true
+    },
+    "proposedFix": { "type": "json" },
+    "assignedAgent": {
+      "type": "enumeration",
+      "enum": ["fola", "tomi", "remi", "segun", "pawpaw", "none"],
+      "default": "tomi"
+    },
+    "reporterName": { "type": "string" },
+    "reporterRole": { "type": "string" },
+    "ownerNote": { "type": "text" },
+    "shop": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::shop.shop"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+<div class="row" role="tablist" aria-label="Categories">
+  <button type="button" class="chip" [class.on]="!selected" (click)="pick('')">All</button>
+  @for (category of categories; track category.documentId) {
+    <button
+      type="button"
+      class="chip"
+      [class.on]="selected === category.documentId"
+      (click)="pick(category.documentId)"
+    >
+      {{ category.name }}
+    </button>
+  }
+</div>

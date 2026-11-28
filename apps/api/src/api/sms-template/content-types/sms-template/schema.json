@@ -1,0 +1,16 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sms_templates",
+  "info": {
+    "singularName": "sms-template",
+    "pluralName": "sms-templates",
+    "displayName": "SMS Template"
+  },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "name": { "type": "string", "required": true },
+    "description": { "type": "string" },
+    "message": { "type": "text", "required": true },
+    "squadTemplateId": { "type": "string" }
+  }
+}

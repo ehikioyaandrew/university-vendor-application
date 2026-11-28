@@ -1,0 +1,41 @@
+<app-header />
+<main>
+  <header class="top">
+    <div>
+      <p class="eyebrow">Campus cart</p>
+      <h1>Your cart</h1>
+      <p class="lede">Checkout creates one order per stall. Pickup by default.</p>
+    </div>
+    <a routerLink="/market">Continue shopping</a>
+  </header>
+
+  @if (error) { <p-message severity="error" [text]="error" /> }
+  @if (ok) { <p-message severity="success" [text]="ok" /> }
+
+  @if (!cart.items.length) {
+    <div class="empty">Cart is empty. Add items from a product page.</div>
+  } @else {
+    <div class="list">
+      @for (row of cart.items; track row.documentId) {
+        <article class="row">
+          <div>
+            <strong>{{ row.product?.name }}</strong>
+            <p>{{ row.product?.shop?.name }} · qty {{ row.quantity }}</p>
+          </div>
+          <b>₦{{ row.lineTotal | number }}</b>
+          <p-button icon="pi pi-trash" severity="danger" [text]="true" [rounded]="true" (onClick)="remove(row.documentId)" />
+        </article>
+      }
+    </div>
+    <div class="foot">
+      <label>
+        Note
+        <input [(ngModel)]="note" name="note" placeholder="Optional note for sellers" />
+      </label>
+      <div class="pay">
+        <strong>₦{{ cart.subtotal | number }}</strong>
+        <p-button label="Checkout pickup" icon="pi pi-check" [loading]="busy" (onClick)="checkout()" />
+      </div>
+    </div>
+  }
+</main>

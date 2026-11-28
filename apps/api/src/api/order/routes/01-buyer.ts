@@ -18,5 +18,53 @@ export default {
       handler: 'order.summary',
       config: { auth: {} },
     },
+    {
+      method: 'GET',
+      path: '/cart',
+      handler: 'order.cart',
+      config: { auth: {} },
+    },
+    {
+      method: 'PUT',
+      path: '/cart/items',
+      handler: 'order.cartUpsert',
+      config: { auth: {} },
+    },
+    {
+      method: 'DELETE',
+      path: '/cart/items/:id',
+      handler: 'order.cartRemove',
+      config: { auth: {} },
+    },
+    {
+      method: 'DELETE',
+      path: '/cart',
+      handler: 'order.cartClear',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
+      path: '/cart/checkout',
+      handler: 'order.checkout',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
+      path: '/orders/:id/pay/squad',
+      handler: 'order.payWithSquad',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
+      path: '/orders/:id/verify/squad',
+      handler: 'order.verifySquad',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
+      path: '/payments/squad/webhook',
+      handler: 'order.squadWebhook',
+      config: { auth: false },
+    },
   ],
 };

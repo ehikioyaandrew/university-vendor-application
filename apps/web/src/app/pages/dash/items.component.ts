@@ -1,28 +1,36 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { FieldComponent } from '../../ui/field/field.component';
-import { PageHeadingComponent } from '../../ui/page-heading/page-heading.component';
-import { ProductCardComponent } from '../../ui/product-card/product-card.component';
+import { TextareaModule } from 'primeng/textarea';
+import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiService } from '../../core/api.service';
+import { assetUrl } from '../../core/media';
+import { Product, ProductDetail } from '../../core/models';
+import { FieldComponent } from '../../ui/field/field.component';
 import { StallStore } from './stall.store';
+
+const swatches = ['#ff6a00', '#0f766e', '#1d4e89', '#b54708', '#344054', '#9a3412'];
 
 @Component({
   selector: 'app-dash-items',
   imports: [
     FormsModule,
+    DecimalPipe,
     ButtonModule,
+    DialogModule,
     InputTextModule,
     InputNumberModule,
     SelectModule,
+    TextareaModule,
     MessageModule,
+    ToggleSwitchModule,
     FieldComponent,
-    PageHeadingComponent,
-    ProductCardComponent,
   ],
   templateUrl: './items.component.html',
   styleUrl: './items.component.scss',
@@ -30,15 +38,149 @@ import { StallStore } from './stall.store';
 export class DashItemsComponent {
   readonly stall = inject(StallStore);
   private readonly api = inject(ApiService);
+
+  query = '';
+  filterId: 'all' | 'none' | string = 'all';
+  modalOpen = false;
+  editingId = '';
   itemName = '';
   price = 0;
   category = '';
+  description = '';
+  unit = '';
+  stock: number | null = null;
+  lowStockAt: number | null = 3;
+  trackStock = false;
+  soldOut = false;
+  details: ProductDetail[] = [{ label: '', value: '' }];
+  kemiNotes = '';
+  kemiNote = '';
   error = '';
   busy = false;
+  kemiBusy = false;
   private photo: File | null = null;
 
   constructor() {
     if (!this.category && this.stall.categories[0]) this.category = this.stall.categories[0].documentId;
+  }
+
+  get products(): Product[] {
+    return this.stall.shop?.products ?? [];
+  }
+
+  get count() {
+    return this.products.length;
+  }
+
+  get editing() {
+    return !!this.editingId;
+  }
+
+  get dialogTitle() {
+    return this.editing ? 'Edit item' : 'Add item';
+  }
+
+  get uncategorized() {
+    return this.products.filter((item) => !item.category?.documentId).length;
+  }
+
+  get categoryChips() {
+    return this.stall.categories.map((cat) => ({
+      id: cat.documentId,
+      name: cat.name,
+      count: this.products.filter((item) => item.category?.documentId === cat.documentId).length,
+    }));
+  }
+
+  get filtered() {
+    const q = this.query.trim().toLowerCase();
+    return this.products.filter((item) => {
+      if (this.filterId === 'none' && item.category?.documentId) return false;
+      if (this.filterId !== 'all' && this.filterId !== 'none' && item.category?.documentId !== this.filterId) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = [
+        item.name,
+        item.category?.name,
+        item.description,
+        item.unit,
+        ...(item.details ?? []).flatMap((row) => [row.label, row.value]),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  get lowStockItems() {
+    return this.products.filter((item) => this.isLowStock(item));
+  }
+
+  isLowStock(item: Product) {
+    if (item.soldOut || item.stock == null) return false;
+    const floor = item.lowStockAt ?? 3;
+    return item.stock > 0 && item.stock <= floor;
+  }
+
+  setFilter(id: string) {
+    this.filterId = id;
+    if (id !== 'all' && id !== 'none') this.category = id;
+  }
+
+  photoUrl(item: Product) {
+    return assetUrl(item.image);
+  }
+
+  initial(name: string) {
+    return (name?.trim()?.[0] || '?').toUpperCase();
+  }
+
+  swatch(name: string) {
+    let hash = 0;
+    for (const char of name || 'Oja') hash = (hash + char.charCodeAt(0) * 17) % 997;
+    return swatches[hash % swatches.length];
+  }
+
+  openCreate() {
+    this.resetForm();
+    if (!this.category && this.stall.categories[0]) this.category = this.stall.categories[0].documentId;
+    if (this.filterId !== 'all' && this.filterId !== 'none') this.category = this.filterId;
+    this.modalOpen = true;
+  }
+
+  openEdit(item: Product) {
+    this.resetForm();
+    this.editingId = item.documentId;
+    this.itemName = item.name;
+    this.price = item.price;
+    this.category = item.category?.documentId || this.stall.categories[0]?.documentId || '';
+    this.description = item.description || '';
+    this.unit = item.unit || '';
+    this.trackStock = item.stock != null;
+    this.stock = item.stock ?? null;
+    this.lowStockAt = item.lowStockAt ?? 3;
+    this.soldOut = !!item.soldOut;
+    this.details = item.details?.length
+      ? item.details.map((row) => ({ label: row.label, value: row.value }))
+      : [{ label: '', value: '' }];
+    this.modalOpen = true;
+  }
+
+  closeModal() {
+    this.modalOpen = false;
+    this.resetForm();
+  }
+
+  addDetail() {
+    if (this.details.length >= 8) return;
+    this.details = [...this.details, { label: '', value: '' }];
+  }
+
+  removeDetail(index: number) {
+    this.details = this.details.filter((_, i) => i !== index);
+    if (!this.details.length) this.details = [{ label: '', value: '' }];
   }
 
   pick(event: Event) {
@@ -46,33 +188,137 @@ export class DashItemsComponent {
     this.photo = input.files?.[0] ?? null;
   }
 
-  add() {
+  askKemi() {
+    const token = this.stall.token;
+    const notes = this.kemiNotes.trim() || [this.itemName, this.price, this.description].filter(Boolean).join(' ');
+    if (!token || notes.length < 4) {
+      this.error = 'Tell Kemi the item in a short sentence (name + price helps).';
+      return;
+    }
+    this.kemiBusy = true;
+    this.error = '';
+    this.kemiNote = '';
+    this.api.aiListingDraft(token, notes).subscribe({
+      next: (response) => {
+        this.kemiBusy = false;
+        const draft = response.meta?.draft || {};
+        if (typeof draft['name'] === 'string') this.itemName = draft['name'];
+        if (typeof draft['price'] === 'number') this.price = draft['price'];
+        if (typeof draft['description'] === 'string') this.description = draft['description'];
+        if (typeof draft['unit'] === 'string') this.unit = draft['unit'];
+        const hint = String(draft['categoryHint'] || '');
+        const match = this.stall.categories.find((cat) => cat.name.toLowerCase() === hint.toLowerCase());
+        if (match) this.category = match.documentId;
+        const details = draft['details'];
+        if (Array.isArray(details) && details.length) {
+          this.details = details
+            .filter((row): row is ProductDetail => !!row && typeof row === 'object')
+            .map((row) => ({ label: String((row as ProductDetail).label || ''), value: String((row as ProductDetail).value || '') }))
+            .filter((row) => row.label && row.value);
+          if (!this.details.length) this.details = [{ label: '', value: '' }];
+        }
+        this.kemiNote = response.meta?.summary || 'Kemi filled a draft — review and save.';
+      },
+      error: (err) => {
+        this.kemiBusy = false;
+        this.error = err?.error?.error?.message || 'Kemi could not draft that item.';
+      },
+    });
+  }
+
+  private resetForm() {
+    this.editingId = '';
+    this.itemName = '';
+    this.price = 0;
+    this.description = '';
+    this.unit = '';
+    this.trackStock = false;
+    this.stock = null;
+    this.lowStockAt = 3;
+    this.soldOut = false;
+    this.details = [{ label: '', value: '' }];
+    this.kemiNotes = '';
+    this.kemiNote = '';
+    this.photo = null;
+    this.error = '';
+  }
+
+  removeEditing() {
+    const item = this.products.find((row) => row.documentId === this.editingId);
+    if (item) this.remove(item);
+  }
+
+  remove(item: Product) {
     const token = this.stall.token;
     if (!token) return;
-    if (!this.category) this.category = this.stall.categories[0]?.documentId ?? '';
+    if (!confirm(`Delete “${item.name}” from your shelf?`)) return;
     this.busy = true;
     this.error = '';
-    const save = (image?: number) => {
-      this.api.addProduct(token, { name: this.itemName, price: Number(this.price), category: this.category, image }).subscribe({
+    this.api.deleteProduct(token, item.documentId).subscribe({
+      next: () => {
+        this.busy = false;
+        if (this.editingId === item.documentId) this.closeModal();
+        this.stall.load();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.error = err?.error?.error?.message || 'Could not delete that item.';
+      },
+    });
+  }
+
+  save() {
+    const token = this.stall.token;
+    if (!token) return;
+    if (!this.category) {
+      this.error = 'Pick a category first.';
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    const details = this.details
+      .map((row) => ({ label: row.label.trim(), value: row.value.trim() }))
+      .filter((row) => row.label && row.value);
+
+    const payload = {
+      name: this.itemName.trim(),
+      price: Number(this.price),
+      category: this.category,
+      description: this.description.trim(),
+      unit: this.unit.trim(),
+      details,
+      stock: this.trackStock ? Math.max(0, Number(this.stock) || 0) : null,
+      lowStockAt: this.trackStock ? Math.max(0, Number(this.lowStockAt) || 0) : null,
+      ...(this.editing ? { soldOut: this.soldOut } : {}),
+    };
+
+    const finish = (image?: number) => {
+      const body = { ...payload, ...(image ? { image } : {}) };
+      const request = this.editing
+        ? this.api.updateProduct(token, this.editingId, body)
+        : this.api.addProduct(token, body);
+
+      request.subscribe({
         next: () => {
-          this.itemName = '';
-          this.price = 0;
-          this.photo = null;
           this.busy = false;
+          this.modalOpen = false;
+          this.filterId = this.category || 'all';
+          this.resetForm();
           this.stall.load();
         },
-        error: () => {
+        error: (err) => {
           this.busy = false;
-          this.error = 'That item was not saved.';
+          this.error = err?.error?.error?.message || (this.editing ? 'Could not update item.' : 'That item was not saved.');
         },
       });
     };
+
     if (!this.photo) {
-      save();
+      finish();
       return;
     }
     this.api.upload(token, this.photo).subscribe({
-      next: (files) => (files[0]?.id ? save(files[0].id) : ((this.busy = false), (this.error = 'That photo was not saved.'))),
+      next: (files) => (files[0]?.id ? finish(files[0].id) : ((this.busy = false), (this.error = 'That photo was not saved.'))),
       error: () => {
         this.busy = false;
         this.error = 'That photo was not saved.';

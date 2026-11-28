@@ -2,19 +2,23 @@ import { DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
+import { ToolbarModule } from 'primeng/toolbar';
 import { interval } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { SalesRange } from '../../core/models';
+import { shopIsOpen } from '../../core/shop-open';
 import { AvatarComponent } from '../../shell/avatar.component';
 import { PhotoComponent } from '../../shell/photo.component';
 import { FieldComponent } from '../../ui/field/field.component';
-import { PayStatComponent } from '../../ui/pay-stat/pay-stat.component';
+import { CountdownComponent } from '../../ui/countdown/countdown.component';
 import { PersonRowComponent } from '../../ui/person-row/person-row.component';
 import { downloadExcel, downloadPdf } from './export-book';
 import { StallStore } from './stall.store';
@@ -23,18 +27,21 @@ import { StallStore } from './stall.store';
   selector: 'app-dash-home',
   imports: [
     FormsModule,
+    RouterLink,
     DecimalPipe,
     AvatarComponent,
     PhotoComponent,
     FieldComponent,
-    PayStatComponent,
+    CountdownComponent,
     PersonRowComponent,
     ButtonModule,
+    CardModule,
     InputTextModule,
     InputNumberModule,
     SelectModule,
     SelectButtonModule,
     MessageModule,
+    ToolbarModule,
   ],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
@@ -48,8 +55,8 @@ export class DashHomeComponent {
     { id: 'month', label: 'This month' },
   ];
   readonly pays = [
-    { id: 'cash' as const, label: 'Cash' },
-    { id: 'transfer' as const, label: 'Transfer' },
+    { id: 'cash' as const, label: 'Cash now' },
+    { id: 'transfer' as const, label: 'Bank transfer' },
     { id: 'owe' as const, label: 'Owes me' },
   ];
   buyerName = '';
@@ -57,11 +64,17 @@ export class DashHomeComponent {
   quantity = 1;
   amount = 0;
   pay: 'cash' | 'transfer' | 'owe' = 'cash';
+  receipt: File | null = null;
+
+  get opening() {
+    return !!this.stall.shop && !shopIsOpen(this.stall.shop);
+  }
   error = '';
+  note = '';
+  linkCopied = false;
   busy = false;
   bump = false;
   now = Date.now();
-  private photo: File | null = null;
   private made = -1;
 
   constructor() {
@@ -99,10 +112,100 @@ export class DashHomeComponent {
     return Math.max(0, Number(this.amount) || 0);
   }
 
+  get transferTotal() {
+    return Number(this.stall.book?.transfer ?? 0);
+  }
+
+  get squadTotal() {
+    return Number(this.stall.book?.squad ?? 0);
+  }
+
+  get digitalTotal() {
+    return this.transferTotal + this.squadTotal;
+  }
+
   get preview() {
     const figure = `₦${this.quote.toLocaleString('en-NG')}`;
     if (this.pay === 'owe') return `${figure} stays on Still owing until they pay.`;
-    return `${figure} lands on Made now, tagged ${this.pay}.`;
+    if (this.pay === 'transfer') return `${figure} recorded as bank transfer on Made now.`;
+    return `${figure} recorded as cash on Made now.`;
+  }
+
+  get suspended() {
+    return this.stall.shop?.status === 'suspended';
+  }
+
+  get pendingApproval() {
+    return this.stall.shop?.status === 'pending';
+  }
+
+  get subscriptionAlert(): { severity: 'warn' | 'error'; text: string; link?: string } | null {
+    const shop = this.stall.shop;
+    if (!shop) return null;
+    const status = shop.subscriptionStatus;
+    if (status === 'expired') {
+      return {
+        severity: 'error',
+        text: 'Stall plan unpaid or expired — pay in Settings so your items can stay on the market.',
+        link: '/dashboard/settings?sub=pay',
+      };
+    }
+    if (status === 'grace') {
+      return {
+        severity: 'warn',
+        text: 'Subscription in grace — renew in Settings so the stall stays visible.',
+        link: '/dashboard/settings?sub=pay',
+      };
+    }
+    if (shop.subscriptionEndsAt && status === 'active') {
+      const ends = new Date(shop.subscriptionEndsAt).getTime();
+      const days = (ends - Date.now()) / 86_400_000;
+      if (days >= 0 && days <= 7) {
+        return {
+          severity: 'warn',
+          text: `Subscription ends ${new Date(shop.subscriptionEndsAt).toLocaleDateString('en-NG')} — ${Math.ceil(days)} day(s) left.`,
+          link: '/dashboard/settings?sub=pay',
+        };
+      }
+    }
+    return null;
+  }
+
+  get settlementAlert(): { severity: 'warn' | 'info'; text: string; link?: string } | null {
+    const shop = this.stall.shop;
+    if (!shop || this.suspended) return null;
+    if (!shop.accountNumber || !shop.bankCode) {
+      return {
+        severity: 'warn',
+        text: 'Add a settlement bank account so Squad can pay digital sales into your account.',
+        link: '/dashboard/settings',
+      };
+    }
+    return null;
+  }
+
+  get publicUrl() {
+    const id = this.stall.shop?.documentId;
+    if (!id || typeof window === 'undefined') return '';
+    return `${window.location.origin}/shops/${id}`;
+  }
+
+  async copyPublicLink() {
+    const url = this.publicUrl;
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      this.linkCopied = true;
+      this.note = 'Public stall link copied.';
+      setTimeout(() => (this.linkCopied = false), 2000);
+    } catch {
+      this.error = 'Could not copy link. Copy it from the address bar on your public page.';
+    }
+  }
+
+  pickReceipt(event: Event) {
+    const input = event.target as HTMLInputElement;
+    this.receipt = input.files?.[0] ?? null;
   }
 
   get fresh() {
@@ -112,23 +215,20 @@ export class DashHomeComponent {
     return `Live · updated ${seconds}s ago`;
   }
 
-  paySeverity(method: 'cash' | 'transfer' | null, status: string): 'success' | 'info' | 'warn' | 'secondary' {
+  paySeverity(method: 'cash' | 'transfer' | 'squad' | null, status: string): 'success' | 'info' | 'warn' | 'secondary' {
     if (method === 'cash') return 'success';
     if (method === 'transfer') return 'info';
+    if (method === 'squad') return 'info';
     if (status === 'owed') return 'warn';
     return 'secondary';
   }
 
-  payLabel(method: 'cash' | 'transfer' | null, status: string) {
+  payLabel(method: 'cash' | 'transfer' | 'squad' | null, status: string) {
     if (method === 'cash') return 'Cash';
     if (method === 'transfer') return 'Transfer';
+    if (method === 'squad') return 'Squad';
     if (status === 'owed') return 'Owes';
     return status;
-  }
-
-  pick(event: Event) {
-    const input = event.target as HTMLInputElement;
-    this.photo = input.files?.[0] ?? null;
   }
 
   excel() {
@@ -141,17 +241,19 @@ export class DashHomeComponent {
 
   save() {
     const token = this.stall.token;
-    if (!token) return;
+    if (!token || this.opening || this.suspended || this.pendingApproval) return;
     this.busy = true;
     this.error = '';
-    const send = (receipt?: number) => {
+    this.note = '';
+    const paymentMethod = this.pay === 'cash' || this.pay === 'transfer' ? this.pay : undefined;
+    const finish = (receiptId?: number) => {
       this.api
         .recordSale(token, {
           buyerName: this.buyerName,
           quantity: Math.max(1, Number(this.quantity) || 1),
           ...(this.productId ? { product: this.productId } : { amount: Math.max(0, Number(this.amount) || 0) }),
-          ...(this.pay === 'owe' ? {} : { paymentMethod: this.pay }),
-          ...(receipt ? { receipt } : {}),
+          ...(paymentMethod ? { paymentMethod } : {}),
+          ...(receiptId ? { receipt: receiptId } : {}),
         })
         .subscribe({
           next: () => {
@@ -159,8 +261,15 @@ export class DashHomeComponent {
             this.productId = '';
             this.quantity = 1;
             this.amount = 0;
-            this.photo = null;
+            this.pay = 'cash';
+            this.receipt = null;
             this.busy = false;
+            this.note =
+              paymentMethod === 'transfer'
+                ? 'Bank transfer saved to the book.'
+                : receiptId
+                  ? 'Sale and receipt saved.'
+                  : '';
             this.stall.refreshLive();
           },
           error: (err) => {
@@ -169,15 +278,23 @@ export class DashHomeComponent {
           },
         });
     };
-    if (!this.photo) {
-      send();
+
+    if (!this.receipt) {
+      finish();
       return;
     }
-    this.api.upload(token, this.photo).subscribe({
-      next: (files) => (files[0]?.id ? send(files[0].id) : ((this.busy = false), (this.error = 'That receipt photo was not saved.'))),
+    this.api.upload(token, this.receipt).subscribe({
+      next: (files) => {
+        if (!files[0]?.id) {
+          this.busy = false;
+          this.error = 'Receipt photo was not uploaded.';
+          return;
+        }
+        finish(files[0].id);
+      },
       error: () => {
         this.busy = false;
-        this.error = 'That receipt photo was not saved.';
+        this.error = 'Receipt photo was not uploaded.';
       },
     });
   }

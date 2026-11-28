@@ -8,12 +8,18 @@
   },
   "options": { "draftAndPublish": false },
   "attributes": {
+    "code": { "type": "string" },
     "buyerName": { "type": "string", "required": true },
     "amount": { "type": "integer", "required": true, "min": 0 },
     "status": {
       "type": "enumeration",
       "enum": ["owed", "paid", "collected", "cancelled"],
       "default": "owed"
+    },
+    "fulfillmentStatus": {
+      "type": "enumeration",
+      "enum": ["placed", "accepted", "preparing", "ready", "collected", "cancelled"],
+      "default": "placed"
     },
     "shop": {
       "type": "relation",
@@ -26,6 +32,12 @@
       "relation": "manyToOne",
       "target": "api::product.product"
     },
+    "items": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::order-item.order-item",
+      "mappedBy": "order"
+    },
     "fulfillment": {
       "type": "enumeration",
       "enum": ["pickup", "delivery"],
@@ -35,9 +47,13 @@
     "quantity": { "type": "integer", "default": 1, "min": 1 },
     "paymentMethod": {
       "type": "enumeration",
-      "enum": ["cash", "transfer"]
+      "enum": ["cash", "transfer", "squad"]
     },
     "paidAt": { "type": "datetime" },
+    "squadRef": { "type": "string" },
+    "squadCheckoutUrl": { "type": "string" },
+    "platformFee": { "type": "integer", "min": 0 },
+    "buyerEmail": { "type": "email" },
     "customer": {
       "type": "relation",
       "relation": "manyToOne",

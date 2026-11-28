@@ -1,28 +1,241 @@
-<app-page-heading kicker="Your stall" title="Items" />
-<div class="split">
+<header class="top">
+  <div>
+    <p class="eyebrow">Your stall</p>
+    <h1>Items</h1>
+    <p class="lede">{{ count }} on the shelf · search, filter, then add or edit</p>
+  </div>
+  <p-button label="Add item" icon="pi pi-plus" (onClick)="openCreate()" />
+</header>
+
+@if (lowStockItems.length) {
+  <p-message
+    severity="warn"
+    [text]="lowStockItems.length + ' item(s) low on stock — restock soon so buyers do not hit sold out.'"
+  />
+}
+
+<div class="toolbar">
+  <label class="search">
+    <i class="pi pi-search"></i>
+    <input
+      pInputText
+      [(ngModel)]="query"
+      placeholder="Search name, category, details…"
+      aria-label="Search items"
+    />
+  </label>
+</div>
+
+<div class="cats" role="tablist" aria-label="Categories">
+  <button type="button" class="cat" [class.on]="filterId === 'all'" (click)="setFilter('all')">All</button>
+  @for (cat of categoryChips; track cat.id) {
+    <button type="button" class="cat" [class.on]="filterId === cat.id" (click)="setFilter(cat.id)">
+      {{ cat.name }}
+      <i>{{ cat.count }}</i>
+    </button>
+  }
+  @if (uncategorized > 0) {
+    <button type="button" class="cat" [class.on]="filterId === 'none'" (click)="setFilter('none')">
+      Uncategorized <i>{{ uncategorized }}</i>
+    </button>
+  }
+</div>
+
+@if (!filtered.length) {
+  <div class="empty">
+    <p>{{ query.trim() ? 'No items match that search.' : 'Nothing in this category yet.' }}</p>
+    <p-button label="Add item" icon="pi pi-plus" [outlined]="true" (onClick)="openCreate()" />
+  </div>
+} @else {
   <div class="grid">
-    @for (item of stall.shop?.products ?? []; track item.documentId) {
-      <app-product-card [product]="item" [showShop]="false" [showCategory]="true" />
-    } @empty {
-      <p>No items yet. Add the first one beside this list.</p>
+    @for (item of filtered; track item.documentId; let i = $index) {
+      <article class="card" [style.animation-delay]="i * 40 + 'ms'">
+        <div class="frame">
+          @if (photoUrl(item); as src) {
+            <img [src]="src" [alt]="item.name" />
+          } @else {
+            <div class="mono" [style.background]="swatch(item.name)">
+              <span>{{ initial(item.name) }}</span>
+            </div>
+          }
+          @if (item.soldOut) {
+            <span class="badge">Sold out</span>
+          } @else if (isLowStock(item)) {
+            <span class="badge warn">Low · {{ item.stock }}</span>
+          } @else if (item.category?.name) {
+            <span class="badge soft">{{ item.category?.name }}</span>
+          }
+          <button type="button" class="edit" (click)="openEdit(item)" aria-label="Edit item">
+            <i class="pi pi-pencil"></i>
+          </button>
+        </div>
+        <div class="info">
+          <p class="meta">{{ item.category?.name || 'Needs a category' }}</p>
+          <h2>{{ item.name }}</h2>
+          @if (item.description) {
+            <p class="blurb">{{ item.description }}</p>
+          }
+          <strong>₦{{ item.price | number }}@if (item.unit) { <small>/ {{ item.unit }}</small> }</strong>
+          @if (item.stock != null) {
+            <p class="stock-line" [class.low]="isLowStock(item)">Stock {{ item.stock }}@if (item.lowStockAt != null) { · alert at {{ item.lowStockAt }} }</p>
+          }
+          @if (item.details?.length) {
+            <ul class="facts">
+              @for (row of item.details; track row.label + row.value) {
+                <li><span>{{ row.label }}</span><em>{{ row.value }}</em></li>
+              }
+            </ul>
+          }
+          <div class="row-actions">
+            <p-button label="Edit" icon="pi pi-pencil" size="small" [text]="true" (onClick)="openEdit(item)" />
+            <p-button label="Delete" icon="pi pi-trash" size="small" severity="danger" [text]="true" [disabled]="busy" (onClick)="remove(item)" />
+          </div>
+        </div>
+      </article>
     }
   </div>
-  <form (ngSubmit)="add()">
-    <h2>New item</h2>
-    <app-field label="Name">
-      <input pInputText name="item" [(ngModel)]="itemName" required />
-    </app-field>
-    <app-field label="Category">
-      <p-select name="category" [options]="stall.categories" optionLabel="name" optionValue="documentId" [(ngModel)]="category" [fluid]="true" />
-    </app-field>
-    <app-field label="Price in naira">
-      <p-inputnumber name="price" [(ngModel)]="price" [min]="0" [fluid]="true" />
-    </app-field>
-    <app-field label="Photo">
-      <input name="photo" type="file" accept="image/*" (change)="pick($event)" />
-    </app-field>
-    <p>Skip the photo and the market shows a generated avatar.</p>
-    @if (error) { <p-message severity="error" [text]="error" /> }
-    <p-button type="submit" label="Add item" [fluid]="true" [disabled]="busy" />
+}
+
+<p-dialog
+  [header]="dialogTitle"
+  [(visible)]="modalOpen"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="true"
+  [style]="{ width: 'min(640px, 96vw)' }"
+  [contentStyle]="{ padding: '0', overflow: 'hidden' }"
+  styleClass="item-dialog"
+  (onHide)="closeModal()"
+>
+  <form class="composer" (ngSubmit)="save()">
+    <div class="composer-scroll">
+      <p class="dialog-lead">Category, story, and any extras students should know before they buy.</p>
+
+      <div class="kemi">
+        <strong>Ask Kemi (shelf writer)</strong>
+        <p>Paste a rough note — she’ll draft name, price, category, and description.</p>
+        <textarea
+          pTextarea
+          name="kemiNotes"
+          rows="2"
+          [(ngModel)]="kemiNotes"
+          placeholder="e.g. small chops 1500 spicy, 20 packs, no onions"
+        ></textarea>
+        <p-button
+          type="button"
+          label="Draft with Kemi"
+          icon="pi pi-star"
+          size="small"
+          severity="secondary"
+          [outlined]="true"
+          [loading]="kemiBusy"
+          [disabled]="kemiBusy || busy"
+          (onClick)="askKemi()"
+        />
+        @if (kemiNote) { <p-message severity="success" [text]="kemiNote" /> }
+      </div>
+
+      <app-field label="Category">
+        <p-select
+          name="category"
+          [options]="stall.categories"
+          optionLabel="name"
+          optionValue="documentId"
+          [(ngModel)]="category"
+          placeholder="Choose category"
+          [fluid]="true"
+          appendTo="body"
+        />
+      </app-field>
+
+      <app-field label="Name">
+        <input pInputText name="item" [(ngModel)]="itemName" required placeholder="Jollof pack" />
+      </app-field>
+
+      <div class="pair">
+        <app-field label="Price in naira">
+          <p-inputnumber name="price" [(ngModel)]="price" [min]="0" [fluid]="true" />
+        </app-field>
+        <app-field label="Unit (optional)">
+          <input pInputText name="unit" [(ngModel)]="unit" placeholder="per pack, 100ml…" />
+        </app-field>
+      </div>
+
+      <div class="sold-row">
+        <div>
+          <strong>Track stock</strong>
+          <p>Turn on to count units and auto sold-out at 0.</p>
+        </div>
+        <p-toggleswitch [(ngModel)]="trackStock" name="trackStock" />
+      </div>
+      @if (trackStock) {
+        <div class="pair">
+          <app-field label="Stock quantity">
+            <p-inputnumber name="stock" [(ngModel)]="stock" [min]="0" [fluid]="true" />
+          </app-field>
+          <app-field label="Low-stock alert at">
+            <p-inputnumber name="lowStockAt" [(ngModel)]="lowStockAt" [min]="0" [fluid]="true" />
+          </app-field>
+        </div>
+      }
+
+      <app-field label="Description">
+        <textarea
+          pTextarea
+          name="description"
+          rows="3"
+          [(ngModel)]="description"
+          maxlength="2000"
+          placeholder="What’s in it, how it’s served, size, scent, condition — whatever buyers need."
+        ></textarea>
+      </app-field>
+
+      <div class="extras">
+        <div class="extras-head">
+          <strong>Extra details</strong>
+          <p-button label="Add row" icon="pi pi-plus" size="small" [text]="true" type="button" (onClick)="addDetail()" />
+        </div>
+        <p class="hint">Examples: Size · Large · Heat · Spicy · Color · Black</p>
+        @for (row of details; track $index; let i = $index) {
+          <div class="detail-row">
+            <input pInputText [(ngModel)]="row.label" [name]="'label' + i" placeholder="Label" />
+            <input pInputText [(ngModel)]="row.value" [name]="'value' + i" placeholder="Value" />
+            <p-button icon="pi pi-trash" severity="secondary" [text]="true" [rounded]="true" type="button" (onClick)="removeDetail(i)" />
+          </div>
+        }
+      </div>
+
+      <app-field [label]="editing ? 'Replace photo (optional)' : 'Photo'">
+        <input name="photo" type="file" accept="image/*" (change)="pick($event)" />
+      </app-field>
+      <p class="hint">No photo? Shelf shows the first letter of the name.</p>
+
+      @if (editing) {
+        <div class="sold-row">
+          <div>
+            <strong>Sold out</strong>
+            <p>Hide this from buyers until you restock.</p>
+          </div>
+          <p-toggleswitch [(ngModel)]="soldOut" name="soldOut" />
+        </div>
+      }
+
+      @if (error) { <p-message severity="error" [text]="error" /> }
+    </div>
+
+    <div class="dialog-actions">
+      @if (editing) {
+        <p-button type="button" label="Delete" icon="pi pi-trash" severity="danger" [text]="true" [disabled]="busy" (onClick)="removeEditing()" />
+      }
+      <span class="spacer"></span>
+      <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="closeModal()" />
+      <p-button
+        type="submit"
+        [label]="editing ? 'Save changes' : 'Add to shelf'"
+        icon="pi pi-check"
+        [loading]="busy"
+        [disabled]="busy || !category || !itemName.trim()"
+      />
+    </div>
   </form>
-</div>
+</p-dialog>

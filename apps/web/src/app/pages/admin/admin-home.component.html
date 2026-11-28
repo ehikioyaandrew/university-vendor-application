@@ -1,0 +1,202 @@
+<p-toolbar styleClass="head-bar">
+  <ng-template pTemplate="start">
+    <div class="title-block">
+      <p class="eyebrow">Campus marketplace</p>
+      <h1>Platform money</h1>
+      <p class="muted">{{ overview?.span || 'Loading…' }} · every stall on Oja</p>
+    </div>
+  </ng-template>
+  <ng-template pTemplate="end">
+    <p-selectbutton [options]="ranges" optionLabel="label" optionValue="id" [ngModel]="range" (ngModelChange)="setRange($event)" />
+  </ng-template>
+</p-toolbar>
+
+@if (error) { <p-message severity="error" [text]="error" styleClass="flash" /> }
+@if (note) { <p-message severity="success" [text]="note" styleClass="flash" /> }
+
+@if (overview) {
+  <div class="metrics">
+    <article class="metric hero">
+      <div class="metric-top">
+        <span>Made · all stalls</span>
+        <i class="pi pi-wallet"></i>
+      </div>
+      <strong>₦{{ overview.made | number }}</strong>
+      <p>{{ overview.salesCount }} sales in this period</p>
+      <p-progressBar [value]="topShare" [showValue]="false" styleClass="share-bar" />
+      <small>Top stall share {{ topShare }}%</small>
+    </article>
+    <article class="metric">
+      <div class="metric-top"><span>Cash</span><i class="pi pi-money-bill"></i></div>
+      <strong class="cash">₦{{ overview.cash | number }}</strong>
+      <p>Handed over at the stall</p>
+    </article>
+    <article class="metric">
+      <div class="metric-top"><span>Transfer</span><i class="pi pi-send"></i></div>
+      <strong class="transfer">₦{{ overview.transfer | number }}</strong>
+      <p>Banked to the vendor</p>
+    </article>
+    <article class="metric warn">
+      <div class="metric-top"><span>Still owing</span><i class="pi pi-clock"></i></div>
+      <strong class="owing">₦{{ overview.owing | number }}</strong>
+      <p>Open names across campus</p>
+    </article>
+  </div>
+
+  <div class="pulse">
+    <button type="button" class="pill" [class.on]="shelfFilter === 'all'" (click)="setShelfFilter('all')">
+      <i class="pi pi-shop"></i> {{ overview.shops }} shops
+    </button>
+    <button type="button" class="pill pending" [class.on]="shelfFilter === 'pending'" (click)="setShelfFilter('pending')">
+      <i class="pi pi-inbox"></i> {{ overview.pending || 0 }} pending
+    </button>
+    <button type="button" class="pill live" [class.on]="shelfFilter === 'live'" (click)="setShelfFilter('live')">
+      <i class="pi pi-circle-fill"></i> {{ overview.live }} live
+    </button>
+    <button type="button" class="pill" [class.on]="shelfFilter === 'opening'" (click)="setShelfFilter('opening')">
+      <i class="pi pi-hourglass"></i> {{ overview.opening }} opening
+    </button>
+    <button type="button" class="pill" [class.on]="shelfFilter === 'suspended'" (click)="setShelfFilter('suspended')">
+      <i class="pi pi-ban"></i> {{ overview.suspended }} suspended
+    </button>
+    <div class="pill"><i class="pi pi-calendar"></i> {{ overview.expiring }} expiring in 7 days</div>
+  </div>
+}
+
+@if (pendingCount > 0 && shelfFilter !== 'pending') {
+  <div class="queue-banner">
+    <div>
+      <strong>{{ pendingCount }} stall(s) waiting for approval</strong>
+      <p>Review applications first so vendors can open on the market.</p>
+    </div>
+    <p-button label="Open pending queue" icon="pi pi-inbox" severity="warn" (onClick)="setShelfFilter('pending')" />
+  </div>
+}
+
+<p-card styleClass="board">
+  <ng-template pTemplate="header">
+    <div class="board-head">
+      <div>
+        <h2>{{ shelfFilter === 'pending' ? 'Pending queue' : 'Stall ledger' }}</h2>
+        <p>
+          @if (shelfFilter === 'pending') {
+            Oldest applications first · approve to put them on the market
+          } @else {
+            Money, shelf state, and subscription controls
+          }
+        </p>
+      </div>
+      <span class="search">
+        <i class="pi pi-search"></i>
+        <input pInputText [(ngModel)]="query" placeholder="Search stall, campus, phone" />
+      </span>
+    </div>
+  </ng-template>
+
+  <p-table
+    [value]="filtered"
+    [paginator]="filtered.length > 8"
+    [rows]="8"
+    [rowHover]="true"
+    styleClass="p-datatable-sm stall-table"
+    responsiveLayout="scroll"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th pSortableColumn="name">Stall <p-sortIcon field="name" /></th>
+        <th>Shelf</th>
+        <th pSortableColumn="made">Made <p-sortIcon field="made" /></th>
+        <th>Cash</th>
+        <th>Transfer</th>
+        <th pSortableColumn="owing">Owing <p-sortIcon field="owing" /></th>
+        <th>Plan</th>
+        <th style="width: 240px">Actions</th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td>
+          <div class="stall">
+            <p-avatar [label]="initial(row.name)" shape="circle" styleClass="stall-av" />
+            <div>
+              <strong>{{ row.name }}</strong>
+              <p>{{ row.campus }} · {{ row.spot }}</p>
+              <p class="tiny">{{ row.ownerName }} · {{ row.ownerPhone || 'no phone' }}</p>
+            </div>
+          </div>
+        </td>
+        <td><p-tag [value]="row.shelf" [severity]="shelfSeverity(row.shelf)" [rounded]="true" /></td>
+        <td>
+          <div class="made-cell">
+            <strong>₦{{ row.made | number }}</strong>
+            <span class="bar"><i [style.width]="barWidth(row.made)"></i></span>
+          </div>
+        </td>
+        <td>₦{{ row.cash | number }}</td>
+        <td>₦{{ row.transfer | number }}</td>
+        <td class="owing-cell">₦{{ row.owing | number }}</td>
+        <td>
+          <p class="plan">{{ row.subscriptionPlan }} · {{ row.subscriptionStatus }}</p>
+          @if (row.subscriptionEndsAt) {
+            <p class="tiny">Ends {{ row.subscriptionEndsAt | date: 'd MMM y' }}</p>
+          } @else {
+            <p class="tiny">No end date</p>
+          }
+        </td>
+        <td>
+          <div class="actions">
+            @if (row.status === 'pending' || row.shelf === 'pending') {
+              <p-button icon="pi pi-check" label="Approve live" size="small" severity="success" [disabled]="busy" (onClick)="approve(row)" />
+            }
+            @if (row.status !== 'suspended') {
+              <p-button icon="pi pi-ban" label="Suspend" size="small" severity="danger" [outlined]="true" [disabled]="busy" (onClick)="suspend(row)" />
+            } @else {
+              <p-button icon="pi pi-replay" label="Restore" size="small" severity="success" [outlined]="true" [disabled]="busy" (onClick)="restore(row)" />
+            }
+            <p-button icon="pi pi-send" label="Remind" size="small" severity="secondary" [outlined]="true" [disabled]="busy" (onClick)="remind(row)" />
+            <a class="peek-link" [routerLink]="['/admin/peek', row.documentId]">Peek</a>
+            @if (row.shelf === 'opening') {
+              <p-button icon="pi pi-bolt" label="Force live" size="small" [text]="true" [disabled]="busy" (onClick)="forceLive(row)" />
+              <p-button label="+1d setup" size="small" [text]="true" [disabled]="busy" (onClick)="extendSetup(row, 1)" />
+            }
+            <p-button label="Reset 24h" size="small" [text]="true" [disabled]="busy" (onClick)="resetSetup(row)" />
+            <p-button icon="pi pi-building-columns" label="Bank" size="small" [text]="true" [disabled]="busy" (onClick)="openBank(row)" />
+            <p-button
+              icon="pi pi-link"
+              [label]="row.squadReady ? 'Squad OK' : 'Sync Squad'"
+              size="small"
+              [text]="true"
+              [disabled]="busy || !!row.squadReady"
+              (onClick)="syncSquad(row)"
+            />
+            <p-button label="Waive" size="small" [text]="true" [disabled]="busy" (onClick)="waive(row)" />
+            <p-button label="End in 7d" size="small" [text]="true" [disabled]="busy" (onClick)="expireInDays(row, 7)" />
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="8" class="empty">
+          @if (shelfFilter === 'pending') {
+            No stalls waiting for approval.
+          } @else {
+            No shops match that search.
+          }
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</p-card>
+
+<p-dialog header="Stall bank for Squad" [(visible)]="bankOpen" [modal]="true" [style]="{ width: 'min(420px, 92vw)' }">
+  <p class="dialog-lead">{{ bankRow?.name }} — settlement account for Squad sub-merchant.</p>
+  <app-field label="Bank name"><input pInputText [(ngModel)]="bankName" placeholder="GTBank" /></app-field>
+  <app-field label="Bank code"><input pInputText [(ngModel)]="bankCode" placeholder="058" /></app-field>
+  <app-field label="Account name"><input pInputText [(ngModel)]="accountName" /></app-field>
+  <app-field label="Account number"><input pInputText [(ngModel)]="accountNumber" /></app-field>
+  <div class="dialog-actions">
+    <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="bankOpen = false" />
+    <p-button label="Save bank" icon="pi pi-check" [loading]="busy" (onClick)="saveBank()" />
+  </div>
+</p-dialog>

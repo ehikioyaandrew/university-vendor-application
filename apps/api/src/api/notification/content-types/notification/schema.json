@@ -1,0 +1,38 @@
+{
+  "kind": "collectionType",
+  "collectionName": "notifications",
+  "info": {
+    "singularName": "notification",
+    "pluralName": "notifications",
+    "displayName": "Notification"
+  },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "channel": {
+      "type": "enumeration",
+      "enum": ["whatsapp", "email", "in_app", "sms"],
+      "default": "in_app",
+      "required": true
+    },
+    "kind": {
+      "type": "enumeration",
+      "enum": ["subscription_expiry", "manual", "shop_suspended", "new_order"],
+      "default": "manual",
+      "required": true
+    },
+    "title": { "type": "string", "required": true },
+    "body": { "type": "text", "required": true },
+    "status": {
+      "type": "enumeration",
+      "enum": ["queued", "sent", "failed"],
+      "default": "queued"
+    },
+    "sentAt": { "type": "datetime" },
+    "readAt": { "type": "datetime" },
+    "shop": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::shop.shop"
+    }
+  }
+}

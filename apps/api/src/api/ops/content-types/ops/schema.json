@@ -1,0 +1,27 @@
+{
+  "kind": "singleType",
+  "collectionName": "ops_settings",
+  "info": {
+    "singularName": "ops",
+    "pluralName": "ops-settings",
+    "displayName": "Ops"
+  },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "note": { "type": "string" },
+    "squadEnabled": { "type": "boolean", "default": false },
+    "squadMode": {
+      "type": "enumeration",
+      "enum": ["sandbox", "live"],
+      "default": "sandbox"
+    },
+    "squadSecretKey": { "type": "text", "private": true },
+    "squadPublicKey": { "type": "string" },
+    "ojaFeePercent": { "type": "integer", "default": 8, "min": 0, "max": 30 },
+    "monthlyPlanNaira": { "type": "integer", "default": 5000, "min": 0 },
+    "yearlyPlanNaira": { "type": "integer", "default": 50000, "min": 0 },
+    "squadWebhookHint": { "type": "string" },
+    "squadSmsEnabled": { "type": "boolean", "default": false },
+    "squadSenderId": { "type": "string" }
+  }
+}

@@ -1,0 +1,110 @@
+<div class="title-block">
+  <p class="eyebrow">Squad SMS</p>
+  <h1>Campaigns & templates</h1>
+  <p class="muted">Save reusable copy, then blast sellers from your Squad sender ID. About ₦5.41 per SMS unit.</p>
+</div>
+
+@if (error) { <p-message severity="error" [text]="error" /> }
+@if (note) { <p-message severity="success" [text]="note" /> }
+
+<div class="layout">
+  <form class="panel" (ngSubmit)="send()">
+    <h2>Send campaign</h2>
+
+    <app-field label="Audience">
+      <p-select
+        name="audience"
+        [options]="audiences"
+        optionLabel="label"
+        optionValue="id"
+        [(ngModel)]="audience"
+        [fluid]="true"
+      />
+    </app-field>
+
+    @if (audience === 'campus') {
+      <app-field label="Campus">
+        <p-select
+          name="campus"
+          [options]="universities"
+          optionLabel="name"
+          optionValue="documentId"
+          [(ngModel)]="universityId"
+          [fluid]="true"
+        />
+      </app-field>
+    }
+
+    @if (templates.length) {
+      <app-field label="Start from template">
+        <p-select
+          name="template"
+          [options]="templates"
+          optionLabel="name"
+          optionValue="documentId"
+          [(ngModel)]="templateId"
+          placeholder="Optional"
+          [showClear]="true"
+          [fluid]="true"
+          (ngModelChange)="pickTemplate($event)"
+        />
+      </app-field>
+    }
+
+    <app-field label="Message">
+      <textarea
+        pTextarea
+        name="message"
+        rows="5"
+        [(ngModel)]="message"
+        maxlength="320"
+        placeholder="Exam week tip: list your best sellers before Friday…"
+      ></textarea>
+    </app-field>
+    <p class="count">{{ message.trim().length }}/320 · {{ units }} SMS unit(s)</p>
+
+    <p-button type="submit" label="Send campaign" icon="pi pi-send" [loading]="busy" [disabled]="!message.trim()" />
+  </form>
+
+  <div class="panel">
+    <h2>{{ editingId ? 'Edit template' : 'Save template' }}</h2>
+    <app-field label="Name"><input pInputText [(ngModel)]="templateName" placeholder="Renewal nudge" /></app-field>
+    <app-field label="Description"><input pInputText [(ngModel)]="templateDescription" placeholder="For stalls ending this week" /></app-field>
+    <app-field label="Message">
+      <textarea pTextarea rows="4" [(ngModel)]="templateMessage" maxlength="320"></textarea>
+    </app-field>
+    <div class="row">
+      @if (editingId) {
+        <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="clearTemplateForm()" />
+      }
+      <p-button
+        [label]="editingId ? 'Update template' : 'Save template'"
+        icon="pi pi-save"
+        [loading]="busy"
+        [disabled]="!templateName.trim() || !templateMessage.trim()"
+        (onClick)="saveTemplate()"
+      />
+    </div>
+
+    <ul class="templates">
+      @for (template of templates; track template.documentId) {
+        <li>
+          <div>
+            <strong>{{ template.name }}</strong>
+            <p>{{ template.message }}</p>
+            @if (template.squadTemplateId) {
+              <span class="badge">Synced to Squad</span>
+            }
+          </div>
+          <div class="row">
+            <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (onClick)="editTemplate(template)" />
+            <p-button icon="pi pi-send" [rounded]="true" [text]="true" (onClick)="useTemplate(template)" />
+            <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [text]="true" [disabled]="busy" (onClick)="deleteTemplate(template)" />
+          </div>
+        </li>
+      } @empty {
+        <li class="empty">No templates yet — save one for faster campaigns.</li>
+      }
+    </ul>
+  </div>
+</div>

@@ -1,0 +1,22 @@
+{
+  "kind": "collectionType",
+  "collectionName": "audit_logs",
+  "info": {
+    "singularName": "audit-log",
+    "pluralName": "audit-logs",
+    "displayName": "Audit Log"
+  },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "action": { "type": "string", "required": true },
+    "detail": { "type": "text" },
+    "actorEmail": { "type": "string" },
+    "actorName": { "type": "string" },
+    "shopName": { "type": "string" },
+    "shop": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::shop.shop"
+    }
+  }
+}

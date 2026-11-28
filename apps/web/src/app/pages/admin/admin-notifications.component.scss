@@ -1,0 +1,83 @@
+:host { display: block; animation: rise 0.45s ease; }
+
+.title-block .eyebrow {
+  margin: 0 0 4px;
+  color: var(--orange-deep);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(30px, 4vw, 42px);
+  letter-spacing: -0.05em;
+}
+
+.muted { margin: 8px 0 0; color: var(--muted); font-weight: 600; max-width: 560px; }
+.err { color: #b42318; font-weight: 700; }
+
+.timeline {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+  max-width: 760px;
+}
+
+:host ::ng-deep .note {
+  border: 0;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 30px rgba(18, 20, 26, 0.05);
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.top strong {
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+
+.shop { margin: 4px 0 0; color: var(--muted); font-weight: 700; font-size: 13px; }
+.body { margin: 12px 0; font-weight: 600; line-height: 1.45; }
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.meta span { display: inline-flex; align-items: center; gap: 6px; }
+
+.empty {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  padding: 48px 20px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.empty i { font-size: 28px; color: var(--orange); }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host { animation: none; }
+}

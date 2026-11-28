@@ -23,7 +23,10 @@ export class HeaderComponent {
   }
 
   search() {
-    this.router.navigate(['/market'], { queryParams: { q: this.query } });
+    this.router.navigate(['/market'], {
+      queryParams: { q: this.query.trim() || null },
+      queryParamsHandling: 'merge',
+    });
   }
 
   go(path: string) {

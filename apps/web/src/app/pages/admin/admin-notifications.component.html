@@ -1,0 +1,34 @@
+<div class="title-block">
+  <p class="eyebrow">Signals</p>
+  <h1>Notification log</h1>
+  <p class="muted">Reminders and suspend notes. WhatsApp and email plug in later; every send is stored here.</p>
+</div>
+
+@if (error) { <p class="err">{{ error }}</p> }
+
+<div class="timeline">
+  @for (row of rows; track row.documentId) {
+    <p-card styleClass="note">
+      <div class="top">
+        <div>
+          <strong>{{ row.title }}</strong>
+          <p class="shop">{{ row.shop?.name || 'Shop' }}</p>
+        </div>
+        <p-tag [value]="kindLabel(row.kind)" [severity]="kindSeverity(row.kind)" [rounded]="true" />
+      </div>
+      <p class="body">{{ row.body }}</p>
+      <div class="meta">
+        <span><i class="pi pi-send"></i> {{ row.channel }}</span>
+        <span><i class="pi pi-check-circle"></i> {{ row.status }}</span>
+        @if (row.sentAt) {
+          <span><i class="pi pi-calendar"></i> {{ row.sentAt | date: 'd MMM y, HH:mm' }}</span>
+        }
+      </div>
+    </p-card>
+  } @empty {
+    <div class="empty">
+      <i class="pi pi-bell"></i>
+      <p>No notifications yet. Use Remind on the money table.</p>
+    </div>
+  }
+</div>
