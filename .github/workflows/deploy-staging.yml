@@ -98,5 +98,14 @@ jobs:
             npm run build
             pm2 restart oja-api || pm2 restart all
             pm2 save
-            curl -sf "http://127.0.0.1:1337/api/universities" >/dev/null
-            echo "API health OK"
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              if curl -sf "http://127.0.0.1:1337/api/universities" >/dev/null; then
+                echo "API health OK"
+                exit 0
+              fi
+              echo "Waiting for Strapi... ($i)"
+              sleep 5
+            done
+            echo "API health check failed"
+            pm2 logs oja-api --lines 40 --nostream || true
+            exit 1
