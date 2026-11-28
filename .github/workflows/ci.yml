@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/api/package-lock.json
+            apps/web/package-lock.json
+
+      - name: Install API
+        run: npm ci
+        working-directory: apps/api
+
+      - name: Install Web
+        run: npm ci
+        working-directory: apps/web
+
+      - name: Build API
+        run: npm run build
+        working-directory: apps/api
+        env:
+          APP_KEYS: ci,ci
+          API_TOKEN_SALT: ci
+          ADMIN_JWT_SECRET: ci
+          TRANSFER_TOKEN_SALT: ci
+          JWT_SECRET: ci
+          ENCRYPTION_KEY: ci12345678901234567890123456789012
+
+      - name: Build Web (staging)
+        run: npx ng build --configuration=staging
+        working-directory: apps/web

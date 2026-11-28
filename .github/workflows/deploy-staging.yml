@@ -1,0 +1,94 @@
+# Staging deploy on push to main (or manual).
+#
+# Repo secrets (Settings → Secrets and variables → Actions):
+#   AWS_ACCESS_KEY_ID
+#   AWS_SECRET_ACCESS_KEY
+#   AWS_REGION                         = eu-north-1
+#   S3_BUCKET_WEB_STAGING             = oja-web-staging
+#   CLOUDFRONT_DISTRIBUTION_ID_STAGING = E14A8KPSW2LED
+#   EC2_HOST                          = 13.61.214.71
+#   EC2_USER                          = ec2-user
+#   EC2_SSH_KEY                       = full contents of oja-staging.pem
+#   EC2_APP_PATH                      = /home/ec2-user/university-vendor-application
+#
+# See infra/aws/PIPELINE.md for IAM + one-time EC2 git setup.
+name: Deploy staging
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'apps/api/**'
+      - '.github/workflows/deploy-staging.yml'
+      - 'package.json'
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web → S3 + CloudFront
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Configure AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Build Angular (staging)
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx ng build --configuration=staging
+
+      - name: Sync to S3 + invalidate CloudFront
+        env:
+          BUCKET: ${{ secrets.S3_BUCKET_WEB_STAGING }}
+          DIST_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID_STAGING }}
+        run: |
+          test -n "$BUCKET" || { echo "Missing S3_BUCKET_WEB_STAGING"; exit 1; }
+          test -n "$DIST_ID" || { echo "Missing CLOUDFRONT_DISTRIBUTION_ID_STAGING"; exit 1; }
+          aws s3 sync apps/web/dist/web/browser "s3://$BUCKET" --delete
+          aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*"
+
+  api:
+    name: API → EC2 (git pull + pm2)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy API over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script_stop: true
+          command_timeout: 20m
+          script: |
+            set -euo pipefail
+            APP_PATH="${{ secrets.EC2_APP_PATH }}"
+            cd "$APP_PATH"
+            git fetch origin main
+            git reset --hard origin/main
+            cd apps/api
+            npm ci
+            npm run build
+            pm2 restart oja-api || pm2 restart all
+            pm2 save
+            curl -sf "http://127.0.0.1:1337/api/universities" >/dev/null
+            echo "API health OK"

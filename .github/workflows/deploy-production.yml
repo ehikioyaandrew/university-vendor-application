@@ -1,0 +1,71 @@
+# Production deploy — manual only. Configure prod secrets when ready.
+# Mirror of staging (S3 + CloudFront + EC2). See infra/aws/PIPELINE.md.
+name: Deploy production
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web → S3 + CloudFront
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Configure AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      - name: Build Angular (production)
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx ng build --configuration=production
+      - name: Sync to S3 + invalidate CloudFront
+        env:
+          BUCKET: ${{ secrets.S3_BUCKET_WEB_PRODUCTION }}
+          DIST_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID_PRODUCTION }}
+        run: |
+          test -n "$BUCKET" || { echo "Missing S3_BUCKET_WEB_PRODUCTION"; exit 1; }
+          test -n "$DIST_ID" || { echo "Missing CLOUDFRONT_DISTRIBUTION_ID_PRODUCTION"; exit 1; }
+          aws s3 sync apps/web/dist/web/browser "s3://$BUCKET" --delete
+          aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*"
+
+  api:
+    name: API → EC2 (git pull + pm2)
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Deploy API over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST_PRODUCTION }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script_stop: true
+          command_timeout: 20m
+          script: |
+            set -euo pipefail
+            APP_PATH="${{ secrets.EC2_APP_PATH_PRODUCTION }}"
+            cd "$APP_PATH"
+            git fetch origin main
+            git reset --hard origin/main
+            cd apps/api
+            npm ci
+            npm run build
+            pm2 restart oja-api || pm2 restart all
+            pm2 save
