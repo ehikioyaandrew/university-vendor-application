@@ -74,7 +74,7 @@
           </app-field>
           <div class="actions">
             <p-button type="submit" [label]="payLabel" icon="pi pi-credit-card" [loading]="busySub" />
-            @if (stall.shop?.subscriptionSquadRef) {
+            @if (stall.shop.subscriptionSquadRef) {
               <p-button
                 type="button"
                 label="Verify payment"
@@ -87,9 +87,9 @@
             }
           </div>
         </form>
-      } @else if (stall.shop?.subscriptionStatus === 'active') {
+      } @else if (stall.shop.subscriptionStatus === 'active') {
         <p class="sub-note">Plan is active. Renew from here in the last 7 days, or when Oja reminds you.</p>
-      } @else if (stall.shop?.subscriptionStatus === 'waived') {
+      } @else if (stall.shop.subscriptionStatus === 'waived') {
         <p class="sub-note">Oja waived fees for this stall. No Squad charge needed.</p>
       }
     </section>

@@ -1,66 +1,165 @@
 <div class="title-block">
   <p class="eyebrow">Catalog</p>
   <h1>Categories & campuses</h1>
-  <p class="muted">What buyers filter by on the market. Edit here instead of Strapi admin.</p>
+  <p class="muted">Names buyers filter by on the market. Manage them here instead of Strapi.</p>
 </div>
 
-@if (error) { <p-message severity="error" [text]="error" /> }
-@if (note) { <p-message severity="success" [text]="note" /> }
+@if (error) {
+  <p-message severity="error" [text]="error" styleClass="flash" />
+}
+@if (note) {
+  <p-message severity="success" [text]="note" styleClass="flash" />
+}
 
 <div class="grid">
-  <section class="panel">
-    <h2>Categories</h2>
-    <form class="inline" (ngSubmit)="saveCategory()">
-      <app-field [label]="editingCategory ? 'Edit category' : 'New category'">
-        <input pInputText name="cat" [(ngModel)]="categoryName" required />
-      </app-field>
-      <p-button type="submit" [label]="editingCategory ? 'Update' : 'Add'" [loading]="busy" />
-      @if (editingCategory) {
-        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="editingCategory = null; categoryName = ''" />
-      }
-    </form>
-    <p-table [value]="categories" styleClass="p-datatable-sm">
-      <ng-template pTemplate="header">
-        <tr><th>Name</th><th>Slug</th><th></th></tr>
-      </ng-template>
-      <ng-template pTemplate="body" let-row>
-        <tr>
-          <td>{{ row.name }}</td>
-          <td>{{ row.slug }}</td>
-          <td class="acts">
-            <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (onClick)="editCategory(row)" />
-            <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [text]="true" (onClick)="removeCategory(row)" />
-          </td>
-        </tr>
-      </ng-template>
-    </p-table>
-  </section>
+  <p-card styleClass="board">
+    <ng-template pTemplate="header">
+      <div class="board-head">
+        <div>
+          <h2>Categories</h2>
+          <p>{{ categories.length }} on the market shelf</p>
+        </div>
+        <p-button label="Add category" icon="pi pi-plus" (onClick)="openCreate('category')" />
+      </div>
+    </ng-template>
 
-  <section class="panel">
-    <h2>Campuses</h2>
-    <form class="inline" (ngSubmit)="saveUniversity()">
-      <app-field [label]="editingUniversity ? 'Edit campus' : 'New campus'">
-        <input pInputText name="uni" [(ngModel)]="universityName" required />
-      </app-field>
-      <p-button type="submit" [label]="editingUniversity ? 'Update' : 'Add'" [loading]="busy" />
-      @if (editingUniversity) {
-        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="editingUniversity = null; universityName = ''" />
-      }
-    </form>
-    <p-table [value]="universities" styleClass="p-datatable-sm">
+    <p-table
+      [value]="categories"
+      [paginator]="categories.length > 8"
+      [rows]="8"
+      styleClass="p-datatable-sm"
+      responsiveLayout="scroll"
+    >
       <ng-template pTemplate="header">
-        <tr><th>Name</th><th>Slug</th><th></th></tr>
+        <tr>
+          <th>Name</th>
+          <th>Slug</th>
+          <th class="acts-col">Actions</th>
+        </tr>
       </ng-template>
       <ng-template pTemplate="body" let-row>
         <tr>
-          <td>{{ row.name }}</td>
-          <td>{{ row.slug }}</td>
+          <td class="name">{{ row.name }}</td>
+          <td class="slug">{{ row.slug }}</td>
           <td class="acts">
-            <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (onClick)="editUniversity(row)" />
-            <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [text]="true" (onClick)="removeUniversity(row)" />
+            <p-button label="Edit" [text]="true" (onClick)="openEditCategory(row)" />
+            <p-button label="Delete" severity="danger" [text]="true" (onClick)="askRemoveCategory(row)" />
           </td>
         </tr>
       </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="3" class="empty">No categories yet. Add one to start filtering the market.</td>
+        </tr>
+      </ng-template>
     </p-table>
-  </section>
+  </p-card>
+
+  <p-card styleClass="board">
+    <ng-template pTemplate="header">
+      <div class="board-head">
+        <div>
+          <h2>Campuses</h2>
+          <p>{{ universities.length }} universities listed</p>
+        </div>
+        <p-button label="Add campus" icon="pi pi-plus" (onClick)="openCreate('campus')" />
+      </div>
+    </ng-template>
+
+    <p-table
+      [value]="universities"
+      [paginator]="universities.length > 8"
+      [rows]="8"
+      styleClass="p-datatable-sm"
+      responsiveLayout="scroll"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Name</th>
+          <th>Slug</th>
+          <th class="acts-col">Actions</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row>
+        <tr>
+          <td class="name">{{ row.name }}</td>
+          <td class="slug">{{ row.slug }}</td>
+          <td class="acts">
+            <p-button label="Edit" [text]="true" (onClick)="openEditCampus(row)" />
+            <p-button label="Delete" severity="danger" [text]="true" (onClick)="askRemoveCampus(row)" />
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="3" class="empty">No campuses yet. Add one so sellers can pick a school.</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
 </div>
+
+<p-dialog
+  [header]="editorTitle"
+  [(visible)]="editorOpen"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(420px, 92vw)' }"
+  (onHide)="closeEditor()"
+>
+  <p class="dialog-lead">
+    @if (editorKind === 'category') {
+      Shown as a filter chip on the campus market.
+    } @else {
+      Sellers pick this when they open a stall.
+    }
+  </p>
+  <app-field [label]="editorKind === 'category' ? 'Category name' : 'Campus name'">
+    <input
+      pInputText
+      [(ngModel)]="editorName"
+      [placeholder]="editorKind === 'category' ? 'Food, Fashion…' : 'UNILAG, UI…'"
+      (keydown.enter)="saveEditor()"
+    />
+  </app-field>
+  <div class="dialog-actions">
+    <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="closeEditor()" />
+    <p-button
+      [label]="editorId ? 'Save changes' : editorKind === 'category' ? 'Add category' : 'Add campus'"
+      icon="pi pi-check"
+      [loading]="busy"
+      [disabled]="!editorName.trim()"
+      (onClick)="saveEditor()"
+    />
+  </div>
+</p-dialog>
+
+<p-dialog
+  header="Confirm delete"
+  [(visible)]="confirmOpen"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(400px, 92vw)' }"
+  (onHide)="closeConfirm()"
+>
+  <p class="dialog-lead">
+    Remove <strong>{{ confirmName }}</strong>?
+    @if (confirmKind === 'category') {
+      Items using this category keep their data, but the filter chip goes away.
+    } @else {
+      Stalls on this campus stay, but new sellers won’t see it in the list.
+    }
+  </p>
+  <div class="dialog-actions">
+    <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="closeConfirm()" />
+    <p-button
+      label="Delete"
+      icon="pi pi-trash"
+      severity="danger"
+      [loading]="busy"
+      (onClick)="confirmRemove()"
+    />
+  </div>
+</p-dialog>
