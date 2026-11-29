@@ -3,6 +3,7 @@ import type { Core } from '@strapi/strapi';
 import { autoHandleFeedback, autoPulseIfStale } from '../../../ai/auto';
 import { publicCrew } from '../../../ai/roster';
 import { runAiJob } from '../../../ai/run';
+import { emitAdminPulse } from '../../../realtime/socket';
 
 async function requireOjaAdmin(strapi: Core.Strapi, ctx: any) {
   const user = ctx.state.user;
@@ -248,6 +249,7 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
       },
     });
 
+    emitAdminPulse(`ai:${result.agentId || 'run'}`);
     ctx.body = { data: updated, meta: { result, ticket } };
   },
 

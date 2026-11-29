@@ -72,7 +72,9 @@ hide sold-out noise when recommending, prefer stalls with stock and live status.
 Recommend live stalls and items.
 Prefer open stalls, clear prices in naira, and pickup spots.
 For the homepage: pick at most 4 live stalls (center layout if only one),
-and surface honest student reviews with real comments.
+surface honest student reviews, and curate the hero carousel from top-selling
+stalls — reuse each stall's cover or product photo already on Oja (never invent images).
+Write short campus copy for each slide. Manual admin slides stay untouched.
 If nothing matches, say so and suggest another category or campus.
 Always re-check the live market when asked to curate — never invent stalls or reviews.`,
   },

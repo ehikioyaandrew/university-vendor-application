@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -11,6 +11,7 @@ import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiService } from '../../../core/api.service';
 import { assetUrl } from '../../../core/media';
 import { HomepageSlide } from '../../../core/models';
+import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
 import { FieldComponent } from '../../../ui/field/field.component';
 
@@ -34,6 +35,7 @@ import { FieldComponent } from '../../../ui/field/field.component';
 export class AdminHomepageComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
+  private readonly realtime = inject(RealtimeService);
 
   slides: HomepageSlide[] = [];
   error = '';
@@ -52,6 +54,15 @@ export class AdminHomepageComponent {
 
   constructor() {
     this.reload();
+    this.realtime.connect({ allowGuest: false });
+    const off = this.realtime.onHeroRefresh(() => {
+      this.note = 'Ada or another admin updated the hero — list refreshed.';
+      this.reload();
+    });
+    inject(DestroyRef).onDestroy(() => {
+      off();
+      this.realtime.release();
+    });
   }
 
   preview(row: HomepageSlide) {

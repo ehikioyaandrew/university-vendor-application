@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
 import { AdminNotification } from '../../../core/models';
+import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
 
 @Component({
@@ -15,10 +16,21 @@ import { SessionService } from '../../../core/session.service';
 export class AdminNotificationsComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
+  private readonly realtime = inject(RealtimeService);
   rows: AdminNotification[] = [];
   error = '';
 
   constructor() {
+    this.reload();
+    this.realtime.connect({ allowGuest: false });
+    const off = this.realtime.onAdminRefresh(() => this.reload());
+    inject(DestroyRef).onDestroy(() => {
+      off();
+      this.realtime.release();
+    });
+  }
+
+  private reload() {
     const token = this.session.token();
     if (!token) return;
     this.api.adminNotifications(token).subscribe({

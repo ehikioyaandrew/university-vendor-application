@@ -5,6 +5,7 @@
   "description": "A Strapi application",
   "scripts": {
     "build": "strapi build",
+    "cleanup:homepage-media": "node scripts/cleanup-homepage-media.cjs",
     "console": "strapi console",
     "deploy": "strapi deploy",
     "dev": "strapi develop",

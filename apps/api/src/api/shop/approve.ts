@@ -1,5 +1,6 @@
 import type { Core } from '@strapi/strapi';
 import { autoApprovedStallJob } from '../../ai/auto';
+import { emitAdminPulse, emitSitePulse } from '../../realtime/socket';
 import { shopIsOpen } from './open';
 
 /** Put a stall on the market shelf (status=live) and clear remaining setup countdown. */
@@ -42,6 +43,10 @@ export async function markShopLive(
     shopName: name,
     how,
   });
+
+  // Market + control room pick up the new live stall (Ada also re-curates hero).
+  emitSitePulse(`shop-live:${how}`);
+  emitAdminPulse(`shop-live:${how}`);
 
   return updated;
 }

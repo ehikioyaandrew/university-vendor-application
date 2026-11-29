@@ -1,11 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
 import { AiAgent, AiCrew, AiJob, SupportTicket } from '../../../core/models';
+import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
 import { AiFaceComponent } from '../../../ui/ai-face/ai-face.component';
 
@@ -18,6 +19,7 @@ import { AiFaceComponent } from '../../../ui/ai-face/ai-face.component';
 export class AdminAiComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
+  private readonly realtime = inject(RealtimeService);
 
   crew: AiCrew | null = null;
   jobs: AiJob[] = [];
@@ -30,6 +32,12 @@ export class AdminAiComponent {
 
   constructor() {
     this.load();
+    this.realtime.connect({ allowGuest: false });
+    const off = this.realtime.onAdminRefresh(() => this.load());
+    inject(DestroyRef).onDestroy(() => {
+      off();
+      this.realtime.release();
+    });
   }
 
   get agents(): AiAgent[] {
@@ -106,5 +114,30 @@ export class AdminAiComponent {
         this.error = err?.error?.error?.message || 'Could not save your decision.';
       },
     });
+  }
+
+  /** Ada rebuilds landing stalls + hero from top-selling stall photos already on Oja. */
+  curateHomepage() {
+    const token = this.session.token();
+    if (!token) return;
+    this.runningId = 'ada';
+    this.error = '';
+    this.note = '';
+    this.api
+      .adminAiRun(token, {
+        jobType: 'homepage_curate',
+        message: 'Curate landing stalls, reviews, and hero carousel from top sellers',
+      })
+      .subscribe({
+        next: (response) => {
+          this.runningId = '';
+          this.note = response.data?.summary || 'Ada refreshed the homepage shelf and hero.';
+          this.load();
+        },
+        error: (err) => {
+          this.runningId = '';
+          this.error = err?.error?.error?.message || 'Ada could not curate the homepage.';
+        },
+      });
   }
 }

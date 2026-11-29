@@ -143,6 +143,8 @@ export function emitOrderPulse(input: {
   emitToShop(input.shopId, input.event, body);
   emitToUser(input.buyerId, input.event, body);
   if (input.shopId) emitToShop(input.shopId, 'stall:refresh', { reason: input.event, at: Date.now() });
+  // Control room money / peek tables stay live.
+  emitAdminPulse(input.event);
 }
 
 /** Ada market shelf: stock, sold-out, new items — everyone browsing refreshes. */
@@ -162,4 +164,25 @@ export function emitShelfPulse(input: {
   emitToMarket('shelf:refresh', body);
   emitToShop(input.shopId, 'shelf:refresh', body);
   emitToShop(input.shopId, 'stall:refresh', { reason: input.reason, at: body.at });
+}
+
+/** Landing hero carousel — Ada or admin changed slides. */
+export function emitHeroPulse(reason = 'hero:refresh') {
+  const body = { reason, at: Date.now() };
+  emitToMarket('hero:refresh', body);
+  if (io) io.to('admin').emit('hero:refresh', body);
+}
+
+/** Broad campus UI refresh (categories, stalls shelf, etc.). */
+export function emitSitePulse(reason = 'site:refresh') {
+  const body = { reason, at: Date.now() };
+  emitToMarket('site:refresh', body);
+  emitToMarket('shelf:refresh', body);
+  if (io) io.to('admin').emit('admin:refresh', body);
+}
+
+/** Control-room only pulse (money tables, notifications lists). */
+export function emitAdminPulse(reason = 'admin:refresh') {
+  if (!io) return;
+  io.to('admin').emit('admin:refresh', { reason, at: Date.now() });
 }

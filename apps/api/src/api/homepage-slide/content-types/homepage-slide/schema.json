@@ -20,6 +20,7 @@
     "ctaLabel": { "type": "string" },
     "ctaHref": { "type": "string" },
     "sortOrder": { "type": "integer", "default": 0 },
-    "active": { "type": "boolean", "default": true }
+    "active": { "type": "boolean", "default": true },
+    "managedByAda": { "type": "boolean", "default": false }
   }
 }

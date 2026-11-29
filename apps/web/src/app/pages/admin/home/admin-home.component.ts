@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AvatarModule } from 'primeng/avatar';
@@ -15,6 +15,7 @@ import { ToolbarModule } from 'primeng/toolbar';
 import { DialogModule } from 'primeng/dialog';
 import { ApiService } from '../../../core/api.service';
 import { AdminOverview, SalesRange, ShopMoneyRow } from '../../../core/models';
+import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
 import { FieldComponent } from '../../../ui/field/field.component';
 
@@ -44,6 +45,7 @@ import { FieldComponent } from '../../../ui/field/field.component';
 export class AdminHomeComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
+  private readonly realtime = inject(RealtimeService);
 
   overview: AdminOverview | null = null;
   rows: ShopMoneyRow[] = [];
@@ -68,6 +70,12 @@ export class AdminHomeComponent {
 
   constructor() {
     this.load();
+    this.realtime.connect({ allowGuest: false });
+    const off = this.realtime.onAdminRefresh(() => this.load());
+    inject(DestroyRef).onDestroy(() => {
+      off();
+      this.realtime.release();
+    });
   }
 
   get filtered() {

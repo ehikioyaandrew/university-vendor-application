@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -7,6 +7,7 @@ import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { ApiService } from '../../../core/api.service';
 import { SmsTemplate, University } from '../../../core/models';
+import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
 import { FieldComponent } from '../../../ui/field/field.component';
 
@@ -27,6 +28,7 @@ import { FieldComponent } from '../../../ui/field/field.component';
 export class AdminMessagesComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
+  private readonly realtime = inject(RealtimeService);
 
   message = '';
   audience: 'all' | 'campus' | 'expiring' = 'all';
@@ -50,6 +52,12 @@ export class AdminMessagesComponent {
 
   constructor() {
     this.reload();
+    this.realtime.connect({ allowGuest: false });
+    const off = this.realtime.onAdminRefresh(() => this.reload());
+    inject(DestroyRef).onDestroy(() => {
+      off();
+      this.realtime.release();
+    });
   }
 
   get units() {

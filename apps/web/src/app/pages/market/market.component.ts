@@ -75,9 +75,16 @@ export class MarketComponent {
     });
 
     this.realtime.connect({ allowGuest: true });
-    const off = this.realtime.onShelfRefresh(() => this.reloadCatalog());
+    const offs = [
+      this.realtime.onShelfRefresh(() => this.reloadCatalog()),
+      this.realtime.onSiteRefresh(() => {
+        this.reloadCatalog();
+        this.api.categories().subscribe({ next: (response) => (this.categories = response.data ?? []) });
+        this.api.universities().subscribe({ next: (response) => (this.universities = response.data ?? []) });
+      }),
+    ];
     inject(DestroyRef).onDestroy(() => {
-      off();
+      for (const off of offs) off();
       this.realtime.release();
     });
   }

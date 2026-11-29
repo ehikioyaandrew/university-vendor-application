@@ -690,6 +690,7 @@ export interface ApiHomepageSlideHomepageSlide extends Struct.CollectionTypeSche
     ctaLabel: Schema.Attribute.String;
     image: Schema.Attribute.Media<'images'>;
     imageUrl: Schema.Attribute.String;
+    managedByAda: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',

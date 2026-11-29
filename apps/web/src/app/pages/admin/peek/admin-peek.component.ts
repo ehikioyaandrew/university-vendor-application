@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AvatarModule } from 'primeng/avatar';
@@ -12,6 +12,7 @@ import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
 import { ApiService } from '../../../core/api.service';
 import { AdminPeek, SalesRange } from '../../../core/models';
+import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
 
 @Component({
@@ -37,6 +38,7 @@ export class AdminPeekComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
+  private readonly realtime = inject(RealtimeService);
 
   peek: AdminPeek | null = null;
   range: SalesRange = 'day';
@@ -54,6 +56,12 @@ export class AdminPeekComponent {
   constructor() {
     this.shopId = this.route.snapshot.paramMap.get('id') || '';
     this.load();
+    this.realtime.connect({ allowGuest: false });
+    const off = this.realtime.onAdminRefresh(() => this.load());
+    inject(DestroyRef).onDestroy(() => {
+      off();
+      this.realtime.release();
+    });
   }
 
   setRange(range: SalesRange) {

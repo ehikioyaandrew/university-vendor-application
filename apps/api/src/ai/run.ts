@@ -1,5 +1,6 @@
 import type { Core } from '@strapi/strapi';
 import { completeChat } from './llm';
+import { emitHeroPulse, emitSitePulse } from '../realtime/socket';
 import { agentById, agentForJob, type AgentId, type JobType } from './roster';
 import {
   feedbackIntake,
@@ -258,7 +259,7 @@ function reviewLooksSafe(comment: string) {
 async function homepageCurate(strapi: Core.Strapi): Promise<JobResult> {
   const agent = agentForJob('homepage_curate');
   const shops = await strapi.documents('api::shop.shop').findMany({
-    populate: { university: true, cover: true, products: true },
+    populate: { university: true, cover: true, products: { populate: ['image'] } },
     limit: 200,
   });
   const live = shops.filter((shop) => shop.status === 'live' || !shop.status);
@@ -267,6 +268,26 @@ async function homepageCurate(strapi: Core.Strapi): Promise<JobResult> {
     sort: 'createdAt:desc',
     limit: 80,
   });
+
+  // Top sellers from recent paid/collected orders (reuse stall media, no new uploads).
+  const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  const recentOrders = await strapi.documents('api::order.order').findMany({
+    filters: {
+      createdAt: { $gte: since },
+      status: { $in: ['paid', 'collected'] },
+    } as Record<string, unknown>,
+    populate: { shop: true },
+    limit: 500,
+  });
+  const salesByShop = new Map<string, { count: number; amount: number }>();
+  for (const order of recentOrders) {
+    const id = order.shop?.documentId;
+    if (!id) continue;
+    const prev = salesByShop.get(id) || { count: 0, amount: 0 };
+    prev.count += 1;
+    prev.amount += Number(order.amount) || 0;
+    salesByShop.set(id, prev);
+  }
 
   const reviewStats = new Map<string, { count: number; stars: number }>();
   for (const row of reviews) {
@@ -281,12 +302,15 @@ async function homepageCurate(strapi: Core.Strapi): Promise<JobResult> {
   const scored = live
     .map((shop) => {
       const stats = reviewStats.get(shop.documentId) || { count: 0, stars: 0 };
+      const sales = salesByShop.get(shop.documentId) || { count: 0, amount: 0 };
       const avg = stats.count ? stats.stars / stats.count : 0;
       const productCount = Array.isArray(shop.products) ? shop.products.length : 0;
       const openBoost = shop.opensAt && new Date(shop.opensAt).getTime() > Date.now() ? 0 : 8;
-      const coverBoost = shop.cover ? 4 : 0;
-      const score = productCount * 2 + stats.count * 5 + avg * 3 + openBoost + coverBoost;
-      return { shop, score, avg, reviewCount: stats.count, productCount };
+      const coverBoost = shop.cover ? 6 : 0;
+      const salesScore = sales.count * 12 + Math.min(40, Math.round(sales.amount / 2500));
+      const score =
+        productCount * 2 + stats.count * 5 + avg * 3 + openBoost + coverBoost + salesScore;
+      return { shop, score, avg, reviewCount: stats.count, productCount, sales };
     })
     .sort((a, b) => b.score - a.score);
 
@@ -316,19 +340,22 @@ async function homepageCurate(strapi: Core.Strapi): Promise<JobResult> {
           .slice(0, 40) || 'Student',
     }));
 
+  const heroSlides = await syncAdaHeroSlides(strapi, picked);
+  emitSitePulse('ada:homepage');
   const center = stallIds.length === 1;
   return {
     agentId: agent.id,
     status: 'done',
     title: stallIds.length ? 'Homepage shelf ready' : 'Homepage waiting on stalls',
     summary: stallIds.length
-      ? `${agent.name} pinned ${stallIds.length} stall${stallIds.length === 1 ? '' : 's'}${center ? ' (centered)' : ''} and ${pickedReviews.length} student review${pickedReviews.length === 1 ? '' : 's'}.`
+      ? `${agent.name} pinned ${stallIds.length} stall${stallIds.length === 1 ? '' : 's'}${center ? ' (centered)' : ''}, ${pickedReviews.length} review${pickedReviews.length === 1 ? '' : 's'}, and ${heroSlides} hero slide${heroSlides === 1 ? '' : 's'} from top sellers.`
       : `${agent.name}: no live stalls yet — homepage will stay empty until stalls go live.`,
     output: {
       stallIds,
       center,
       reviewIds: pickedReviews.map((row) => row.documentId),
       reviews: pickedReviews,
+      heroSlides,
       stallsMeta: picked.map((row) => ({
         documentId: row.shop.documentId,
         name: row.shop.name,
@@ -336,11 +363,86 @@ async function homepageCurate(strapi: Core.Strapi): Promise<JobResult> {
         avgStars: Number(row.avg.toFixed(1)),
         reviewCount: row.reviewCount,
         productCount: row.productCount,
+        salesCount: row.sales.count,
+        salesAmount: row.sales.amount,
       })),
       curatedAt: new Date().toISOString(),
       agent: agent.name,
     },
   };
+}
+
+type ScoredStall = {
+  shop: {
+    documentId: string;
+    name?: string | null;
+    spot?: string | null;
+    cover?: { id?: number | string; documentId?: string } | null;
+    products?: Array<{ name?: string | null; image?: { id?: number | string } | null }> | null;
+    university?: { name?: string | null } | null;
+  };
+  sales: { count: number; amount: number };
+};
+
+function singleMediaInput(value: unknown) {
+  if (value == null || value === '') return undefined;
+  return Array.isArray(value) ? value.slice(0, 1) : [value];
+}
+
+/** Ada reuses stall cover / product photos already on Oja — no new uploads. */
+async function syncAdaHeroSlides(strapi: Core.Strapi, picked: ScoredStall[]) {
+  const existing = await strapi.documents('api::homepage-slide.homepage-slide').findMany({
+    filters: { managedByAda: { $eq: true } },
+    limit: 20,
+  });
+  for (const row of existing) {
+    await strapi.documents('api::homepage-slide.homepage-slide').delete({ documentId: row.documentId });
+  }
+
+  const lines = [
+    { title: (n: string) => `${n} is moving.`, subtitle: (spot: string) => `Top on campus · pick up at ${spot}.` },
+    { title: (n: string) => `From ${n}.`, subtitle: (spot: string) => `Student stall energy · ${spot}.` },
+    { title: (n: string) => `Meet at ${n}.`, subtitle: (spot: string) => `Collect at ${spot} — cash or Squad.` },
+    { title: (n: string) => `${n} on the shelf.`, subtitle: (spot: string) => `Fresh picks near ${spot}.` },
+  ];
+
+  let created = 0;
+  for (let i = 0; i < picked.length; i++) {
+    const row = picked[i];
+    const shop = row.shop;
+    const mediaId = heroMediaId(shop);
+    // Need a real photo already on the stall — Ada only reuses uploads.
+    if (mediaId == null) continue;
+
+    const name = String(shop.name || 'Campus stall').trim().slice(0, 40);
+    const spot = String(shop.spot || shop.university?.name || 'campus').trim().slice(0, 48);
+    const line = lines[i % lines.length];
+    const image = singleMediaInput(mediaId);
+    await strapi.documents('api::homepage-slide.homepage-slide').create({
+      data: {
+        title: line.title(name),
+        subtitle: line.subtitle(spot),
+        ctaLabel: 'Visit stall',
+        ctaHref: `/shops/${shop.documentId}`,
+        sortOrder: i,
+        active: true,
+        managedByAda: true,
+        imageUrl: '',
+        ...(image ? { image } : {}),
+      },
+    });
+    created += 1;
+  }
+
+  emitHeroPulse(created ? 'ada:hero' : 'ada:hero-empty');
+  return created;
+}
+
+function heroMediaId(shop: ScoredStall['shop']): number | string | null {
+  const coverId = shop.cover?.id;
+  if (coverId != null) return coverId;
+  const withPhoto = (shop.products || []).find((item) => item?.image?.id != null);
+  return withPhoto?.image?.id ?? null;
 }
 
 async function pulseDigest(strapi: Core.Strapi): Promise<JobResult> {

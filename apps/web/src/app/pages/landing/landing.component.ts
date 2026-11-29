@@ -41,24 +41,37 @@ export class LandingComponent {
 
   constructor() {
     this.api.categories().subscribe({ next: (r) => (this.categories = r.data ?? []) });
+    this.reloadHero();
+    this.reloadProducts();
+    this.loadShelf();
+
+    this.realtime.connect({ allowGuest: true });
+    const offs = [
+      this.realtime.onShelfRefresh(() => {
+        this.reloadProducts();
+        this.loadShelf();
+      }),
+      this.realtime.onHeroRefresh(() => this.reloadHero()),
+      this.realtime.onSiteRefresh(() => {
+        this.reloadProducts();
+        this.loadShelf();
+        this.reloadHero();
+        this.api.categories().subscribe({ next: (r) => (this.categories = r.data ?? []) });
+      }),
+    ];
+    inject(DestroyRef).onDestroy(() => {
+      for (const off of offs) off();
+      this.realtime.release();
+    });
+  }
+
+  private reloadHero() {
     this.api.homepageSlides().subscribe({
       next: (response) => {
         const rows = response.data ?? [];
         this.heroSlides = rows.length ? rows : this.fallbackSlides();
       },
       error: () => (this.heroSlides = this.fallbackSlides()),
-    });
-    this.reloadProducts();
-    this.loadShelf();
-
-    this.realtime.connect({ allowGuest: true });
-    const off = this.realtime.onShelfRefresh(() => {
-      this.reloadProducts();
-      this.loadShelf();
-    });
-    inject(DestroyRef).onDestroy(() => {
-      off();
-      this.realtime.release();
     });
   }
 

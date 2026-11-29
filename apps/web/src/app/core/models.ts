@@ -250,6 +250,7 @@ export interface HomepageSlide {
   ctaHref?: string | null;
   sortOrder?: number | null;
   active?: boolean | null;
+  managedByAda?: boolean | null;
 }
 
 export interface ProductDetail {

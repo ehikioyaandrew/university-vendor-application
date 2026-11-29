@@ -23,6 +23,7 @@
         <th style="width: 7rem">Preview</th>
         <th>Title</th>
         <th>Order</th>
+        <th>Source</th>
         <th>Active</th>
         <th></th>
       </tr>
@@ -43,6 +44,7 @@
           }
         </td>
         <td>{{ row.sortOrder ?? 0 }}</td>
+        <td>{{ row.managedByAda ? 'Ada' : 'Admin' }}</td>
         <td>{{ row.active === false ? 'Off' : 'On' }}</td>
         <td class="actions">
           <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (onClick)="openEdit(row)" />
@@ -52,7 +54,9 @@
     </ng-template>
     <ng-template pTemplate="emptymessage">
       <tr>
-        <td colspan="5">No slides yet — add one or restart the API so seed photos load.</td>
+        <td colspan="6">
+          No slides yet — add one, or run Ada homepage curate so she reuses top-seller stall photos.
+        </td>
       </tr>
     </ng-template>
   </p-table>

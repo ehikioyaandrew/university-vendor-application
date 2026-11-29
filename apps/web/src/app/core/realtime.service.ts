@@ -12,15 +12,20 @@ export class RealtimeService {
   private stallHandlers = new Set<PulseHandler>();
   private orderHandlers = new Set<PulseHandler>();
   private shelfHandlers = new Set<PulseHandler>();
+  private heroHandlers = new Set<PulseHandler>();
+  private siteHandlers = new Set<PulseHandler>();
+  private adminHandlers = new Set<PulseHandler>();
   private stallDebounce: ReturnType<typeof setTimeout> | null = null;
   private orderDebounce: ReturnType<typeof setTimeout> | null = null;
   private shelfDebounce: ReturnType<typeof setTimeout> | null = null;
+  private heroDebounce: ReturnType<typeof setTimeout> | null = null;
+  private siteDebounce: ReturnType<typeof setTimeout> | null = null;
+  private adminDebounce: ReturnType<typeof setTimeout> | null = null;
   private listeners = 0;
   private mode: 'off' | 'guest' | 'auth' = 'off';
 
   /**
-   * Connect for Ada's market shelf (works logged out) and seller desk when JWT present.
-   * Guests still get `shelf:refresh` so sold-out / restock updates land for everyone.
+   * Connect for Ada's market shelf (works logged out) and seller/admin when JWT present.
    */
   connect(opts?: { allowGuest?: boolean }) {
     const token = this.session.token();
@@ -39,7 +44,6 @@ export class RealtimeService {
     this.rebuild(token, nextMode);
   }
 
-  /** Drop one page listener; socket stays up until the last consumer leaves (or logout). */
   release() {
     this.listeners = Math.max(0, this.listeners - 1);
     if (this.listeners === 0) this.disconnect();
@@ -47,12 +51,22 @@ export class RealtimeService {
 
   disconnect() {
     this.listeners = 0;
-    if (this.stallDebounce) clearTimeout(this.stallDebounce);
-    if (this.orderDebounce) clearTimeout(this.orderDebounce);
-    if (this.shelfDebounce) clearTimeout(this.shelfDebounce);
+    for (const timer of [
+      this.stallDebounce,
+      this.orderDebounce,
+      this.shelfDebounce,
+      this.heroDebounce,
+      this.siteDebounce,
+      this.adminDebounce,
+    ]) {
+      if (timer) clearTimeout(timer);
+    }
     this.stallDebounce = null;
     this.orderDebounce = null;
     this.shelfDebounce = null;
+    this.heroDebounce = null;
+    this.siteDebounce = null;
+    this.adminDebounce = null;
     this.mode = 'off';
     if (!this.socket) return;
     this.socket.removeAllListeners();
@@ -86,6 +100,17 @@ export class RealtimeService {
     socket.on('shelf:refresh', (payload?: { reason?: string; productId?: string }) => {
       this.queueShelf(payload?.reason || 'shelf:refresh', payload?.productId);
       this.queueStall(payload?.reason || 'shelf:refresh');
+    });
+    socket.on('hero:refresh', (payload?: { reason?: string }) => {
+      this.queueHero(payload?.reason || 'hero:refresh');
+      this.queueSite(payload?.reason || 'hero:refresh');
+    });
+    socket.on('site:refresh', (payload?: { reason?: string }) => {
+      this.queueSite(payload?.reason || 'site:refresh');
+      this.queueShelf(payload?.reason || 'site:refresh');
+    });
+    socket.on('admin:refresh', (payload?: { reason?: string }) => {
+      this.queueAdmin(payload?.reason || 'admin:refresh');
     });
     socket.on('order:created', () => {
       this.queueStall('order:created');
@@ -127,6 +152,30 @@ export class RealtimeService {
     }, 120);
   }
 
+  private queueHero(reason: string) {
+    if (this.heroDebounce) clearTimeout(this.heroDebounce);
+    this.heroDebounce = setTimeout(() => {
+      this.heroDebounce = null;
+      for (const handler of this.heroHandlers) handler({ reason });
+    }, 120);
+  }
+
+  private queueSite(reason: string) {
+    if (this.siteDebounce) clearTimeout(this.siteDebounce);
+    this.siteDebounce = setTimeout(() => {
+      this.siteDebounce = null;
+      for (const handler of this.siteHandlers) handler({ reason });
+    }, 120);
+  }
+
+  private queueAdmin(reason: string) {
+    if (this.adminDebounce) clearTimeout(this.adminDebounce);
+    this.adminDebounce = setTimeout(() => {
+      this.adminDebounce = null;
+      for (const handler of this.adminHandlers) handler({ reason });
+    }, 120);
+  }
+
   onStallRefresh(handler: PulseHandler): () => void {
     this.stallHandlers.add(handler);
     return () => this.stallHandlers.delete(handler);
@@ -137,10 +186,27 @@ export class RealtimeService {
     return () => this.orderHandlers.delete(handler);
   }
 
-  /** Landing / market: Ada shelf — stock & sold-out for everyone. */
   onShelfRefresh(handler: PulseHandler): () => void {
     this.shelfHandlers.add(handler);
     return () => this.shelfHandlers.delete(handler);
+  }
+
+  /** Landing hero carousel — Ada or admin slides. */
+  onHeroRefresh(handler: PulseHandler): () => void {
+    this.heroHandlers.add(handler);
+    return () => this.heroHandlers.delete(handler);
+  }
+
+  /** Broad campus refresh (categories, stalls, etc.). */
+  onSiteRefresh(handler: PulseHandler): () => void {
+    this.siteHandlers.add(handler);
+    return () => this.siteHandlers.delete(handler);
+  }
+
+  /** Control room tables. */
+  onAdminRefresh(handler: PulseHandler): () => void {
+    this.adminHandlers.add(handler);
+    return () => this.adminHandlers.delete(handler);
   }
 
   get connected() {

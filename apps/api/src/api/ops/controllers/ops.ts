@@ -3,6 +3,7 @@ import type { Core } from '@strapi/strapi';
 import { buildBook, type SalesRange } from '../../order/book';
 import { markShopLive } from '../../shop/approve';
 import { SETUP_MS, shopIsOpen } from '../../shop/open';
+import { emitAdminPulse, emitHeroPulse, emitSitePulse } from '../../../realtime/socket';
 import { writeAudit } from '../audit';
 import {
   createSquadSmsTemplate,
@@ -22,6 +23,11 @@ function slugify(value: string) {
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+}
+
+function singleMediaInput(value: unknown) {
+  if (value == null || value === '') return undefined;
+  return Array.isArray(value) ? value.slice(0, 1) : [value];
 }
 
 async function requireOjaAdmin(strapi: Core.Strapi, ctx: { state: { user?: { id: number } }; unauthorized: Function; forbidden: Function }) {
@@ -172,6 +178,8 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         actor: admin,
         shop: updated,
       });
+      emitSitePulse('admin:shop-live');
+      emitAdminPulse('admin:shop-live');
       ctx.body = { data: updated };
       return;
     }
@@ -201,6 +209,8 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       actor: admin,
       shop: updated,
     });
+    emitSitePulse(`admin:shop-${status}`);
+    emitAdminPulse(`admin:shop-${status}`);
     ctx.body = { data: updated };
   },
 
@@ -418,6 +428,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     const body = ctx.request.body?.data ?? {};
     const title = String(body.title ?? '').trim();
     if (title.length < 2) return ctx.badRequest('Slide title is required');
+    const image = singleMediaInput(body.image);
     const data = {
       title,
       subtitle: String(body.subtitle ?? '').trim().slice(0, 180),
@@ -426,7 +437,8 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       imageUrl: String(body.imageUrl ?? '').trim().slice(0, 500),
       sortOrder: Math.max(0, Math.round(Number(body.sortOrder) || 0)),
       active: body.active !== false,
-      ...(body.image ? { image: body.image } : {}),
+      managedByAda: false,
+      ...(image ? { image } : {}),
     };
 
     if (body.documentId) {
@@ -435,6 +447,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         data,
         populate: { image: true },
       });
+      emitHeroPulse('admin:hero');
       ctx.body = { data: updated };
       return;
     }
@@ -442,12 +455,14 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       data,
       populate: { image: true },
     });
+    emitHeroPulse('admin:hero');
     ctx.body = { data: created };
   },
 
   async deleteHomepageSlide(ctx) {
     if (!(await requireOjaAdmin(strapi, ctx))) return;
     await strapi.documents('api::homepage-slide.homepage-slide').delete({ documentId: ctx.params.id });
+    emitHeroPulse('admin:hero-delete');
     ctx.body = { data: { ok: true } };
   },
 
@@ -471,18 +486,21 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         documentId: body.documentId,
         data: { name, slug },
       });
+      emitSitePulse('admin:category');
       ctx.body = { data: updated };
       return;
     }
     const created = await strapi.documents('api::category.category').create({
       data: { name, slug },
     });
+    emitSitePulse('admin:category');
     ctx.body = { data: created };
   },
 
   async deleteCategory(ctx) {
     if (!(await requireOjaAdmin(strapi, ctx))) return;
     await strapi.documents('api::category.category').delete({ documentId: ctx.params.id });
+    emitSitePulse('admin:category-delete');
     ctx.body = { data: { ok: true } };
   },
 
@@ -506,18 +524,24 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         documentId: body.documentId,
         data: { name, slug },
       });
+      emitSitePulse('admin:campus');
+      emitAdminPulse('admin:campus');
       ctx.body = { data: updated };
       return;
     }
     const created = await strapi.documents('api::university.university').create({
       data: { name, slug },
     });
+    emitSitePulse('admin:campus');
+    emitAdminPulse('admin:campus');
     ctx.body = { data: created };
   },
 
   async deleteUniversity(ctx) {
     if (!(await requireOjaAdmin(strapi, ctx))) return;
     await strapi.documents('api::university.university').delete({ documentId: ctx.params.id });
+    emitSitePulse('admin:campus-delete');
+    emitAdminPulse('admin:campus-delete');
     ctx.body = { data: { ok: true } };
   },
 

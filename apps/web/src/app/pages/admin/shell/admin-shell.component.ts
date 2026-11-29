@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
+import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
 
 @Component({
@@ -13,6 +14,26 @@ import { SessionService } from '../../../core/session.service';
 export class AdminShellComponent {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+  private readonly realtime = inject(RealtimeService);
+
+  /** Bumped on admin:refresh so child pages can react via input if needed. */
+  pulseAt = 0;
+
+  constructor() {
+    if (!this.session.token()) return;
+    this.realtime.connect({ allowGuest: false });
+    const off = this.realtime.onAdminRefresh(() => {
+      this.pulseAt = Date.now();
+    });
+    const offHero = this.realtime.onHeroRefresh(() => {
+      this.pulseAt = Date.now();
+    });
+    inject(DestroyRef).onDestroy(() => {
+      off();
+      offHero();
+      this.realtime.release();
+    });
+  }
 
   get ready() {
     return !!this.session.token();
@@ -27,6 +48,7 @@ export class AdminShellComponent {
   }
 
   logout() {
+    this.realtime.disconnect();
     this.session.clear();
     this.router.navigateByUrl('/ops/login');
   }
