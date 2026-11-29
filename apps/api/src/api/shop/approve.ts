@@ -17,7 +17,11 @@ export async function markShopLive(
     data,
     populate: { cover: true, university: true, owner: true, products: { populate: { image: true, category: true } } },
   });
+  if (!updated) {
+    throw new Error('Could not update shop to live');
+  }
 
+  const name = updated.name || shop.name || 'Stall';
   await strapi.documents('api::notification.notification').create({
     data: {
       channel: 'in_app',
@@ -25,8 +29,8 @@ export async function markShopLive(
       title: 'Stall approved',
       body:
         how === 'squad'
-          ? `${updated.name} is live after Squad plan payment.`
-          : `${updated.name} is approved and can sell on the campus market.`,
+          ? `${name} is live after Squad plan payment.`
+          : `${name} is approved and can sell on the campus market.`,
       status: 'sent',
       sentAt: new Date().toISOString(),
       shop: updated.documentId,
@@ -35,7 +39,7 @@ export async function markShopLive(
 
   await autoApprovedStallJob(strapi, {
     shopId: updated.documentId,
-    shopName: updated.name || shop.name || 'Stall',
+    shopName: name,
     how,
   });
 

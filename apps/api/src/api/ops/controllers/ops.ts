@@ -168,7 +168,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       const updated = await markShopLive(strapi, existing, 'oja');
       await writeAudit(strapi, {
         action: 'shop.approve',
-        detail: `${updated.name} set to live`,
+        detail: `${updated.name || existing.name || 'Stall'} set to live`,
         actor: admin,
         shop: updated,
       });

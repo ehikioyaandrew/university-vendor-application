@@ -220,6 +220,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       data: { opensAt: new Date().toISOString() },
       populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
     });
+    if (!updated) return ctx.badRequest('Could not end setup early');
     const detail =
       updated.status === 'live'
         ? 'Setup ended early — stall can appear on the market now.'
@@ -321,6 +322,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     if (method === 'cash') {
       const ref = `OJACASH${shop.documentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 12)}${Date.now().toString().slice(-6)}`;
       const updated = await activateShopSubscription(strapi, shop, plan, ref);
+      if (!updated) return ctx.badRequest('Could not activate cash plan');
       await markPendingStallCashPaid(strapi, {
         shopId: updated.documentId,
         shopName: updated.name || shop.name || 'Stall',
@@ -370,6 +372,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
         },
         populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
       });
+      if (!updated) return ctx.badRequest('Could not start stall subscription payment');
       ctx.body = {
         data: updated,
         meta: {
@@ -402,11 +405,11 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       if (status !== 'success') {
         return ctx.badRequest(`Squad status is ${verified?.transaction_status || 'unknown'}`);
       }
-      let updated = await activateShopSubscription(strapi, shop, plan, ref);
+      const activated = await activateShopSubscription(strapi, shop, plan, ref);
+      if (!activated) return ctx.badRequest('Could not activate subscription');
       // Verified Squad payment is trusted — auto-approve onto the market.
-      if (updated.status !== 'live') {
-        updated = await markShopLive(strapi, updated, 'squad');
-      }
+      const updated =
+        activated.status === 'live' ? activated : await markShopLive(strapi, activated, 'squad');
       ctx.body = {
         data: updated,
         meta: { verified, plan, method: 'squad', autoApproved: true },
