@@ -55,7 +55,9 @@ export class ItemComponent {
   }
 
   get soldOut() {
-    return !!this.item?.soldOut;
+    if (!this.item) return false;
+    if (this.item.stock != null) return Number(this.item.stock) <= 0;
+    return !!this.item.soldOut;
   }
 
   get canBuy() {

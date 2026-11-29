@@ -118,8 +118,13 @@ export class DashItemsComponent {
     return this.products.filter((item) => this.isLowStock(item));
   }
 
+  isSoldOut(item: Product) {
+    if (item.stock != null) return Number(item.stock) <= 0;
+    return !!item.soldOut;
+  }
+
   isLowStock(item: Product) {
-    if (item.soldOut || item.stock == null) return false;
+    if (this.isSoldOut(item) || item.stock == null) return false;
     const floor = item.lowStockAt ?? 3;
     return item.stock > 0 && item.stock <= floor;
   }
@@ -297,6 +302,9 @@ export class DashItemsComponent {
       .map((row) => ({ label: row.label.trim(), value: row.value.trim() }))
       .filter((row) => row.label && row.value);
 
+    const stock = this.trackStock ? Math.max(0, Number(this.stock) || 0) : null;
+    // Restock clears sold-out so Ada's market shelf goes live again.
+    const soldOut = this.trackStock ? stock === 0 : this.soldOut;
     const payload = {
       name: this.itemName.trim(),
       price: Number(this.price),
@@ -304,9 +312,9 @@ export class DashItemsComponent {
       description: this.description.trim(),
       unit: this.unit.trim(),
       details,
-      stock: this.trackStock ? Math.max(0, Number(this.stock) || 0) : null,
+      stock,
       lowStockAt: this.trackStock ? Math.max(0, Number(this.lowStockAt) || 0) : null,
-      ...(this.editing ? { soldOut: this.soldOut } : {}),
+      ...(this.editing ? { soldOut } : {}),
     };
 
     const finish = (image?: number) => {

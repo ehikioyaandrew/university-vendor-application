@@ -263,12 +263,16 @@ h1 {
   font-weight: 600;
 }
 
-.sale-head ::ng-deep .photo,
-.sale-head ::ng-deep .avatar-fill {
+.sale-head ::ng-deep app-photo {
   width: 64px;
   height: 64px;
   flex: none;
   border-radius: 16px;
+  overflow: hidden;
+}
+
+.sale-head ::ng-deep app-photo span {
+  font-size: 1.1rem !important;
 }
 
 .preview {

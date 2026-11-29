@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { emitToShop } from '../../realtime/socket';
 
 export async function notifyShop(
   strapi: Core.Strapi,
@@ -10,7 +11,7 @@ export async function notifyShop(
     channel?: 'in_app' | 'sms' | 'email' | 'whatsapp';
   },
 ) {
-  return strapi.documents('api::notification.notification').create({
+  const row = await strapi.documents('api::notification.notification').create({
     data: {
       channel: input.channel || 'in_app',
       kind: input.kind || 'new_order',
@@ -21,4 +22,7 @@ export async function notifyShop(
       shop: input.shopId,
     },
   });
+  emitToShop(input.shopId, 'notification:new', { notification: row, at: Date.now() });
+  emitToShop(input.shopId, 'stall:refresh', { reason: input.kind || 'new_order', at: Date.now() });
+  return row;
 }

@@ -58,7 +58,7 @@
               <span>{{ initial(item.name) }}</span>
             </div>
           }
-          @if (item.soldOut) {
+          @if (isSoldOut(item)) {
             <span class="badge">Sold out</span>
           } @else if (isLowStock(item)) {
             <span class="badge warn">Low · {{ item.stock }}</span>

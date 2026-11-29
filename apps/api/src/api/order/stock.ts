@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { emitShelfPulse } from '../../realtime/socket';
 
 type ProductRow = {
   documentId: string;
@@ -10,10 +11,11 @@ type ProductRow = {
 };
 
 export function productAvailable(product: ProductRow | null | undefined, quantity = 1) {
-  if (!product || product.soldOut) return false;
+  if (!product) return false;
   if (product.shop?.status && product.shop.status !== 'live') return false;
-  if (product.stock == null) return quantity >= 1;
-  return Number(product.stock) >= quantity;
+  // Tracked stock wins over a stale soldOut flag after restock.
+  if (product.stock != null) return Number(product.stock) >= quantity;
+  return !product.soldOut && quantity >= 1;
 }
 
 export async function loadSellableProduct(strapi: Core.Strapi, productId: string) {
@@ -32,13 +34,21 @@ export async function consumeStock(strapi: Core.Strapi, productId: string, quant
 
   const next = Number(product.stock) - quantity;
   if (next < 0) throw new Error(`Not enough stock for ${product.name || 'item'}`);
-  return strapi.documents('api::product.product').update({
+  const updated = await strapi.documents('api::product.product').update({
     documentId: productId,
     data: {
       stock: next,
       soldOut: next <= 0,
     },
+    populate: { shop: true },
   });
+  emitShelfPulse({
+    shopId: (updated as { shop?: { documentId?: string } } | null)?.shop?.documentId,
+    productId,
+    product: updated,
+    reason: next <= 0 ? 'product:sold_out' : 'product:stock',
+  });
+  return updated;
 }
 
 export function orderCode() {

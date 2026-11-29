@@ -21,6 +21,12 @@ export class ProductCardComponent {
     return assetUrl(this.product.image);
   }
 
+  /** Tracked stock wins — restock must clear the badge even if soldOut lagged. */
+  get isSoldOut() {
+    if (this.product.stock != null) return Number(this.product.stock) <= 0;
+    return !!this.product.soldOut;
+  }
+
   get initial() {
     return (this.product.name?.trim()?.[0] || '?').toUpperCase();
   }

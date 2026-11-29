@@ -1,5 +1,6 @@
 import { factories } from '@strapi/strapi';
 import { autoLowStockJob } from '../../../ai/auto';
+import { emitShelfPulse } from '../../../realtime/socket';
 
 export default factories.createCoreController('api::product.product', ({ strapi }) => ({
   async find(ctx) {
@@ -87,6 +88,12 @@ export default factories.createCoreController('api::product.product', ({ strapi 
         lowStockAt: Number(populated.lowStockAt ?? 3),
       });
     }
+    emitShelfPulse({
+      shopId: shop.documentId,
+      productId: populated?.documentId,
+      product: populated,
+      reason: 'product:created',
+    });
     ctx.body = { data: populated };
   },
 
@@ -114,17 +121,23 @@ export default factories.createCoreController('api::product.product', ({ strapi 
     if (typeof body.unit === 'string') data.unit = body.unit.trim().slice(0, 40);
     if (body.details !== undefined) data.details = normalizeDetails(body.details);
     if (body.category) data.category = body.category;
-    if (typeof body.soldOut === 'boolean') data.soldOut = body.soldOut;
     if (body.stock === null) {
-      data.stock = undefined;
+      data.stock = null;
     } else if (body.stock !== undefined && body.stock !== '') {
       data.stock = Math.max(0, Math.round(Number(body.stock) || 0));
-      if (data.stock === 0) data.soldOut = true;
     }
-    if (body.lowStockAt !== undefined) {
+    if (typeof body.soldOut === 'boolean') data.soldOut = body.soldOut;
+    if (body.lowStockAt !== undefined && body.lowStockAt !== null && body.lowStockAt !== '') {
       data.lowStockAt = Math.max(0, Math.round(Number(body.lowStockAt) || 0));
     }
     if (body.image) data.image = body.image;
+
+    // Stock is source of truth: any restock clears sold-out; 0 marks sold-out.
+    const nextStock =
+      data.stock !== undefined ? (data.stock as number | null) : (existing.stock as number | null | undefined);
+    if (typeof nextStock === 'number') {
+      data.soldOut = nextStock <= 0;
+    }
 
     if (!Object.keys(data).length) return ctx.badRequest('Nothing to update');
 
@@ -132,10 +145,18 @@ export default factories.createCoreController('api::product.product', ({ strapi 
       documentId: existing.documentId,
       data,
     });
-    const populated = await strapi.documents('api::product.product').findOne({
+    let populated = await strapi.documents('api::product.product').findOne({
       documentId: existing.documentId,
       populate: { image: true, shop: true, category: true },
     });
+    // Safety net for stale soldOut flags left from older saves.
+    if (populated && populated.stock != null && Number(populated.stock) > 0 && populated.soldOut) {
+      populated = await strapi.documents('api::product.product').update({
+        documentId: existing.documentId,
+        data: { soldOut: false },
+        populate: { image: true, shop: true, category: true },
+      });
+    }
     if (
       populated?.shop?.documentId &&
       populated.stock != null &&
@@ -149,6 +170,13 @@ export default factories.createCoreController('api::product.product', ({ strapi 
         lowStockAt: Number(populated.lowStockAt ?? 3),
       });
     }
+    const shopId = populated?.shop?.documentId || existing.shop?.documentId;
+    emitShelfPulse({
+      shopId,
+      productId: existing.documentId,
+      product: populated,
+      reason: 'product:updated',
+    });
     ctx.body = { data: populated };
   },
 
@@ -164,7 +192,13 @@ export default factories.createCoreController('api::product.product', ({ strapi 
     const ownerId = (existing.shop as { owner?: { id?: number } } | undefined)?.owner?.id;
     if (ownerId !== user.id) return ctx.forbidden('Not your item');
 
+    const shopId = existing.shop?.documentId;
     await strapi.documents('api::product.product').delete({ documentId: existing.documentId });
+    emitShelfPulse({
+      shopId,
+      productId: existing.documentId,
+      reason: 'product:deleted',
+    });
     ctx.body = { data: { ok: true, documentId: existing.documentId } };
   },
 }));

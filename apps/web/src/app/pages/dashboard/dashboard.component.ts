@@ -2,6 +2,7 @@ import { Component, DestroyRef, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
+import { RealtimeService } from '../../core/realtime.service';
 import { SessionService } from '../../core/session.service';
 import { StallStore } from '../dash/stall.store';
 
@@ -14,14 +15,22 @@ import { StallStore } from '../dash/stall.store';
 export class DashboardComponent {
   readonly stall = inject(StallStore);
   private readonly session = inject(SessionService);
+  private readonly realtime = inject(RealtimeService);
   private readonly router = inject(Router);
   linkCopied = false;
 
   constructor() {
     if (!this.stall.token) return;
     this.stall.load();
-    const timer = setInterval(() => this.stall.refreshLive(), 8000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    this.realtime.connect();
+    const off = this.realtime.onStallRefresh(() => this.stall.refreshLive());
+    // Slow safety net if the socket drops behind CloudFront / campus Wi‑Fi.
+    const timer = setInterval(() => this.stall.refreshLive(), 45000);
+    inject(DestroyRef).onDestroy(() => {
+      off();
+      clearInterval(timer);
+      this.realtime.release();
+    });
   }
 
   get sellerName() {
@@ -55,6 +64,7 @@ export class DashboardComponent {
   }
 
   logout() {
+    this.realtime.disconnect();
     this.session.clear();
     this.stall.shop = null;
     this.stall.book = null;

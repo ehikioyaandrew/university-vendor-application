@@ -2,6 +2,7 @@ import { factories, type Core } from '@strapi/strapi';
 import { buildBook, type BookOrder, type SalesRange } from '../book';
 import { autoOrderDeskJob } from '../../../ai/auto';
 import { notifyShop } from '../notify';
+import { emitOrderPulse } from '../../../realtime/socket';
 import { consumeStock, loadSellableProduct, orderCode, productAvailable } from '../stock';
 import { shopIsOpen } from '../../shop/open';
 import { activateShopSubscription, normalizePaidPlan } from '../../shop/subscription';
@@ -18,6 +19,7 @@ async function markOrderSquadPaid(
     code?: string | null;
     buyerName?: string | null;
     shopId?: string | null;
+    buyerId?: number | string | null;
   },
   ref: string,
 ) {
@@ -43,6 +45,12 @@ async function markOrderSquadPaid(
       body: `${order.buyerName || 'Buyer'} paid ₦${Number(order.amount).toLocaleString('en-NG')} · ${label} — start preparing`,
     });
   }
+  emitOrderPulse({
+    shopId: order.shopId,
+    buyerId: order.buyerId,
+    event: 'order:paid',
+    order: updated,
+  });
   return updated;
 }
 
@@ -155,6 +163,11 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         documentId: order.documentId,
         populate: orderPopulate,
       });
+      emitOrderPulse({
+        shopId: shop.documentId,
+        event: 'order:created',
+        order: populated,
+      });
       ctx.body = { data: populated };
     } catch (error: any) {
       return ctx.badRequest(error?.message || 'That sale was not saved');
@@ -265,6 +278,12 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       const populated = await strapi.documents('api::order.order').findOne({
         documentId: order.documentId,
         populate: orderPopulate,
+      });
+      emitOrderPulse({
+        shopId,
+        buyerId: user.id,
+        event: 'order:created',
+        order: populated,
       });
       ctx.body = { data: populated };
     } catch (error: any) {
@@ -431,12 +450,17 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           code: order.code || undefined,
         });
 
-        created.push(
-          await strapi.documents('api::order.order').findOne({
-            documentId: order.documentId,
-            populate: orderPopulate,
-          }),
-        );
+        const populated = await strapi.documents('api::order.order').findOne({
+          documentId: order.documentId,
+          populate: orderPopulate,
+        });
+        emitOrderPulse({
+          shopId,
+          buyerId: user.id,
+          event: 'order:created',
+          order: populated,
+        });
+        created.push(populated);
       }
 
       for (const row of rows) {
@@ -563,6 +587,13 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       data,
       populate: orderPopulate,
     });
+    const buyerId = (order as { customer?: { id?: number } } | null)?.customer?.id;
+    emitOrderPulse({
+      shopId: shop.documentId,
+      buyerId,
+      event: 'order:updated',
+      order,
+    });
     ctx.body = { data: order };
   },
 
@@ -673,6 +704,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           code: order.code,
           buyerName: order.buyerName,
           shopId: order.shop?.documentId,
+          buyerId: order.customer?.id,
         },
         ref,
       );
@@ -699,7 +731,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     }
     const orders = await strapi.documents('api::order.order').findMany({
       filters: { squadRef: ref },
-      populate: { shop: true },
+      populate: { shop: true, customer: true },
       limit: 1,
     });
     const order = orders[0];
@@ -712,6 +744,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           code: order.code,
           buyerName: order.buyerName,
           shopId: order.shop?.documentId,
+          buyerId: order.customer?.id,
         },
         ref,
       );

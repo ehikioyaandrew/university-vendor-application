@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { initRealtime } from './realtime/socket';
 
 const universities = [
   { name: 'University of Ibadan', slug: 'university-of-ibadan' },
@@ -160,6 +161,8 @@ export default {
   register() {},
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
+    initRealtime(strapi);
+
     const existing = await strapi.documents('api::university.university').findMany();
     if (existing.length === 0) {
       for (const university of universities) {

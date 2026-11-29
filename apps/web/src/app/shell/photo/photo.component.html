@@ -1,7 +1,28 @@
 @if (src && !useAvatar) {
-  <img [class]="kind" [src]="src" [alt]="alt" (load)="measure($event)" (error)="useAvatar = true" />
+  <img
+    class="block h-full w-full object-cover"
+    [class.min-h-40]="kind === 'photo'"
+    [class.min-h-[11.25rem]]="kind === 'cover'"
+    [class.min-h-[17.5rem]]="kind === 'hero-photo'"
+    [src]="src"
+    [alt]="alt"
+    (load)="measure($event)"
+    (error)="useAvatar = true"
+  />
 } @else {
-  <div [class]="kind" class="avatar-fill" [style.background]="paint.bg">
-    <app-avatar [name]="alt || 'Oja'" />
+  <div
+    class="flex h-full w-full items-center justify-center overflow-hidden px-4 py-5"
+    [class.min-h-40]="kind === 'photo'"
+    [class.min-h-[11.25rem]]="kind === 'cover'"
+    [class.min-h-[17.5rem]]="kind === 'hero-photo'"
+    [style.background]="paint.bg"
+    [style.color]="paint.fg"
+    role="img"
+    [attr.aria-label]="alt || 'Oja'"
+  >
+    <span
+      class="select-none font-display text-[clamp(1.75rem,18%,2.75rem)] font-extrabold leading-none tracking-tight"
+      >{{ initials }}</span
+    >
   </div>
 }

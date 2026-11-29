@@ -1,8 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { ApiService } from '../../core/api.service';
 import { Category, HomepageReview, HomepageStall, Product, Shop } from '../../core/models';
+import { RealtimeService } from '../../core/realtime.service';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { PhotoComponent } from '../../shell/photo/photo.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
@@ -27,6 +28,7 @@ import { ProductCardComponent } from '../../ui/product-card/product-card.compone
 export class LandingComponent {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly realtime = inject(RealtimeService);
   products: Product[] = [];
   categories: Category[] = [];
   stalls: HomepageStall[] = [];
@@ -38,11 +40,26 @@ export class LandingComponent {
 
   constructor() {
     this.api.categories().subscribe({ next: (r) => (this.categories = r.data ?? []) });
+    this.reloadProducts();
+    this.loadShelf();
+
+    // Ada keeps the campus shelf live for guests + buyers.
+    this.realtime.connect({ allowGuest: true });
+    const off = this.realtime.onShelfRefresh(() => {
+      this.reloadProducts();
+      this.loadShelf();
+    });
+    inject(DestroyRef).onDestroy(() => {
+      off();
+      this.realtime.release();
+    });
+  }
+
+  private reloadProducts() {
     this.api.products().subscribe({
       next: (response) => (this.products = response.data ?? []),
       error: () => (this.products = []),
     });
-    this.loadShelf();
   }
 
   get categoriesFromProducts() {

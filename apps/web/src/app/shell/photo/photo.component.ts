@@ -1,12 +1,12 @@
 import { Component, Input } from '@angular/core';
 import { MediaAsset, assetUrl } from '../../core/media';
-import { AvatarComponent, avatarPaint } from '../avatar/avatar.component';
+import { avatarInitials, avatarPaint } from '../avatar/avatar.component';
 
 @Component({
   selector: 'app-photo',
-  imports: [AvatarComponent],
   templateUrl: './photo.component.html',
   styleUrl: './photo.component.scss',
+  host: { class: 'relative block h-full w-full' },
 })
 export class PhotoComponent {
   @Input() file?: MediaAsset | null;
@@ -20,6 +20,10 @@ export class PhotoComponent {
 
   get paint() {
     return avatarPaint(this.alt || 'Oja');
+  }
+
+  get initials() {
+    return avatarInitials(this.alt || 'Oja');
   }
 
   measure(event: Event) {

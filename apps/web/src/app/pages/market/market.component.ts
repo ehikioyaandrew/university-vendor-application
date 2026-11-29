@@ -1,10 +1,11 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { ApiService } from '../../core/api.service';
 import { Category, Product, Shop, University } from '../../core/models';
+import { RealtimeService } from '../../core/realtime.service';
 import { shopIsOpen } from '../../core/shop-open';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
@@ -35,6 +36,7 @@ export class MarketComponent {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly realtime = inject(RealtimeService);
 
   products: Product[] = [];
   shops: Shop[] = [];
@@ -70,6 +72,13 @@ export class MarketComponent {
         this.catalogKey = key;
         this.reloadCatalog();
       }
+    });
+
+    this.realtime.connect({ allowGuest: true });
+    const off = this.realtime.onShelfRefresh(() => this.reloadCatalog());
+    inject(DestroyRef).onDestroy(() => {
+      off();
+      this.realtime.release();
     });
   }
 
