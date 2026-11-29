@@ -355,6 +355,12 @@ export async function autoApprovedStallJob(
     channel: 'system',
     shopId: input.shopId,
   });
+  // Ada re-curates the landing shelf when a stall goes live.
+  try {
+    await autoHomepageIfStale(strapi, true);
+  } catch {
+    /* non-blocking */
+  }
   return result;
 }
 
@@ -397,4 +403,135 @@ export async function autoPulseIfStale(strapi: Core.Strapi) {
     channel: 'system',
   });
   return result;
+}
+
+const HOMEPAGE_TTL_MS = 6 * 60 * 60 * 1000;
+
+/** Ada re-checks live stalls + student reviews when the homepage shelf is stale. */
+export async function autoHomepageIfStale(strapi: Core.Strapi, force = false) {
+  if (!force) {
+    const since = new Date(Date.now() - HOMEPAGE_TTL_MS).toISOString();
+    const recent = await strapi.documents('api::ai-job.ai-job').findMany({
+      filters: {
+        jobType: 'homepage_curate',
+        status: 'done',
+        createdAt: { $gte: since },
+      },
+      sort: 'createdAt:desc',
+      limit: 1,
+    });
+    if (recent.length) return recent[0];
+  }
+
+  const result = await runAiJob(strapi, {
+    jobType: 'homepage_curate',
+    message: 'Curate landing stalls and student reviews',
+  });
+  return logAiJob(strapi, {
+    jobType: 'homepage_curate',
+    result,
+    message: 'Curate landing stalls and student reviews',
+    channel: 'system',
+  });
+}
+
+export async function resolveHomepageShelf(strapi: Core.Strapi) {
+  const job = await autoHomepageIfStale(strapi);
+  const output = (job?.output || {}) as {
+    stallIds?: string[];
+    center?: boolean;
+    reviews?: Array<{
+      documentId: string;
+      stars: number;
+      comment: string;
+      shopId: string;
+      shopName: string;
+      campus?: string;
+      author?: string;
+    }>;
+    curatedAt?: string;
+    agent?: string;
+  };
+
+  const stallIds = Array.isArray(output.stallIds) ? output.stallIds.slice(0, 4) : [];
+  let stalls: Record<string, unknown>[] = [];
+  if (stallIds.length) {
+    const found = await strapi.documents('api::shop.shop').findMany({
+      filters: { documentId: { $in: stallIds } },
+      populate: { university: true, cover: true, products: { populate: ['image'] } },
+      limit: 4,
+    });
+    const byId = new Map(found.map((row) => [row.documentId, row]));
+    stalls = stallIds
+      .map((id) => byId.get(id))
+      .filter(Boolean)
+      .filter((shop) => shop && (shop.status === 'live' || !shop.status))
+      .map((shop) => ({
+        documentId: shop!.documentId,
+        name: shop!.name,
+        spot: shop!.spot,
+        opensAt: shop!.opensAt,
+        cover: shop!.cover,
+        university: shop!.university
+          ? { documentId: shop!.university.documentId, name: shop!.university.name, slug: shop!.university.slug }
+          : null,
+        productCount: Array.isArray(shop!.products) ? shop!.products.length : 0,
+      }));
+  }
+
+  // If curated IDs went stale (suspended), fall back to a fresh pass once.
+  if (stallIds.length && !stalls.length) {
+    const refreshed = await autoHomepageIfStale(strapi, true);
+    return resolveHomepageFromJob(strapi, refreshed);
+  }
+
+  const reviews = Array.isArray(output.reviews) ? output.reviews.slice(0, 6) : [];
+  return {
+    stalls,
+    center: stalls.length === 1,
+    reviews,
+    curatedAt: output.curatedAt || job?.createdAt || null,
+    agent: output.agent || 'Ada',
+    summary: job?.summary || '',
+  };
+}
+
+async function resolveHomepageFromJob(strapi: Core.Strapi, job: any) {
+  const output = (job?.output || {}) as {
+    stallIds?: string[];
+    reviews?: Array<Record<string, unknown>>;
+    curatedAt?: string;
+    agent?: string;
+  };
+  const stallIds = Array.isArray(output.stallIds) ? output.stallIds.slice(0, 4) : [];
+  const found = stallIds.length
+    ? await strapi.documents('api::shop.shop').findMany({
+        filters: { documentId: { $in: stallIds } },
+        populate: { university: true, cover: true, products: true },
+        limit: 4,
+      })
+    : [];
+  const byId = new Map(found.map((row) => [row.documentId, row]));
+  const stalls = stallIds
+    .map((id) => byId.get(id))
+    .filter((shop) => shop && (shop.status === 'live' || !shop.status))
+    .map((shop) => ({
+      documentId: shop!.documentId,
+      name: shop!.name,
+      spot: shop!.spot,
+      opensAt: shop!.opensAt,
+      cover: shop!.cover,
+      university: shop!.university
+        ? { documentId: shop!.university.documentId, name: shop!.university.name, slug: shop!.university.slug }
+        : null,
+      productCount: Array.isArray(shop!.products) ? shop!.products.length : 0,
+    }));
+  return {
+    stalls,
+    center: stalls.length === 1,
+    reviews: Array.isArray(output.reviews) ? output.reviews.slice(0, 6) : [],
+    curatedAt: output.curatedAt || job?.createdAt || null,
+    agent: output.agent || 'Ada',
+    summary: job?.summary || '',
+  };
 }

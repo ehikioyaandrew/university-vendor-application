@@ -1,33 +1,72 @@
 @if (slides.length) {
-  <div class="hero" [class.landing]="mode === 'landing'" [class.panel]="mode !== 'landing'">
+  <div
+    class="relative overflow-hidden bg-oja-ink"
+    [class]="
+      mode === 'landing'
+        ? 'absolute inset-0 h-full min-h-full w-full'
+        : 'min-h-[min(420px,58vw)] rounded-[28px] shadow-[0_18px_50px_rgba(14,16,22,0.08)]'
+    "
+  >
     @for (slide of slides; track slide.product.documentId; let i = $index) {
-      <article class="slide" [class.on]="i === index">
-        <app-photo kind="hero-photo" [file]="slide.product.image" [alt]="slide.product.name" />
+      <article
+        class="absolute inset-0 transition-opacity duration-[550ms] ease-out motion-reduce:transition-none"
+        [class]="i === index ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'"
+      >
+        <app-photo
+          class="block h-full w-full [&_img]:h-full [&_img]:w-full [&_img]:object-cover [&_.avatar-fill]:h-full [&_.avatar-fill]:w-full [&_.hero-photo]:h-full [&_.hero-photo]:min-h-full [&_.hero-photo]:rounded-none"
+          kind="hero-photo"
+          [file]="slide.product.image"
+          [alt]="slide.product.name"
+        />
         @if (mode !== 'landing') {
-          <div class="shade">
-            <h2>{{ slide.line }}</h2>
-            <p class="item">{{ slide.product.name }} · ₦{{ slide.product.price | number }}</p>
+          <div
+            class="absolute inset-0 flex flex-col justify-end gap-2 bg-gradient-to-b from-transparent from-[28%] to-black/80 p-[clamp(22px,4vw,36px)] text-white"
+          >
+            <h2 class="m-0 max-w-[16ch] font-display text-[clamp(30px,4.5vw,48px)] leading-[0.98] tracking-tighter">
+              {{ slide.line }}
+            </h2>
+            <p class="m-0 font-bold">{{ slide.product.name }} · ₦{{ slide.product.price | number }}</p>
             @if (slide.product.shop) {
-              <p class="stall">{{ slide.product.shop.name }} · {{ slide.product.shop.spot }}</p>
+              <p class="m-0 text-sm font-bold opacity-90">
+                {{ slide.product.shop.name }} · {{ slide.product.shop.spot }}
+              </p>
             }
-            <a class="cta" [routerLink]="['/items', slide.product.documentId]">{{ slide.cta }}</a>
+            <a
+              class="mt-2 self-start rounded-full bg-white px-4.5 py-3 font-extrabold text-oja-ink"
+              [routerLink]="['/items', slide.product.documentId]"
+              >{{ slide.cta }}</a
+            >
           </div>
         }
       </article>
     }
     @if (mode === 'landing') {
-      <div class="veil" aria-hidden="true"></div>
+      <div
+        class="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,12,18,0.78)_0%,rgba(10,12,18,0.35)_48%,rgba(10,12,18,0.45)_100%),linear-gradient(180deg,rgba(10,12,18,0.25)_0%,rgba(10,12,18,0.55)_100%)]"
+        aria-hidden="true"
+      ></div>
     }
     @if (slides.length > 1) {
-      <div class="dots">
+      <div class="absolute bottom-4.5 right-4.5 z-[3] flex gap-2">
         @for (slide of slides; track slide.product.documentId; let i = $index) {
-          <button type="button" [class.on]="i === index" (click)="pick(i)" [attr.aria-label]="'Slide ' + (i + 1)"></button>
+          <button
+            type="button"
+            class="h-2.5 cursor-pointer rounded-full border-0 p-0"
+            [class]="i === index ? 'w-7 bg-oja' : 'w-2.5 bg-white/35'"
+            (click)="pick(i)"
+            [attr.aria-label]="'Slide ' + (i + 1)"
+          ></button>
         }
       </div>
     }
   </div>
 } @else if (mode === 'landing') {
-  <div class="hero landing empty-hero">
-    <div class="veil" aria-hidden="true"></div>
+  <div
+    class="absolute inset-0 overflow-hidden bg-[radial-gradient(circle_at_30%_20%,rgba(255,92,20,0.45),transparent_40%),linear-gradient(145deg,#1a1d27,#0e1016_60%)]"
+  >
+    <div
+      class="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,12,18,0.55)_0%,rgba(10,12,18,0.25)_48%,rgba(10,12,18,0.4)_100%),linear-gradient(180deg,rgba(10,12,18,0.15)_0%,rgba(10,12,18,0.45)_100%)]"
+      aria-hidden="true"
+    ></div>
   </div>
 }

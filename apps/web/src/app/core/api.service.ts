@@ -15,6 +15,7 @@ import {
   Cart,
   Category,
   FeeLedger,
+  HomepageShelf,
   ListResponse,
   Order,
   Product,
@@ -62,8 +63,14 @@ export class ApiService {
   shops(opts?: { universityId?: string }) {
     const params = new URLSearchParams();
     params.set('populate[university]', 'true');
+    params.set('populate[cover]', 'true');
     if (opts?.universityId) params.set('filters[university][documentId][$eq]', opts.universityId);
     return this.http.get<ListResponse<Shop>>(`${this.base}/api/shops?${params.toString()}`);
+  }
+
+  /** Ada-curated landing shelf: up to 4 stalls + student reviews. */
+  homepage() {
+    return this.http.get<{ data: HomepageShelf }>(`${this.base}/api/shops/homepage`);
   }
 
   incomingShops(opts?: { universityId?: string }) {

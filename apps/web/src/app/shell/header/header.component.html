@@ -1,0 +1,35 @@
+<header class="sticky top-0 z-40 border-b border-oja-ink/10 bg-white/80 backdrop-blur-md">
+  <div class="mx-auto flex min-h-[70px] w-[min(1180px,calc(100%-2rem))] flex-wrap items-center gap-3.5">
+    <a
+      routerLink="/"
+      class="font-sans text-[28px] font-extrabold tracking-tight text-oja"
+      aria-label="Oja home"
+    >Oja</a>
+
+    <form class="flex h-11 min-w-0 flex-[1_1_240px] overflow-hidden rounded-full border border-oja-ink/10 bg-white shadow-sm" (ngSubmit)="search()">
+      <input
+        pInputText
+        name="q"
+        class="min-w-0 flex-1 border-0 px-4 font-semibold shadow-none"
+        [(ngModel)]="query"
+        placeholder="Search food, wigs, chargers, binding"
+      />
+      <p-button type="submit" label="Search" />
+    </form>
+
+    <div class="flex items-center gap-2">
+      <a routerLink="/cart" class="font-extrabold">Cart</a>
+      <a routerLink="/orders" class="font-extrabold">Orders</a>
+      @if (session.token()) {
+        <a routerLink="/dashboard" class="inline-flex items-center gap-2 rounded-full bg-oja-ink/[0.04] py-1.5 pl-1.5 pr-2.5 font-extrabold">
+          <app-avatar [name]="name" size="sm" />
+          Dashboard
+        </a>
+        <p-button label="Log out" severity="secondary" [outlined]="true" (onClick)="logout()" />
+      } @else {
+        <p-button label="Log in" severity="secondary" [outlined]="true" (onClick)="go('/login')" />
+        <p-button label="Sign up" (onClick)="go('/signup')" />
+      }
+    </div>
+  </div>
+</header>

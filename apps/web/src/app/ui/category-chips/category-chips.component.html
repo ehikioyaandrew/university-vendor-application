@@ -1,10 +1,25 @@
-<div class="row" role="tablist" aria-label="Categories">
-  <button type="button" class="chip" [class.on]="!selected" (click)="pick('')">All</button>
+<div class="flex gap-2 overflow-x-auto px-0.5 pb-3.5 pt-1 [scrollbar-width:thin]" role="tablist" aria-label="Categories">
+  <button
+    type="button"
+    class="h-10 shrink-0 cursor-pointer rounded-full border px-4 font-extrabold transition-[background,color,border-color] duration-200 motion-reduce:transition-none"
+    [class]="
+      !selected
+        ? 'border-transparent bg-oja-ink text-[#ffd7b8] shadow-[0_10px_24px_rgba(18,20,26,0.18)]'
+        : 'border-oja-ink/10 bg-white/80 text-[#344054]'
+    "
+    (click)="pick('')"
+  >
+    All
+  </button>
   @for (category of categories; track category.documentId) {
     <button
       type="button"
-      class="chip"
-      [class.on]="selected === category.documentId"
+      class="h-10 shrink-0 cursor-pointer rounded-full border px-4 font-extrabold transition-[background,color,border-color] duration-200 motion-reduce:transition-none"
+      [class]="
+        selected === category.documentId
+          ? 'border-transparent bg-oja-ink text-[#ffd7b8] shadow-[0_10px_24px_rgba(18,20,26,0.18)]'
+          : 'border-oja-ink/10 bg-white/80 text-[#344054]'
+      "
       (click)="pick(category.documentId)"
     >
       {{ category.name }}

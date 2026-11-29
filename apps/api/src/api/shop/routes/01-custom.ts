@@ -2,6 +2,12 @@ export default {
   routes: [
     {
       method: 'GET',
+      path: '/shops/homepage',
+      handler: 'shop.homepage',
+      config: { auth: false },
+    },
+    {
+      method: 'GET',
       path: '/shops/incoming',
       handler: 'shop.incoming',
       config: { auth: false },

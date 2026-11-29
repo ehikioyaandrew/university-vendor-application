@@ -1,0 +1,140 @@
+@if (!stall.token) {
+  <div class="grid min-h-screen place-content-center gap-3.5 bg-[#0e1016] text-center text-white">
+    <p>Log in to open your stall.</p>
+    <p-button label="Seller login" icon="pi pi-lock" (onClick)="openLogin()" />
+  </div>
+} @else {
+  <div class="grid min-h-screen items-start max-md:grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)]">
+    <aside
+      class="sticky top-0 z-30 flex h-screen max-h-screen w-[260px] min-w-[260px] max-w-[260px] flex-col gap-3 overflow-hidden bg-[radial-gradient(circle_at_20%_0%,rgba(255,92,20,0.38),transparent_42%),linear-gradient(180deg,#171a24,#0e1016)] px-3 py-4 text-[#e8eaef] max-md:h-auto max-md:max-h-none max-md:w-full max-md:min-w-0 max-md:max-w-none max-md:gap-2.5 max-md:p-3"
+    >
+      <a class="flex min-w-0 shrink-0 items-center gap-3 px-2 py-1" routerLink="/dashboard">
+        <span
+          class="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[14px] bg-gradient-to-br from-[#ff8a2a] via-[#ff6a00] to-[#9a3412] font-display text-[22px] font-extrabold text-white"
+          >O</span
+        >
+        <span class="min-w-0">
+          <strong class="block truncate font-display text-[22px] tracking-tighter">Oja</strong>
+          <small class="block text-xs font-bold text-[#98a2b3] max-md:hidden">Stall desk</small>
+        </span>
+      </a>
+
+      @if (stall.shop) {
+        <div
+          class="mx-1 min-w-0 rounded-[14px] bg-white/5 px-3.5 py-3 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] max-md:hidden"
+        >
+          <strong class="block truncate text-sm font-extrabold">{{ stall.shop.name }}</strong>
+          <span class="mt-0.5 block truncate text-xs font-bold text-[#98a2b3]">{{ stall.shop.spot }}</span>
+        </div>
+      }
+
+      <nav
+        class="grid min-h-0 flex-1 content-start gap-1 overflow-x-hidden overflow-y-auto pr-0.5 [scrollbar-width:thin] max-md:flex max-md:flex-none max-md:flex-nowrap max-md:gap-2 max-md:overflow-x-auto max-md:overflow-y-hidden max-md:pb-1"
+      >
+        <p
+          class="mb-1.5 ml-2 mr-2 mt-3 text-[11px] font-extrabold uppercase tracking-wider text-[#667085] max-md:hidden"
+        >
+          Stall
+        </p>
+        <a
+          class="grid min-h-11 w-full max-w-full grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-bold leading-snug text-[#c9ced8] transition-[background,color,box-shadow] duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none max-md:inline-flex max-md:w-auto max-md:min-w-max max-md:max-w-none max-md:whitespace-nowrap"
+          routerLink="/dashboard"
+          routerLinkActive="bg-[rgba(255,106,0,0.18)] text-[#ffd7b8] shadow-[inset_0_0_0_1px_rgba(255,106,0,0.35)]"
+          [routerLinkActiveOptions]="{ exact: true }"
+        >
+          <i class="pi pi-wallet w-[18px] text-center text-sm opacity-90"></i>
+          <span class="truncate">Sales</span>
+        </a>
+        <a
+          class="grid min-h-11 w-full max-w-full grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-bold leading-snug text-[#c9ced8] transition-[background,color,box-shadow] duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none max-md:inline-flex max-md:w-auto max-md:min-w-max max-md:max-w-none max-md:whitespace-nowrap"
+          routerLink="/dashboard/items"
+          routerLinkActive="bg-[rgba(255,106,0,0.18)] text-[#ffd7b8] shadow-[inset_0_0_0_1px_rgba(255,106,0,0.35)]"
+        >
+          <i class="pi pi-box w-[18px] text-center text-sm opacity-90"></i>
+          <span class="truncate">Items</span>
+        </a>
+        <a
+          class="grid min-h-11 w-full max-w-full grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-bold leading-snug text-[#c9ced8] transition-[background,color,box-shadow] duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none max-md:inline-flex max-md:w-auto max-md:min-w-max max-md:max-w-none max-md:whitespace-nowrap"
+          routerLink="/dashboard/orders"
+          routerLinkActive="bg-[rgba(255,106,0,0.18)] text-[#ffd7b8] shadow-[inset_0_0_0_1px_rgba(255,106,0,0.35)]"
+        >
+          <i class="pi pi-list w-[18px] text-center text-sm opacity-90"></i>
+          <span class="truncate">Orders</span>
+          @if (stall.openOrderCount > 0) {
+            <em class="min-w-5 rounded-full bg-[#ff6a00] px-1.5 py-0.5 text-center text-[11px] font-extrabold not-italic leading-snug text-white max-md:ml-1">
+              {{ stall.openOrderCount }}
+            </em>
+          }
+        </a>
+        <a
+          class="grid min-h-11 w-full max-w-full grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-bold leading-snug text-[#c9ced8] transition-[background,color,box-shadow] duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none max-md:inline-flex max-md:w-auto max-md:min-w-max max-md:max-w-none max-md:whitespace-nowrap"
+          routerLink="/dashboard/notifications"
+          routerLinkActive="bg-[rgba(255,106,0,0.18)] text-[#ffd7b8] shadow-[inset_0_0_0_1px_rgba(255,106,0,0.35)]"
+        >
+          <i class="pi pi-bell w-[18px] text-center text-sm opacity-90"></i>
+          <span class="truncate">Notifications</span>
+          @if (stall.unreadNotifications > 0) {
+            <em class="min-w-5 rounded-full bg-[#ff6a00] px-1.5 py-0.5 text-center text-[11px] font-extrabold not-italic leading-snug text-white max-md:ml-1">
+              {{ stall.unreadNotifications }}
+            </em>
+          }
+        </a>
+        <a
+          class="grid min-h-11 w-full max-w-full grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-bold leading-snug text-[#c9ced8] transition-[background,color,box-shadow] duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none max-md:inline-flex max-md:w-auto max-md:min-w-max max-md:max-w-none max-md:whitespace-nowrap"
+          routerLink="/dashboard/settings"
+          routerLinkActive="bg-[rgba(255,106,0,0.18)] text-[#ffd7b8] shadow-[inset_0_0_0_1px_rgba(255,106,0,0.35)]"
+        >
+          <i class="pi pi-cog w-[18px] text-center text-sm opacity-90"></i>
+          <span class="truncate">Settings</span>
+        </a>
+
+        <p
+          class="mb-1.5 ml-2 mr-2 mt-3 text-[11px] font-extrabold uppercase tracking-wider text-[#667085] max-md:hidden"
+        >
+          Campus
+        </p>
+        @if (stall.shop) {
+          <a
+            class="grid min-h-11 w-full max-w-full grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-bold leading-snug text-[#c9ced8] transition-[background,color,box-shadow] duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none max-md:inline-flex max-md:w-auto max-md:min-w-max max-md:max-w-none max-md:whitespace-nowrap"
+            [routerLink]="['/shops', stall.shop.documentId]"
+          >
+            <i class="pi pi-external-link w-[18px] text-center text-sm opacity-90"></i>
+            <span class="truncate">Public page</span>
+          </a>
+          <button
+            type="button"
+            class="grid min-h-11 w-full max-w-full cursor-pointer grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-bold leading-snug text-[#c9ced8] transition-[background,color,box-shadow] duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none max-md:inline-flex max-md:w-auto max-md:min-w-max max-md:max-w-none max-md:whitespace-nowrap"
+            (click)="copyPublicLink()"
+          >
+            <i class="pi w-[18px] text-center text-sm opacity-90" [class.pi-check]="linkCopied" [class.pi-copy]="!linkCopied"></i>
+            <span class="truncate">{{ linkCopied ? 'Copied' : 'Copy link' }}</span>
+          </button>
+        }
+        <a
+          class="grid min-h-11 w-full max-w-full grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-bold leading-snug text-[#c9ced8] transition-[background,color,box-shadow] duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none max-md:inline-flex max-md:w-auto max-md:min-w-max max-md:max-w-none max-md:whitespace-nowrap"
+          routerLink="/market"
+        >
+          <i class="pi pi-shop w-[18px] text-center text-sm opacity-90"></i>
+          <span class="truncate">Browse market</span>
+        </a>
+      </nav>
+
+      <div
+        class="mt-auto grid min-w-0 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-2xl bg-white/5 p-3 max-md:hidden [&_.seller-av]:!bg-[#ff6a00] [&_.seller-av]:!font-extrabold [&_.seller-av]:!text-white"
+      >
+        <p-avatar [label]="initial" shape="circle" styleClass="seller-av" />
+        <div class="min-w-0">
+          <strong class="block truncate text-[13px]">{{ sellerName }}</strong>
+          <span class="block truncate text-[11px] font-bold text-[#98a2b3]">Seller</span>
+        </div>
+        <p-button icon="pi pi-sign-out" [rounded]="true" [text]="true" severity="secondary" (onClick)="logout()" />
+      </div>
+    </aside>
+
+    <section
+      class="min-w-0 overflow-x-hidden bg-[radial-gradient(circle_at_100%_0%,rgba(255,92,20,0.1),transparent_36%),radial-gradient(circle_at_0%_100%,rgba(18,20,26,0.05),transparent_42%),linear-gradient(180deg,#f2f3f7_0%,#e8ebf1_100%)] px-[clamp(16px,3vw,36px)] pb-10 pt-7"
+    >
+      <router-outlet />
+    </section>
+  </div>
+}

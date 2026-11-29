@@ -356,6 +356,35 @@ export interface Review {
   shop?: Shop | null;
 }
 
+export interface HomepageReview {
+  documentId: string;
+  stars: number;
+  comment: string;
+  shopId: string;
+  shopName: string;
+  campus?: string;
+  author?: string;
+}
+
+export interface HomepageStall {
+  documentId: string;
+  name: string;
+  spot: string;
+  opensAt?: string | null;
+  cover?: MediaAsset | null;
+  university?: University | null;
+  productCount?: number;
+}
+
+export interface HomepageShelf {
+  stalls: HomepageStall[];
+  center: boolean;
+  reviews: HomepageReview[];
+  curatedAt?: string | null;
+  agent?: string;
+  summary?: string;
+}
+
 export interface AuthUser {
   id: number;
   username: string;

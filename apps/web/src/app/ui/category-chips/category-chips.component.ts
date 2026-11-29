@@ -4,7 +4,6 @@ import { Category } from '../../core/models';
 @Component({
   selector: 'app-category-chips',
   templateUrl: './category-chips.component.html',
-  styleUrl: './category-chips.component.scss',
 })
 export class CategoryChipsComponent {
   @Input() categories: Category[] = [];

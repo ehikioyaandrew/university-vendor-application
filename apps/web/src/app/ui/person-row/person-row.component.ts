@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { TagModule } from 'primeng/tag';
-import { AvatarComponent } from '../../shell/avatar.component';
+import { AvatarComponent } from '../../shell/avatar/avatar.component';
 
 @Component({
   selector: 'app-person-row',

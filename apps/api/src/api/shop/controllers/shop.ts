@@ -1,5 +1,5 @@
 import { factories } from '@strapi/strapi';
-import { autoPendingStallJob, markPendingStallCashPaid } from '../../../ai/auto';
+import { autoPendingStallJob, markPendingStallCashPaid, resolveHomepageShelf } from '../../../ai/auto';
 import { createSubMerchant, initiatePayment, verifyPayment } from '../../ops/squad';
 import { markShopLive } from '../approve';
 import { SETUP_MS, opensAtFrom, shopIsOpen } from '../open';
@@ -55,6 +55,12 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       },
     };
     return super.find(ctx);
+  },
+
+  /** Public landing shelf: Ada curates up to 4 live stalls + student reviews. */
+  async homepage(ctx) {
+    const shelf = await resolveHomepageShelf(strapi);
+    ctx.body = { data: shelf };
   },
 
   /** Public teaser list: pending stalls students can anticipate on campus. */

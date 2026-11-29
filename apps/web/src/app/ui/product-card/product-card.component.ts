@@ -10,7 +10,7 @@ const swatches = ['#ff6a00', '#0f766e', '#1d4e89', '#b54708', '#344054', '#9a341
   selector: 'app-product-card',
   imports: [RouterLink, DecimalPipe],
   templateUrl: './product-card.component.html',
-  styleUrl: './product-card.component.scss',
+  host: { class: 'block' },
 })
 export class ProductCardComponent {
   @Input({ required: true }) product!: Product;

@@ -1,0 +1,185 @@
+import { DecimalPipe } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
+import { PasswordModule } from 'primeng/password';
+import { ApiService } from '../../core/api.service';
+import { Order, Product } from '../../core/models';
+import { SessionService } from '../../core/session.service';
+import { shopIsOpen } from '../../core/shop-open';
+import { HeaderComponent } from '../../shell/header/header.component';
+import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
+import { PhotoComponent } from '../../shell/photo/photo.component';
+import { CountdownComponent } from '../../ui/countdown/countdown.component';
+import { FieldComponent } from '../../ui/field/field.component';
+
+@Component({
+  selector: 'app-item',
+  imports: [
+    HeaderComponent,
+    SiteFooterComponent,
+    RouterLink,
+    FormsModule,
+    DecimalPipe,
+    PhotoComponent,
+    CountdownComponent,
+    FieldComponent,
+    ButtonModule,
+    InputTextModule,
+    PasswordModule,
+    MessageModule,
+  ],
+  templateUrl: './item.component.html'
+})
+export class ItemComponent {
+  private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly session = inject(SessionService);
+  item: Product | null = null;
+  order: Order | null = null;
+
+  name = '';
+  phone = '';
+  password = '';
+  email = '';
+  note = '';
+  busy = false;
+  error = '';
+  noteOk = '';
+
+  get opening() {
+    return !!this.item?.shop && !shopIsOpen(this.item.shop);
+  }
+
+  get soldOut() {
+    return !!this.item?.soldOut;
+  }
+
+  get canBuy() {
+    return !!this.item && !this.opening && !this.soldOut;
+  }
+
+  constructor() {
+    const id = this.route.snapshot.paramMap.get('id');
+    if (!id) return;
+    this.api.product(id).subscribe({
+      next: (response) => (this.item = response.data),
+    });
+  }
+
+  private withBuyer(then: (token: string) => void) {
+    const name = this.name.trim();
+    const phone = this.phone.trim();
+    const password = this.password;
+    if (!name || !phone || !password) {
+      this.error = 'Name, phone, and password are required.';
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    this.noteOk = '';
+    this.api.registerBuyer({ phone, password, name }).subscribe({
+      next: (auth) => {
+        this.session.save(auth.jwt, auth.user);
+        then(auth.jwt);
+      },
+      error: () => {
+        this.api.loginBuyer({ phone, password }).subscribe({
+          next: (auth) => {
+            this.session.save(auth.jwt, auth.user);
+            then(auth.jwt);
+          },
+          error: () => {
+            this.busy = false;
+            this.error = 'Could not sign you in. Check phone/password, or use a new phone to register.';
+          },
+        });
+      },
+    });
+  }
+
+  addToCart() {
+    if (!this.item || !this.canBuy) return;
+    this.withBuyer((token) => {
+      this.api.cartUpsert(token, { product: this.item!.documentId, quantity: 1 }).subscribe({
+        next: () => {
+          this.busy = false;
+          this.noteOk = 'Added to cart.';
+        },
+        error: (err) => {
+          this.busy = false;
+          this.error = err?.error?.error?.message || 'Could not add to cart.';
+        },
+      });
+    });
+  }
+
+  orderPickup() {
+    if (!this.item || !this.canBuy) return;
+    this.withBuyer((token) => {
+      this.api
+        .placeOrder(token, {
+          product: this.item!.documentId,
+          quantity: 1,
+          fulfillment: 'pickup',
+          ...(this.note.trim() ? { note: this.note.trim() } : {}),
+        })
+        .subscribe({
+          next: (response) => {
+            this.order = response.data;
+            const email = this.email.trim();
+            if (!email) {
+              this.busy = false;
+              this.noteOk = 'Order placed — pay from My orders or at the stall.';
+              return;
+            }
+            this.api.payWithSquad(token, response.data.documentId, { email }).subscribe({
+              next: (paid) => {
+                this.busy = false;
+                this.order = paid.data;
+                this.noteOk = 'Order placed. Opening Squad checkout…';
+                const url = paid.meta?.checkoutUrl || paid.data?.squadCheckoutUrl;
+                if (url) window.open(url, '_blank', 'noopener');
+              },
+              error: (err) => {
+                this.busy = false;
+                this.noteOk = 'Order placed, but Squad checkout failed — settle at the stall.';
+                this.error = err?.error?.error?.message || '';
+              },
+            });
+          },
+          error: (err) => {
+            this.busy = false;
+            this.error = err?.error?.error?.message || 'Could not place that order.';
+          },
+        });
+    });
+  }
+
+  payAgain() {
+    const token = this.session.token();
+    if (!token || !this.order) return;
+    const email = this.email.trim() || this.order.buyerEmail || '';
+    if (!email) {
+      this.error = 'Add an email to open Squad checkout.';
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    this.api.payWithSquad(token, this.order.documentId, { email }).subscribe({
+      next: (paid) => {
+        this.busy = false;
+        this.order = paid.data;
+        const url = paid.meta?.checkoutUrl || paid.data?.squadCheckoutUrl;
+        if (url) window.open(url, '_blank', 'noopener');
+      },
+      error: (err) => {
+        this.busy = false;
+        this.error = err?.error?.error?.message || 'Could not open Squad.';
+      },
+    });
+  }
+}

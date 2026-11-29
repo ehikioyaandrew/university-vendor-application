@@ -1,0 +1,115 @@
+<app-header />
+<main
+  class="mx-auto grid w-[min(1180px,calc(100%-2rem))] animate-[oja-rise_0.4s_ease] gap-4.5 px-0 pb-10 pt-5 motion-reduce:animate-none md:grid-cols-[1.1fr_0.9fr] md:items-start"
+>
+  @if (item) {
+    <app-photo kind="hero-photo" [file]="item.image" [alt]="item.name" />
+    <section class="rounded-3xl bg-white/95 p-5.5">
+      @if (item.category?.name) {
+        <p class="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#98a2b3]">{{ item.category?.name }}</p>
+      }
+      <p class="m-0 font-display text-[clamp(28px,4vw,36px)] font-extrabold tracking-tighter">
+        ₦{{ item.price | number }}
+        @if (item.unit) {
+          <span class="ml-1.5 text-sm font-bold text-oja-muted">/ {{ item.unit }}</span>
+        }
+      </p>
+      <h1 class="mb-0 mt-2 font-display text-[clamp(28px,4vw,40px)] leading-tight tracking-tighter">{{ item.name }}</h1>
+      <p class="mt-2 inline-block font-extrabold text-oja-deep">{{ item.soldOut ? 'Sold out' : 'Collect at the stall' }}</p>
+      @if (item.shop) {
+        <a class="mt-2 inline-block font-extrabold text-oja-deep" [routerLink]="['/shops', item.shop.documentId]">
+          {{ item.shop.name }} · {{ item.shop.spot }}
+        </a>
+      }
+
+      @if (item.description) {
+        <div class="mt-4.5 border-t border-black/5 pt-4">
+          <h2 class="mb-2 font-display text-lg tracking-tight">About this</h2>
+          <p class="m-0 font-semibold leading-relaxed text-[#344054]">{{ item.description }}</p>
+        </div>
+      }
+
+      @if (item.details?.length) {
+        <div class="mt-4.5 border-t border-black/5 pt-4">
+          <h2 class="mb-2 font-display text-lg tracking-tight">Details</h2>
+          <ul class="m-0 grid list-none gap-2 p-0">
+            @for (row of item.details; track row.label + row.value) {
+              <li class="flex justify-between gap-3 rounded-[14px] bg-slate-50 px-3 py-2.5">
+                <span class="text-[13px] font-bold text-oja-muted">{{ row.label }}</span>
+                <strong class="text-[13px] font-extrabold">{{ row.value }}</strong>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
+      @if (opening && item.shop) {
+        <app-countdown
+          [opensAt]="item.shop.opensAt ?? ''"
+          [startedAt]="item.shop.createdAt ?? ''"
+          [shopName]="item.shop.name"
+          audience="campus"
+        />
+      } @else if (soldOut) {
+        <p class="mt-4 font-semibold text-oja-muted">This item is sold out for now.</p>
+      } @else {
+        <form class="mt-4.5 grid gap-3 border-t border-black/5 pt-4" (ngSubmit)="orderPickup()">
+          <h2 class="m-0 font-display text-[22px] tracking-tight">Order for pickup</h2>
+          <p class="m-0 font-semibold text-oja-muted">
+            Creates a buyer account with your phone if you are new. Pay with Squad online, or cash/transfer at the stall.
+          </p>
+          <app-field label="Your name">
+            <input pInputText name="name" [(ngModel)]="name" required />
+          </app-field>
+          <app-field label="Phone">
+            <input pInputText name="phone" [(ngModel)]="phone" required inputmode="tel" />
+          </app-field>
+          <app-field label="Password">
+            <p-password name="password" [(ngModel)]="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
+          </app-field>
+          <app-field label="Email (for Squad pay)">
+            <input pInputText name="email" [(ngModel)]="email" type="email" placeholder="optional for cash pickup" />
+          </app-field>
+          <app-field label="Note (optional)">
+            <input pInputText name="note" [(ngModel)]="note" placeholder="No onions, call when ready…" />
+          </app-field>
+          @if (error) {
+            <p-message severity="error" [text]="error" />
+          }
+          @if (noteOk) {
+            <p-message severity="success" [text]="noteOk" />
+          }
+          <p-button
+            type="button"
+            label="Add to cart"
+            icon="pi pi-shopping-cart"
+            severity="secondary"
+            [outlined]="true"
+            [loading]="busy"
+            [fluid]="true"
+            (onClick)="addToCart()"
+          />
+          <p-button type="submit" label="Buy now · pickup" icon="pi pi-shopping-bag" [loading]="busy" [fluid]="true" />
+          <a class="font-semibold text-oja-muted" routerLink="/cart">Open cart</a>
+          <a class="font-semibold text-oja-muted" routerLink="/orders">My orders</a>
+          @if (order?.status === 'owed') {
+            <p-button
+              type="button"
+              label="Pay with Squad"
+              icon="pi pi-credit-card"
+              severity="secondary"
+              [outlined]="true"
+              [loading]="busy"
+              [fluid]="true"
+              (onClick)="payAgain()"
+            />
+          }
+        </form>
+      }
+    </section>
+  } @else {
+    <p class="font-semibold text-oja-muted">Loading this item…</p>
+  }
+</main>
+
+<app-site-footer />

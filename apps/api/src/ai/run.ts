@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { completeChat } from './llm';
 import { agentById, agentForJob, type AgentId, type JobType } from './roster';
 import {
   feedbackIntake,
@@ -11,29 +12,73 @@ import {
 export type { JobResult };
 
 function parsePrice(text: string) {
-  const naira = text.match(/(?:₦|naira|ngn)?\s*(\d{2,7})/i);
+  const naira = text.match(/(?:₦|naira|ngn)\s*(\d{2,7})/i) || text.match(/\b(\d{3,7})\s*(?:naira|ngn)?\b/i);
   if (!naira) return null;
-  return Math.max(0, Math.round(Number(naira[1])));
+  const value = Math.max(0, Math.round(Number(naira[1])));
+  // Ignore tiny numbers that are sizes (e.g. 50ml) when "ml/cl/g" follows nearby.
+  if (value < 100 && /\d+\s*(ml|cl|g|kg|litre|liter)/i.test(text)) return null;
+  return value;
+}
+
+/** Campus-typical shelf prices when the seller didn't type a number. */
+function guessCampusPrice(text: string): { price: number; unit: string; why: string } | null {
+  const t = text.toLowerCase();
+  const book: { re: RegExp; price: number; unit: string; why: string }[] = [
+    { re: /\bfanta\b|\bcoke\b|\bcoca[-\s]?cola\b|\bsprite\b|\bpepsi\b|\bmirinda\b|\b7\s*up\b|\bsoft drink\b|\bsoda\b/, price: 400, unit: 'per bottle', why: 'soft drink' },
+    { re: /\bwater\b|\beva\b|\blaquelle\b|\bbottled water\b/, price: 200, unit: 'per bottle', why: 'water' },
+    { re: /\bmalt\b|\bamstel\b|\bguinness\b|\bbeer\b/, price: 600, unit: 'per bottle', why: 'malt/beer' },
+    { re: /\byoghurt\b|\byogurt\b|\bhollandia\b/, price: 700, unit: 'per pack', why: 'yoghurt' },
+    { re: /\bjollof\b|\bfried rice\b|\brice and (chicken|stew|beef|fish)\b|\bofada\b/, price: 1500, unit: 'per plate', why: 'rice plate' },
+    { re: /\bpuff[-\s]?puff\b|\bmoi[-\s]?moi\b|\bakara\b|\bsamosa\b|\bspring roll\b|\bsnack\b/, price: 500, unit: 'per pack', why: 'snack' },
+    { re: /\bshawarma\b|\bburger\b|\bpizza\b|\bsuaya\b|\bsuya\b/, price: 2000, unit: 'per pack', why: 'fast food' },
+    { re: /\begg\b|\bbread\b|\bagege\b/, price: 800, unit: 'per pack', why: 'breakfast' },
+    { re: /\bwig\b|\bbone straight\b|\bfrontal\b/, price: 15000, unit: 'per piece', why: 'wig' },
+    { re: /\bdress\b|\bgown\b|\btop\b|\btee\b|\bt-shirt\b/, price: 5000, unit: 'per piece', why: 'fashion' },
+    { re: /\bshoe\b|\bsneaker\b|\bslipper\b|\bcrocs\b/, price: 8000, unit: 'per pair', why: 'footwear' },
+    { re: /\bcream\b|\blotion\b|\bsoap\b|\bperfume\b|\bmakeup\b/, price: 2500, unit: 'per pack', why: 'beauty' },
+    { re: /\bcharger\b|\bcable\b|\bearpod\b|\bearbud\b|\bpower bank\b/, price: 3500, unit: 'per piece', why: 'gadget' },
+    { re: /\bphone\b|\bandroid\b|\biphone\b/, price: 45000, unit: 'per piece', why: 'phone' },
+    { re: /\bprint\b|\bphotocopy\b|\bbinding\b|\blaminat/, price: 200, unit: 'per copy', why: 'print' },
+  ];
+  for (const row of book) {
+    if (row.re.test(t)) return { price: row.price, unit: row.unit, why: row.why };
+  }
+  return null;
 }
 
 function guessCategory(text: string) {
   const t = text.toLowerCase();
-  if (/jollof|rice|food|chops|snack|drink|meal|soup|beans|yam/.test(t)) return 'Food';
-  if (/wig|dress|shoe|fashion|tee|cloth|bag|jean/.test(t)) return 'Fashion';
-  if (/cream|soap|perfume|beauty|makeup|hair|nail/.test(t)) return 'Beauty';
-  if (/phone|charger|gadget|earbud|laptop|cable|power/.test(t)) return 'Gadgets';
+  if (/fanta|coke|sprite|pepsi|mirinda|7\s*up|malt|drink|soda|water|yoghurt|yogurt/.test(t)) return 'Food';
+  if (/jollof|rice|food|chops|snack|meal|soup|beans|yam|shawarma|burger|suya|puff|moi/.test(t)) return 'Food';
+  if (/wig|dress|shoe|fashion|tee|t-shirt|cloth|bag|jean|sneaker|gown/.test(t)) return 'Fashion';
+  if (/cream|soap|perfume|beauty|makeup|hair|nail|lotion/.test(t)) return 'Beauty';
+  if (/phone|charger|gadget|earbud|earpod|laptop|cable|power/.test(t)) return 'Gadgets';
   if (/print|bind|xerox|photocopy|laminat/.test(t)) return 'Print';
   return 'Food';
+}
+
+function guessUnit(text: string, fallback = '') {
+  const t = text.toLowerCase();
+  if (/per\s+plate|plate/.test(t)) return 'per plate';
+  if (/per\s+bottle|bottle|can/.test(t)) return 'per bottle';
+  if (/per\s+pair|pair|shoes?/.test(t)) return 'per pair';
+  if (/per\s+pack|pack|sachet/.test(t)) return 'per pack';
+  if (/per\s+copy|copy|page/.test(t)) return 'per copy';
+  if (/per\s+piece|piece/.test(t)) return 'per piece';
+  return fallback;
 }
 
 function draftListing(input: string): JobResult {
   const agent = agentForJob('listing_draft');
   const clean = input.replace(/\s+/g, ' ').trim();
-  const price = parsePrice(clean) ?? 1000;
+  const typedPrice = parsePrice(clean);
+  const campus = typedPrice == null ? guessCampusPrice(clean) : null;
+  const price = typedPrice ?? campus?.price ?? 1000;
+  const priceSource = typedPrice != null ? 'typed' : campus ? 'campus_guess' : 'default';
   const category = guessCategory(clean);
   const withoutPrice = clean
-    .replace(/₦\s*\d[\d,]*/gi, '')
-    .replace(/\b\d{2,7}\b/g, '')
+    .replace(/(?:₦|naira|ngn)\s*\d[\d,]*/gi, '')
+    .replace(/\b\d{3,7}\b/g, '')
     .replace(/\bnaira\b/gi, '')
     .trim();
   const name =
@@ -41,27 +86,37 @@ function draftListing(input: string): JobResult {
       .split(/[.,\n]/)[0]
       .trim()
       .slice(0, 48) || `${category} item`;
+  const titled = name.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 60);
+  const unit = guessUnit(clean, campus?.unit || '');
   const description =
     withoutPrice.length > 8
       ? withoutPrice.slice(0, 280)
-      : `${name} available for campus pickup. Message the stall for timing.`;
+      : `${titled} available for campus pickup. Message the stall for timing.`;
+
+  const priceNote =
+    priceSource === 'typed'
+      ? ''
+      : priceSource === 'campus_guess'
+        ? ` Guessed ₦${price.toLocaleString('en-NG')} for a campus ${campus?.why} — change if your price differs.`
+        : ' No price in your note, so she used ₦1,000 as a placeholder — edit before save.';
 
   return {
     agentId: agent.id,
     status: 'needs_confirm',
     title: 'Listing draft ready',
-    summary: `${agent.name} drafted “${name}” · ₦${price.toLocaleString('en-NG')} · ${category}. Confirm before publishing.`,
+    summary: `${agent.name} drafted “${titled}” · ₦${price.toLocaleString('en-NG')} · ${category}.${priceNote} Confirm before publishing.`,
     output: {
-      name: name.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 60),
+      name: titled,
       price,
       categoryHint: category,
       description,
-      unit: /pack|plate|pair|set/i.test(clean) ? 'per pack' : '',
+      unit,
       details: [
         { label: 'Pickup', value: 'At the stall' },
         { label: 'Campus', value: 'Same university' },
       ],
       confirmRequired: true,
+      priceSource,
     },
   };
 }
@@ -188,6 +243,99 @@ function trustReview(input: string): JobResult {
   };
 }
 
+function reviewLooksSafe(comment: string) {
+  const t = comment.toLowerCase();
+  return !/scam|fraud|fake|hack|crypto|forex|bet|loan|spam/.test(t);
+}
+
+async function homepageCurate(strapi: Core.Strapi): Promise<JobResult> {
+  const agent = agentForJob('homepage_curate');
+  const shops = await strapi.documents('api::shop.shop').findMany({
+    populate: { university: true, cover: true, products: true },
+    limit: 200,
+  });
+  const live = shops.filter((shop) => shop.status === 'live' || !shop.status);
+  const reviews = await strapi.documents('api::review.review').findMany({
+    populate: { shop: { populate: ['university'] }, author: true },
+    sort: 'createdAt:desc',
+    limit: 80,
+  });
+
+  const reviewStats = new Map<string, { count: number; stars: number }>();
+  for (const row of reviews) {
+    const id = row.shop?.documentId;
+    if (!id) continue;
+    const prev = reviewStats.get(id) || { count: 0, stars: 0 };
+    prev.count += 1;
+    prev.stars += Number(row.stars) || 0;
+    reviewStats.set(id, prev);
+  }
+
+  const scored = live
+    .map((shop) => {
+      const stats = reviewStats.get(shop.documentId) || { count: 0, stars: 0 };
+      const avg = stats.count ? stats.stars / stats.count : 0;
+      const productCount = Array.isArray(shop.products) ? shop.products.length : 0;
+      const openBoost = shop.opensAt && new Date(shop.opensAt).getTime() > Date.now() ? 0 : 8;
+      const coverBoost = shop.cover ? 4 : 0;
+      const score = productCount * 2 + stats.count * 5 + avg * 3 + openBoost + coverBoost;
+      return { shop, score, avg, reviewCount: stats.count, productCount };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const picked = scored.slice(0, 4);
+  const stallIds = picked.map((row) => row.shop.documentId);
+  const liveIds = new Set(live.map((shop) => shop.documentId));
+
+  const pickedReviews = reviews
+    .filter((row) => {
+      const comment = String(row.comment || '').trim();
+      if (comment.length < 8) return false;
+      if ((Number(row.stars) || 0) < 4) return false;
+      if (!row.shop?.documentId || !liveIds.has(row.shop.documentId)) return false;
+      return reviewLooksSafe(comment);
+    })
+    .slice(0, 6)
+    .map((row) => ({
+      documentId: row.documentId,
+      stars: Number(row.stars) || 0,
+      comment: String(row.comment || '').trim().slice(0, 280),
+      shopId: row.shop!.documentId,
+      shopName: String(row.shop?.name || 'Stall'),
+      campus: row.shop?.university?.name ? String(row.shop.university.name) : '',
+      author:
+        String((row.author as { displayName?: string; username?: string } | undefined)?.displayName || '')
+          .trim()
+          .slice(0, 40) || 'Student',
+    }));
+
+  const center = stallIds.length === 1;
+  return {
+    agentId: agent.id,
+    status: 'done',
+    title: stallIds.length ? 'Homepage shelf ready' : 'Homepage waiting on stalls',
+    summary: stallIds.length
+      ? `${agent.name} pinned ${stallIds.length} stall${stallIds.length === 1 ? '' : 's'}${center ? ' (centered)' : ''} and ${pickedReviews.length} student review${pickedReviews.length === 1 ? '' : 's'}.`
+      : `${agent.name}: no live stalls yet — homepage will stay empty until stalls go live.`,
+    output: {
+      stallIds,
+      center,
+      reviewIds: pickedReviews.map((row) => row.documentId),
+      reviews: pickedReviews,
+      stallsMeta: picked.map((row) => ({
+        documentId: row.shop.documentId,
+        name: row.shop.name,
+        score: row.score,
+        avgStars: Number(row.avg.toFixed(1)),
+        reviewCount: row.reviewCount,
+        productCount: row.productCount,
+      })),
+      curatedAt: new Date().toISOString(),
+      agent: agent.name,
+    },
+  };
+}
+
 async function pulseDigest(strapi: Core.Strapi): Promise<JobResult> {
   const agent = agentForJob('pulse_digest');
   const shops = await strapi.documents('api::shop.shop').findMany({ limit: 500 });
@@ -234,6 +382,7 @@ function routeIntent(input: string): JobType {
   if (/whatsapp|reply to|message buyer|message seller/.test(t)) return 'whatsapp_reply';
   if (/list|draft|add item|shelf|sell this|product description/.test(t)) return 'listing_draft';
   if (/order|pickup|ready|collect|fulfill/.test(t)) return 'order_status';
+  if (/homepage|landing|curate|featured stall|campus picks/.test(t)) return 'homepage_curate';
   if (/find|search|jollof|stall|buy|market|where can/.test(t)) return 'market_search';
   return 'whatsapp_reply';
 }
@@ -254,39 +403,71 @@ async function loadCatalog(strapi: Core.Strapi) {
     }));
 }
 
-/** Optional OpenAI enrichment — falls back silently if unset/fails. */
+function extractJsonObject(text: string) {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Enrich agent output with a real model when available.
+ * Order: OpenAI → Gemini (free) → Groq (free) → keep heuristic draft.
+ */
 async function maybeLlmPolish(agentId: AgentId, userText: string, base: JobResult): Promise<JobResult> {
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) return base;
   const agent = agentById(agentId);
   if (!agent) return base;
-  try {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
+
+  const listingMode = agentId === 'kemi' || base.output?.confirmRequired === true;
+  const hit = await completeChat(
+    [
+      { role: 'system', content: agent.training },
+      {
+        role: 'user',
+        content: listingMode
+          ? `Seller note:\n${userText}\n\nHeuristic draft:\n${JSON.stringify(base.output)}\n\nReturn ONLY JSON with keys: name, price (whole naira int, realistic Nigerian campus price), categoryHint (Food|Fashion|Beauty|Gadgets|Print), description, unit, summary (1 short sentence). Do not invent fake brands. If seller typed a price, keep it.`
+          : `User request:\n${userText}\n\nDraft system result JSON:\n${JSON.stringify(base.output)}\n\nReturn a short improved summary (2 sentences max) only as plain text.`,
       },
-      body: JSON.stringify({
-        model: process.env.OJA_AI_MODEL || 'gpt-4o-mini',
-        temperature: 0.4,
-        messages: [
-          { role: 'system', content: agent.training },
-          {
-            role: 'user',
-            content: `User request:\n${userText}\n\nDraft system result JSON:\n${JSON.stringify(base.output)}\n\nReturn a short improved summary (2 sentences max) only as plain text.`,
-          },
-        ],
-      }),
-    });
-    if (!res.ok) return base;
-    const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    const summary = json.choices?.[0]?.message?.content?.trim();
-    if (!summary) return base;
-    return { ...base, summary };
-  } catch {
-    return base;
+    ],
+    { temperature: listingMode ? 0.3 : 0.4 },
+  );
+  if (!hit) return base;
+
+  const content = hit.text;
+  if (listingMode) {
+    const parsed = extractJsonObject(content);
+    if (!parsed) return { ...base, summary: content.slice(0, 280) };
+    const nextPrice = Number(parsed.price);
+    const price =
+      Number.isFinite(nextPrice) && nextPrice >= 50 ? Math.round(nextPrice) : Number(base.output.price) || 1000;
+    const name = String(parsed.name || base.output.name || 'Item').trim().slice(0, 60);
+    const categoryHint = String(parsed.categoryHint || base.output.categoryHint || 'Food');
+    const description = String(parsed.description || base.output.description || '').slice(0, 280);
+    const unit = String(parsed.unit || base.output.unit || '');
+    const summary =
+      String(parsed.summary || '').trim() ||
+      `${agent.name} drafted “${name}” · ₦${price.toLocaleString('en-NG')} · ${categoryHint}. Confirm before publishing.`;
+    return {
+      ...base,
+      summary,
+      output: {
+        ...base.output,
+        name,
+        price,
+        categoryHint,
+        description,
+        unit,
+        priceSource: `llm:${hit.provider}`,
+        confirmRequired: true,
+      },
+    };
   }
+
+  return { ...base, summary: content, output: { ...base.output, llmProvider: hit.provider } };
 }
 
 export async function runAiJob(
@@ -316,6 +497,9 @@ export async function runAiJob(
       break;
     case 'market_search':
       result = marketSearch(message, await loadCatalog(strapi));
+      break;
+    case 'homepage_curate':
+      result = await homepageCurate(strapi);
       break;
     case 'order_status':
       result = orderStatus(message);

@@ -1,5 +1,6 @@
 export const environment = {
   production: false,
   name: 'development',
-  apiUrl: 'http://127.0.0.1:1337',
+  // Staging API while local Strapi is off — live stalls live here.
+  apiUrl: 'https://d1p5mk52tli6ab.cloudfront.net',
 };

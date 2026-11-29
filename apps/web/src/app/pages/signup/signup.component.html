@@ -1,0 +1,76 @@
+<app-auth-stage>
+  <form class="grid gap-3 rounded-[18px] bg-white p-6 shadow-[0_18px_50px_rgba(14,16,22,0.08)]" (ngSubmit)="submit()">
+    <p class="m-0 justify-self-start rounded-full bg-oja-soft px-2.5 py-1.5 text-[13px] font-extrabold text-oja-ink">
+      New stall
+    </p>
+    <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">Open your shop.</h1>
+    <p class="m-0 font-semibold text-oja-muted">
+      Pick a stall plan, create your account, then pay with Squad. Oja still reviews the stall before students can buy.
+    </p>
+    <app-field label="University">
+      <p-select
+        name="university"
+        [options]="universities"
+        optionLabel="name"
+        optionValue="documentId"
+        [(ngModel)]="university"
+        placeholder="Choose a campus"
+        [fluid]="true"
+      />
+    </app-field>
+    <app-field label="Your name">
+      <input pInputText name="name" [(ngModel)]="name" required />
+    </app-field>
+    <app-field label="Phone">
+      <input pInputText name="phone" [(ngModel)]="phone" required />
+    </app-field>
+    <app-field label="Email for Squad receipt">
+      <input pInputText name="email" type="email" [(ngModel)]="email" required placeholder="you@gmail.com" />
+    </app-field>
+    <app-field label="Password">
+      <p-password name="password" [(ngModel)]="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
+    </app-field>
+    <app-field label="Shop name">
+      <input pInputText name="shop" [(ngModel)]="shop" required />
+    </app-field>
+    <app-field label="Where buyers collect">
+      <input pInputText name="spot" [(ngModel)]="spot" required />
+    </app-field>
+
+    <div class="grid gap-2" role="radiogroup" aria-label="Stall subscription plan">
+      <p class="m-1 mb-0 text-xs font-extrabold uppercase tracking-wider text-oja-muted">Stall plan</p>
+      @for (row of plans; track row.id) {
+        <button
+          type="button"
+          class="grid gap-1 rounded-[14px] border px-3.5 py-3 text-left font-inherit text-inherit"
+          [class]="
+            plan === row.id
+              ? 'border-oja bg-oja-soft shadow-[inset_0_0_0_1px_rgba(255,106,0,0.25)]'
+              : 'border-[#e4e7ec] bg-[#fafafa]'
+          "
+          (click)="plan = row.id"
+          [attr.aria-pressed]="plan === row.id"
+        >
+          <span class="flex items-baseline justify-between gap-3">
+            <strong class="font-extrabold">{{ row.label }}</strong>
+            <em class="not-italic font-extrabold text-oja-deep">₦{{ row.amountNaira | number }}</em>
+          </span>
+          <span class="text-[13px] font-semibold text-oja-muted">{{ row.blurb }}</span>
+        </button>
+      }
+      @if (selectedPlan) {
+        <p class="m-0.5 mb-0 text-[13px] font-bold text-[#7a2e0a]">
+          You pay ₦{{ selectedPlan.amountNaira | number }} after create — Squad opens next.
+        </p>
+      }
+    </div>
+
+    @if (error) {
+      <p-message severity="error" [text]="error" />
+    }
+    <p-button type="submit" [label]="submitLabel" [fluid]="true" [loading]="busy" />
+    <p class="m-0 font-semibold text-oja-muted">
+      Already selling? <a class="font-extrabold text-oja-deep" routerLink="/login">Log in</a>
+    </p>
+  </form>
+</app-auth-stage>

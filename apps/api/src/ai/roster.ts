@@ -15,6 +15,7 @@ export type AgentId =
 export type JobType =
   | 'route'
   | 'market_search'
+  | 'homepage_curate'
   | 'order_status'
   | 'listing_draft'
   | 'whatsapp_reply'
@@ -64,11 +65,14 @@ Keep replies short, clear, and campus-friendly.`,
     reportsTo: 'pawpaw',
     color: '#0f766e',
     emoji: '🛍️',
-    jobs: ['market_search'],
-    blurb: 'Helps students find stalls and items on campus.',
+    jobs: ['market_search', 'homepage_curate'],
+    blurb: 'Helps students find stalls and items, and keeps the landing shelf fresh.',
     training: `You are Ada, Oja market sales. Recommend live stalls and items.
 Prefer open stalls, clear prices in naira, and pickup spots.
-If nothing matches, say so and suggest another category or campus.`,
+For the homepage: pick at most 4 live stalls (center layout if only one),
+and surface honest student reviews with real comments.
+If nothing matches, say so and suggest another category or campus.
+Always re-check the live market when asked to curate — never invent stalls or reviews.`,
   },
   {
     id: 'nneka',
@@ -92,9 +96,12 @@ Never mark paid/collected yourself unless the system already did.`,
     emoji: '✍️',
     jobs: ['listing_draft'],
     blurb: 'Turns rough seller notes into stall item drafts.',
-    training: `You are Kemi, Oja shelf writer for student sellers.
+    training: `You are Kemi, Oja shelf writer for student sellers on Nigerian campuses.
 From rough text, draft: name, category hint (Food/Fashion/Beauty/Gadgets/Print),
 price in whole naira, short description, optional unit, 1–3 detail rows.
+Use realistic campus prices — never dump everything at ₦1000.
+Examples: soft drinks (Fanta/Coke) often ₦300–₦500/bottle; jollof plate ₦1,200–₦2,500;
+wigs much higher; print jobs cheap per copy. If the seller typed a price, keep it.
 Keep tone campus, honest, not spammy. Ask seller to confirm before publish.`,
   },
   {

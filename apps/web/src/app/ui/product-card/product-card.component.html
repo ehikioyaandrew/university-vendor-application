@@ -1,20 +1,24 @@
-<a class="card" [routerLink]="['/items', product.documentId]">
-  <div class="frame">
+<a class="grid gap-3 text-inherit transition-transform duration-[180ms] ease-out hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0" [routerLink]="['/items', product.documentId]">
+  <div class="relative aspect-[4/5] overflow-hidden rounded-[22px] bg-[#e7e3dc] shadow-[0_18px_50px_rgba(14,16,22,0.08)]">
     @if (photoUrl; as src) {
-      <img [src]="src" [alt]="product.name" />
+      <img class="block h-full w-full object-cover" [src]="src" [alt]="product.name" />
     } @else {
-      <div class="mono" [style.background]="swatch">
-        <span>{{ initial }}</span>
+      <div class="grid h-full w-full place-items-center text-white" [style.background]="swatch">
+        <span class="font-display text-[clamp(36px,7vw,56px)] font-extrabold tracking-tighter">{{ initial }}</span>
       </div>
     }
     @if (product.soldOut) {
-      <span class="badge">Sold out</span>
+      <span class="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1.5 text-[11px] font-extrabold text-oja-ink">
+        Sold out
+      </span>
     } @else if (showCategory && product.category?.name) {
-      <span class="badge soft">{{ product.category?.name }}</span>
+      <span class="absolute left-3 top-3 rounded-full bg-oja-soft/95 px-2.5 py-1.5 text-[11px] font-extrabold text-oja-deep">
+        {{ product.category?.name }}
+      </span>
     }
   </div>
-  <div class="info">
-    <div class="meta">
+  <div class="px-1 pb-0.5">
+    <div class="mb-1 flex justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wider text-oja-muted">
       @if (showShop && product.shop?.name) {
         <span>{{ product.shop?.name }}</span>
       } @else if (product.category?.name) {
@@ -28,7 +32,7 @@
         <span>{{ product.shop?.university?.name }}</span>
       }
     </div>
-    <h2>{{ product.name }}</h2>
-    <strong>₦{{ product.price | number }}</strong>
+    <h2 class="m-0 font-display text-lg font-extrabold leading-snug tracking-tight">{{ product.name }}</h2>
+    <strong class="mt-1.5 block text-[15px] font-extrabold tracking-tight text-oja-ink">₦{{ product.price | number }}</strong>
   </div>
 </a>

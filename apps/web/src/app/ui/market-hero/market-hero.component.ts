@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { interval } from 'rxjs';
 import { Product } from '../../core/models';
-import { PhotoComponent } from '../../shell/photo.component';
+import { PhotoComponent } from '../../shell/photo/photo.component';
 
 export interface HeroSlide {
   product: Product;
@@ -16,7 +16,6 @@ export interface HeroSlide {
   selector: 'app-market-hero',
   imports: [RouterLink, DecimalPipe, PhotoComponent],
   templateUrl: './market-hero.component.html',
-  styleUrl: './market-hero.component.scss',
 })
 export class MarketHeroComponent {
   private readonly destroyRef = inject(DestroyRef);

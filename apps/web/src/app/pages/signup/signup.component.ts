@@ -1,0 +1,136 @@
+import { DecimalPipe } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
+import { PasswordModule } from 'primeng/password';
+import { SelectModule } from 'primeng/select';
+import { ApiService } from '../../core/api.service';
+import { SessionService } from '../../core/session.service';
+import { StallPlanOption, University } from '../../core/models';
+import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
+import { FieldComponent } from '../../ui/field/field.component';
+
+@Component({
+  selector: 'app-signup',
+  imports: [
+    AuthStageComponent,
+    FormsModule,
+    RouterLink,
+    FieldComponent,
+    ButtonModule,
+    InputTextModule,
+    PasswordModule,
+    SelectModule,
+    MessageModule,
+    DecimalPipe,
+  ],
+  templateUrl: './signup.component.html',
+})
+export class SignupComponent {
+  private readonly api = inject(ApiService);
+  private readonly session = inject(SessionService);
+  private readonly router = inject(Router);
+
+  universities: University[] = [];
+  plans: StallPlanOption[] = [];
+  university = '';
+  name = '';
+  phone = '';
+  email = '';
+  password = '';
+  shop = '';
+  spot = '';
+  plan: 'monthly' | 'yearly' = 'monthly';
+  error = '';
+  busy = false;
+
+  constructor() {
+    this.api.universities().subscribe({
+      next: (response) => {
+        this.universities = response.data ?? [];
+        this.university = this.universities[0]?.documentId ?? '';
+      },
+      error: () => (this.error = 'The market API is not running yet.'),
+    });
+    this.api.stallPlans().subscribe({
+      next: (response) => {
+        this.plans = response.data?.plans ?? [];
+        if (!this.plans.some((row) => row.id === this.plan)) {
+          this.plan = this.plans[0]?.id ?? 'monthly';
+        }
+      },
+      error: () => {
+        this.plans = [
+          { id: 'monthly', label: 'Monthly', amountNaira: 5000, blurb: 'Pay each month to keep your stall on campus.' },
+          { id: 'yearly', label: 'Yearly', amountNaira: 50000, blurb: 'One year on the shelf — better rate than monthly.' },
+        ];
+      },
+    });
+  }
+
+  get selectedPlan() {
+    return this.plans.find((row) => row.id === this.plan) ?? null;
+  }
+
+  get submitLabel() {
+    if (this.busy) return 'Opening Squad…';
+    const amount = this.selectedPlan?.amountNaira;
+    if (amount == null) return 'Create my shop';
+    return `Create & pay ₦${amount.toLocaleString('en-NG')}`;
+  }
+
+  submit() {
+    this.error = '';
+    this.busy = true;
+    this.api.register({ phone: this.phone, password: this.password, name: this.name }).subscribe({
+      next: (auth) => {
+        this.session.save(auth.jwt, auth.user);
+        this.api
+          .openShop(auth.jwt, {
+            name: this.shop,
+            spot: this.spot,
+            university: this.university,
+            subscriptionPlan: this.plan,
+          })
+          .subscribe({
+            next: () => this.startSubscriptionPay(auth.jwt),
+            error: (err) => {
+              this.busy = false;
+              this.error = err?.error?.error?.message ?? 'The account was created, but the shop was not.';
+            },
+          });
+      },
+      error: (err) => {
+        this.busy = false;
+        this.error = err?.error?.error?.message ?? 'Sign up failed. Use a phone number that is not already on Oja.';
+      },
+    });
+  }
+
+  private startSubscriptionPay(token: string) {
+    const email = this.email.trim();
+    const callbackUrl = `${window.location.origin}/dashboard/settings?sub=paid`;
+    this.api.payShopSubscription(token, { plan: this.plan, email, callbackUrl }).subscribe({
+      next: (response) => {
+        const url = response.meta?.checkoutUrl;
+        if (url) {
+          window.location.href = url;
+          return;
+        }
+        this.busy = false;
+        this.router.navigateByUrl('/dashboard/settings?sub=pay');
+      },
+      error: (err) => {
+        this.busy = false;
+        // Stall exists; seller can finish payment from Settings.
+        this.error =
+          err?.error?.error?.message ||
+          'Shop created. Open Settings to pay your stall plan when Squad is ready.';
+        this.router.navigateByUrl('/dashboard/settings?sub=pay');
+      },
+    });
+  }
+}

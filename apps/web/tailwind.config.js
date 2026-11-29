@@ -6,15 +6,17 @@ module.exports = {
     extend: {
       colors: {
         oja: {
-          DEFAULT: '#ff6a00',
-          deep: '#e25700',
-          ink: '#1a1a1a',
-          muted: '#667085',
-          page: '#f4f5f7',
+          DEFAULT: '#ff5c14',
+          deep: '#d9480f',
+          soft: '#fff0e6',
+          ink: '#12141a',
+          muted: '#6b7280',
+          page: '#eceef2',
         },
       },
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', 'Segoe UI', 'sans-serif'],
+        display: ['Syne', '"Plus Jakarta Sans"', 'sans-serif'],
       },
     },
   },
