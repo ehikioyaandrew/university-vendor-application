@@ -498,6 +498,7 @@ export class ApiService {
         publicKey?: string;
         amountNaira: number;
         plan: string;
+        awaitingOjaApproval?: boolean;
       };
     }>(`${this.base}/api/shops/mine/subscription/pay`, { data: input }, { headers: this.auth(token) });
   }

@@ -230,6 +230,38 @@ export async function autoOrderDeskJob(
   return result;
 }
 
+function isPendingStallEscalation(job: { title?: string | null; escalateReason?: string | null }) {
+  const title = String(job.title || '');
+  const reason = String(job.escalateReason || '');
+  return /pending stall/i.test(title) || /waiting for approval/i.test(reason) || /cash paid/i.test(reason);
+}
+
+/** Close Dayo’s escalated “pending stall” jobs after approve / Squad auto-live. */
+export async function resolvePendingStallJobs(
+  strapi: Core.Strapi,
+  input: { shopId: string; summary: string },
+) {
+  const jobs = await strapi.documents('api::ai-job.ai-job').findMany({
+    filters: {
+      shop: { documentId: input.shopId },
+      status: 'escalated',
+    },
+    limit: 30,
+  });
+  for (const job of jobs) {
+    if (!isPendingStallEscalation(job)) continue;
+    await strapi.documents('api::ai-job.ai-job').update({
+      documentId: job.documentId,
+      data: {
+        status: 'done',
+        escalateToOwner: false,
+        escalateReason: '',
+        summary: input.summary,
+      },
+    });
+  }
+}
+
 export async function autoPendingStallJob(
   strapi: Core.Strapi,
   input: { shopId: string; shopName: string },
@@ -238,10 +270,84 @@ export async function autoPendingStallJob(
   const result = await runAiJob(strapi, { jobType: 'pulse_digest', message });
   result.agentId = 'dayo';
   result.title = 'Pending stall';
-  result.summary = `Dayo: “${input.shopName}” is pending. Owner can Approve live from Money / pending queue.`;
+  result.summary = `Dayo: “${input.shopName}” is pending. Cash stays in the Oja queue; Squad payment can auto-approve.`;
   result.status = 'escalated';
   result.escalateToOwner = true;
   result.escalateReason = `${input.shopName} waiting for approval`;
+  await logAiJob(strapi, {
+    jobType: 'pulse_digest',
+    result,
+    message,
+    channel: 'system',
+    shopId: input.shopId,
+  });
+  return result;
+}
+
+/** Cash plan paid — still needs human approve; refresh the open escalation. */
+export async function markPendingStallCashPaid(
+  strapi: Core.Strapi,
+  input: { shopId: string; shopName: string },
+) {
+  const jobs = await strapi.documents('api::ai-job.ai-job').findMany({
+    filters: {
+      shop: { documentId: input.shopId },
+      status: 'escalated',
+    },
+    limit: 30,
+  });
+  let touched = 0;
+  for (const job of jobs) {
+    if (!isPendingStallEscalation(job)) continue;
+    await strapi.documents('api::ai-job.ai-job').update({
+      documentId: job.documentId,
+      data: {
+        title: 'Pending stall · cash paid',
+        summary: `Dayo: “${input.shopName}” paid cash. Approve live when ready.`,
+        escalateReason: `${input.shopName} cash paid — waiting for Oja approval`,
+        escalateToOwner: true,
+      },
+    });
+    touched += 1;
+  }
+  if (touched) return;
+
+  const result: JobResult = {
+    agentId: 'dayo',
+    title: 'Pending stall · cash paid',
+    status: 'escalated',
+    summary: `Dayo: “${input.shopName}” paid cash. Approve live when ready.`,
+    output: { shopId: input.shopId, auto: true, cashPaid: true },
+    escalateToOwner: true,
+    escalateReason: `${input.shopName} cash paid — waiting for Oja approval`,
+  };
+  await logAiJob(strapi, {
+    jobType: 'pulse_digest',
+    result,
+    message: `Cash paid, awaiting approval: ${input.shopName}`,
+    channel: 'system',
+    shopId: input.shopId,
+  });
+}
+
+export async function autoApprovedStallJob(
+  strapi: Core.Strapi,
+  input: { shopId: string; shopName: string; how: 'oja' | 'squad' },
+) {
+  const howLabel = input.how === 'squad' ? 'Squad payment (auto)' : 'Oja admin';
+  const message = `Stall approved: ${input.shopName} via ${howLabel}`;
+  const result: JobResult = {
+    agentId: 'dayo',
+    title: 'Stall approved',
+    status: 'done',
+    summary: `Dayo: “${input.shopName}” is live (${howLabel}).`,
+    output: { shopId: input.shopId, how: input.how, auto: true },
+    escalateToOwner: false,
+  };
+  await resolvePendingStallJobs(strapi, {
+    shopId: input.shopId,
+    summary: `Resolved — ${input.shopName} approved (${howLabel}).`,
+  });
   await logAiJob(strapi, {
     jobType: 'pulse_digest',
     result,

@@ -1,6 +1,7 @@
 import { factories } from '@strapi/strapi';
 import type { Core } from '@strapi/strapi';
 import { buildBook, type SalesRange } from '../../order/book';
+import { markShopLive } from '../../shop/approve';
 import { SETUP_MS, shopIsOpen } from '../../shop/open';
 import { writeAudit } from '../audit';
 import {
@@ -161,14 +162,23 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     }
     const existing = await strapi.documents('api::shop.shop').findOne({ documentId: id });
     if (!existing) return ctx.notFound('Shop not found');
-    const data: Record<string, unknown> = { status };
-    // Approve clears the setup countdown so the stall can appear on the market immediately.
-    if (status === 'live' && !shopIsOpen(existing)) {
-      data.opensAt = new Date().toISOString();
+
+    // Approve live: clear countdown, notify seller, close Dayo pending escalation.
+    if (status === 'live') {
+      const updated = await markShopLive(strapi, existing, 'oja');
+      await writeAudit(strapi, {
+        action: 'shop.approve',
+        detail: `${updated.name} set to live`,
+        actor: admin,
+        shop: updated,
+      });
+      ctx.body = { data: updated };
+      return;
     }
+
     const updated = await strapi.documents('api::shop.shop').update({
       documentId: id,
-      data,
+      data: { status },
       populate: { university: true, owner: true },
     });
     if (!updated) return ctx.notFound('Shop not found');
@@ -185,22 +195,8 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         },
       });
     }
-    if (status === 'live') {
-      await strapi.documents('api::notification.notification').create({
-        data: {
-          channel: 'in_app',
-          kind: 'manual',
-          title: 'Stall approved',
-          body: `${updated.name} is approved and can sell on the campus market.`,
-          status: 'sent',
-          sentAt: new Date().toISOString(),
-          shop: updated.documentId,
-        },
-      });
-    }
     await writeAudit(strapi, {
-      action:
-        status === 'suspended' ? 'shop.suspend' : status === 'pending' ? 'shop.pending' : 'shop.approve',
+      action: status === 'suspended' ? 'shop.suspend' : 'shop.pending',
       detail: `${updated.name} set to ${status}`,
       actor: admin,
       shop: updated,

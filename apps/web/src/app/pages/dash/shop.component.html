@@ -33,8 +33,12 @@
       <div class="panel-head">
         <h2>Market visibility</h2>
         <p>
-          @if (opening) {
-            Stall is in the setup countdown — buyers cannot order yet.
+          @if (stall.shop.status === 'pending') {
+            Waiting for Oja approval. Ending setup early does not put you on the market yet.
+          } @else if (stall.shop.status === 'suspended') {
+            Stall is suspended — contact Oja support.
+          } @else if (opening) {
+            Stall is approved but still in the setup countdown — buyers cannot order yet.
           } @else {
             Stall is live on the campus market.
           }
@@ -42,7 +46,7 @@
       </div>
       <div class="actions">
         @if (opening) {
-          <p-button label="Go live now" icon="pi pi-bolt" [loading]="busyOpen" (onClick)="goLive()" />
+          <p-button label="End setup early" icon="pi pi-bolt" [loading]="busyOpen" (onClick)="goLive()" />
         }
         <p-button
           label="Reset 24h setup"
@@ -64,7 +68,7 @@
       @if (showSubscriptionPay) {
         <p class="sub-note">
           @if (needsSubscriptionPay) {
-            Pay your stall plan so items can stay visible once Oja approves you. Cash works while Squad checkout is offline.
+            Pay the stall plan to unlock products. Squad payment auto-approves; cash stays pending until Oja Approves live.
           } @else {
             Renew early so the stall does not drop off campus.
           }
@@ -99,7 +103,7 @@
             <input pInputText name="payEmail" type="email" [(ngModel)]="payEmail" placeholder="you@gmail.com" />
           </app-field>
         } @else {
-          <p class="sub-note">Cash marks the plan paid on Oja now. Settle the amount with Oja offline.</p>
+          <p class="sub-note">Cash marks the plan paid now. Oja still Approves live before buyers see the stall.</p>
         }
 
         <div class="actions">
@@ -254,7 +258,7 @@
   [resizable]="false"
   [style]="{ width: 'min(400px, 92vw)' }"
 >
-  <p class="dialog-lead">Hide the stall from the market for another 24 hours?</p>
+  <p class="dialog-lead">Restart the 24-hour setup countdown? Buyers stay blocked until it ends (or you end setup early).</p>
   <div class="dialog-actions">
     <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="resetOpen = false" />
     <p-button label="Reset setup" icon="pi pi-replay" [loading]="busyOpen" (onClick)="confirmResetSetup()" />

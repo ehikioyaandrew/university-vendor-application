@@ -1,6 +1,7 @@
 import { factories } from '@strapi/strapi';
-import { autoPendingStallJob } from '../../../ai/auto';
+import { autoPendingStallJob, markPendingStallCashPaid } from '../../../ai/auto';
 import { createSubMerchant, initiatePayment, verifyPayment } from '../../ops/squad';
+import { markShopLive } from '../approve';
 import { SETUP_MS, opensAtFrom, shopIsOpen } from '../open';
 import {
   activateShopSubscription,
@@ -207,7 +208,11 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
         documentId: shop.documentId,
         populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
       });
-      ctx.body = { data: existing, meta: { detail: 'Already live' } };
+      const detail =
+        existing?.status === 'live'
+          ? 'Setup window already ended — stall is open on the market.'
+          : 'Setup window already ended — still waiting for Oja approval before the market listing.';
+      ctx.body = { data: existing, meta: { detail } };
       return;
     }
     const updated = await strapi.documents('api::shop.shop').update({
@@ -215,7 +220,11 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       data: { opensAt: new Date().toISOString() },
       populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
     });
-    ctx.body = { data: updated, meta: { detail: 'Stall is live on the market now' } };
+    const detail =
+      updated.status === 'live'
+        ? 'Setup ended early — stall can appear on the market now.'
+        : 'Setup ended early. Oja still needs to Approve live before buyers see you on the market.';
+    ctx.body = { data: updated, meta: { detail } };
   },
 
   async resetSetup(ctx) {
@@ -308,10 +317,14 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     const amountNaira = await amountForPlan(strapi, plan);
     if (amountNaira < 100) return ctx.badRequest('Stall plan price is not set yet');
 
-    // Cash while Squad checkout is unavailable — activates the stall plan immediately.
+    // Cash activates the plan but keeps status=pending until Oja approves.
     if (method === 'cash') {
       const ref = `OJACASH${shop.documentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 12)}${Date.now().toString().slice(-6)}`;
       const updated = await activateShopSubscription(strapi, shop, plan, ref);
+      await markPendingStallCashPaid(strapi, {
+        shopId: updated.documentId,
+        shopName: updated.name || shop.name || 'Stall',
+      });
       ctx.body = {
         data: updated,
         meta: {
@@ -320,6 +333,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
           amountNaira,
           plan,
           needsSubscriptionPay: shopNeedsSubscriptionPay(updated),
+          awaitingOjaApproval: updated.status !== 'live',
         },
       };
       return;
@@ -388,8 +402,15 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       if (status !== 'success') {
         return ctx.badRequest(`Squad status is ${verified?.transaction_status || 'unknown'}`);
       }
-      const updated = await activateShopSubscription(strapi, shop, plan, ref);
-      ctx.body = { data: updated, meta: { verified, plan } };
+      let updated = await activateShopSubscription(strapi, shop, plan, ref);
+      // Verified Squad payment is trusted — auto-approve onto the market.
+      if (updated.status !== 'live') {
+        updated = await markShopLive(strapi, updated, 'squad');
+      }
+      ctx.body = {
+        data: updated,
+        meta: { verified, plan, method: 'squad', autoApproved: true },
+      };
     } catch (error: any) {
       return ctx.badRequest(error?.message || 'Could not verify subscription payment');
     }

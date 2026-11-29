@@ -461,7 +461,10 @@ export class DashShopComponent implements DoCheck, OnDestroy {
         next: (response) => {
           if (this.payMethod === 'cash') {
             this.busySub = false;
-            this.note = 'Cash plan recorded — subscription is active.';
+            this.note =
+              response.meta?.awaitingOjaApproval === false
+                ? 'Cash plan recorded — subscription is active.'
+                : 'Cash plan recorded. Subscription is active — wait for Oja to Approve live.';
             this.seededFor = '';
             this.stall.load();
             return;
@@ -489,7 +492,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     this.api.verifyShopSubscription(token).subscribe({
       next: () => {
         this.busySub = false;
-        this.note = 'Stall plan paid — subscription is active.';
+        this.note = 'Squad plan verified — subscription active and stall approved for the market.';
         this.seededFor = '';
         this.stall.load();
       },
