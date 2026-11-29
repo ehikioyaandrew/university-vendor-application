@@ -1,18 +1,22 @@
 @if (slides.length) {
-  <div class="hero">
+  <div class="hero" [class.landing]="mode === 'landing'" [class.panel]="mode !== 'landing'">
     @for (slide of slides; track slide.product.documentId; let i = $index) {
       <article class="slide" [class.on]="i === index">
         <app-photo kind="hero-photo" [file]="slide.product.image" [alt]="slide.product.name" />
-        <div class="shade">
-          <p class="tag">{{ slide.product.category?.name ?? 'Campus pick' }}</p>
-          <h2>{{ slide.line }}</h2>
-          <p class="item">{{ slide.product.name }} · ₦{{ slide.product.price | number }}</p>
-          @if (slide.product.shop) {
-            <p class="stall">{{ slide.product.shop.name }} · {{ slide.product.shop.spot }}</p>
-          }
-          <a class="cta" [routerLink]="['/items', slide.product.documentId]">{{ slide.cta }}</a>
-        </div>
+        @if (mode !== 'landing') {
+          <div class="shade">
+            <h2>{{ slide.line }}</h2>
+            <p class="item">{{ slide.product.name }} · ₦{{ slide.product.price | number }}</p>
+            @if (slide.product.shop) {
+              <p class="stall">{{ slide.product.shop.name }} · {{ slide.product.shop.spot }}</p>
+            }
+            <a class="cta" [routerLink]="['/items', slide.product.documentId]">{{ slide.cta }}</a>
+          </div>
+        }
       </article>
+    }
+    @if (mode === 'landing') {
+      <div class="veil" aria-hidden="true"></div>
     }
     @if (slides.length > 1) {
       <div class="dots">
@@ -21,5 +25,9 @@
         }
       </div>
     }
+  </div>
+} @else if (mode === 'landing') {
+  <div class="hero landing empty-hero">
+    <div class="veil" aria-hidden="true"></div>
   </div>
 }

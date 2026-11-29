@@ -1,7 +1,9 @@
 .gate {
   display: grid;
   min-height: 100vh;
-  background: #fff7f1;
+  background:
+    radial-gradient(900px 480px at 10% -10%, rgba(255, 92, 20, 0.14), transparent 50%),
+    linear-gradient(180deg, #f2f3f7, #e7ebf1);
 }
 
 @media (min-width: 960px) {
@@ -15,9 +17,9 @@
   padding: 28px 24px 18px;
   color: white;
   background:
-    radial-gradient(circle at 20% 20%, #ffb067 0, transparent 32%),
-    radial-gradient(circle at 80% 0%, #ffd7b0 0, transparent 28%),
-    linear-gradient(160deg, #ff6a00 0%, #e25700 42%, #1a1a1a 100%);
+    radial-gradient(circle at 18% 18%, rgba(255, 140, 80, 0.55) 0, transparent 34%),
+    radial-gradient(circle at 88% 0%, rgba(255, 92, 20, 0.28) 0, transparent 30%),
+    linear-gradient(155deg, #ff5c14 0%, #c2410c 38%, #12141a 100%);
 }
 
 .glow {

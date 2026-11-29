@@ -234,9 +234,9 @@ nav a.on {
   overflow-x: hidden;
   padding: 28px clamp(16px, 3vw, 36px) 40px;
   background:
-    radial-gradient(circle at 100% 0%, rgba(255, 106, 0, 0.12), transparent 34%),
-    radial-gradient(circle at 0% 100%, rgba(28, 31, 41, 0.06), transparent 40%),
-    linear-gradient(180deg, #f7f3ee 0%, #eef1f6 100%);
+    radial-gradient(circle at 100% 0%, rgba(255, 92, 20, 0.1), transparent 36%),
+    radial-gradient(circle at 0% 100%, rgba(18, 20, 26, 0.05), transparent 42%),
+    linear-gradient(180deg, #f2f3f7 0%, #e8ebf1 100%);
 }
 
 @media (max-width: 900px) {

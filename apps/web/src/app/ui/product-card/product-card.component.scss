@@ -1,17 +1,25 @@
-:host { display: block; }
+:host {
+  display: block;
+}
 
 .card {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   color: inherit;
+  transition: transform 0.18s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
 }
 
 .frame {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 4 / 5;
   border-radius: 22px;
-  background: #ece7e1;
+  background: #e7e3dc;
+  box-shadow: var(--shadow-soft);
 }
 
 .frame > img {
@@ -42,25 +50,27 @@
   left: 12px;
   padding: 6px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   color: #1c1f29;
   font-size: 11px;
   font-weight: 800;
 }
 
 .badge.soft {
-  background: rgba(255, 241, 230, 0.95);
+  background: rgba(255, 240, 230, 0.96);
   color: var(--orange-deep);
 }
 
-.info { padding: 0 2px; }
+.info {
+  padding: 0 4px 2px;
+}
 
 .meta {
   display: flex;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 4px;
-  color: #98a2b3;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -82,4 +92,15 @@ strong {
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+
+  .card:hover {
+    transform: none;
+  }
 }

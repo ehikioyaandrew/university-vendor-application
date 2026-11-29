@@ -21,8 +21,9 @@
 
 .chip.on {
   border-color: transparent;
-  background: #1c1f29;
+  background: var(--ink);
   color: #ffd7b8;
+  box-shadow: 0 10px 24px rgba(18, 20, 26, 0.18);
 }
 
 @media (prefers-reduced-motion: reduce) {
