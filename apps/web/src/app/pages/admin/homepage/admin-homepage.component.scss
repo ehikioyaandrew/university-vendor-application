@@ -1,0 +1,75 @@
+.wrap { display: grid; gap: 1rem; }
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #b54708;
+}
+h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3vw, 2rem);
+}
+.lede {
+  margin: 0.35rem 0 0;
+  max-width: 42ch;
+  color: #667085;
+  font-weight: 600;
+}
+.thumb {
+  width: 72px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #e7e3dc;
+}
+.thumb.empty {
+  display: grid;
+  place-items: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #667085;
+}
+.sub {
+  margin: 0.2rem 0 0;
+  color: #667085;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.actions { white-space: nowrap; }
+.form { display: grid; gap: 0.85rem; }
+.pair {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 1fr 1fr;
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 1.4rem;
+}
+.hint {
+  margin: 0;
+  color: #667085;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+@media (max-width: 640px) {
+  .pair { grid-template-columns: 1fr; }
+}

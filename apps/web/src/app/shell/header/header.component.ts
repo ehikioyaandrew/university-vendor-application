@@ -1,14 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SessionService } from '../../core/session.service';
 import { AvatarComponent } from '../avatar/avatar.component';
 
 @Component({
   selector: 'app-header',
-  imports: [RouterLink, FormsModule, AvatarComponent, ButtonModule, InputTextModule],
+  imports: [RouterLink, FormsModule, AvatarComponent, InputTextModule],
   templateUrl: './header.component.html',
 })
 export class HeaderComponent {
@@ -26,10 +25,6 @@ export class HeaderComponent {
       queryParams: { q: this.query.trim() || null },
       queryParamsHandling: 'merge',
     });
-  }
-
-  go(path: string) {
-    this.router.navigateByUrl(path);
   }
 
   logout() {

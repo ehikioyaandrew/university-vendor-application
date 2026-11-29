@@ -1,0 +1,77 @@
+<div class="relative isolate min-h-[min(92vh,860px)] overflow-hidden bg-oja-ink text-white">
+  @if (items.length) {
+    @for (slide of items; track slide.documentId; let i = $index) {
+      <div
+        class="absolute inset-0 transition-opacity duration-[700ms] ease-out motion-reduce:transition-none"
+        [class]="i === index ? 'opacity-100' : 'opacity-0'"
+        aria-hidden="true"
+      >
+        @if (src(slide); as url) {
+          <img class="h-full w-full object-cover" [src]="url" [alt]="slide.title" />
+        } @else {
+          <div
+            class="h-full w-full bg-[radial-gradient(circle_at_30%_20%,rgba(255,92,20,0.45),transparent_40%),linear-gradient(145deg,#1a1d27,#0e1016_60%)]"
+          ></div>
+        }
+      </div>
+    }
+  } @else {
+    <div
+      class="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,92,20,0.45),transparent_40%),linear-gradient(145deg,#1a1d27,#0e1016_60%)]"
+    ></div>
+  }
+
+  <div
+    class="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,12,18,0.82)_0%,rgba(10,12,18,0.45)_52%,rgba(10,12,18,0.55)_100%),linear-gradient(180deg,rgba(10,12,18,0.2)_0%,rgba(10,12,18,0.62)_100%)]"
+    aria-hidden="true"
+  ></div>
+
+  <div
+    class="relative z-[2] mx-auto grid min-h-[min(92vh,860px)] w-[min(1180px,calc(100%-2.5rem))] content-end gap-3.5 pb-14 pt-24"
+  >
+    <p class="m-0 font-sans text-[clamp(48px,9vw,96px)] font-extrabold leading-[0.9] tracking-tight drop-shadow-lg">
+      Oja
+    </p>
+    <h1 class="m-0 max-w-[16ch] font-display text-[clamp(34px,5.5vw,64px)] font-extrabold leading-[0.95] tracking-tight">
+      {{ items[index]?.title || 'Campus stalls. One market.' }}
+    </h1>
+    <p class="m-0 max-w-[40ch] text-[clamp(16px,2vw,19px)] font-semibold leading-snug text-white/90">
+      {{
+        items[index]?.subtitle ||
+          'Food, fashion, gadgets and more from student vendors at your university — collect on campus.'
+      }}
+    </p>
+    <div class="mt-1.5 flex flex-wrap gap-2.5">
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 rounded-xl bg-oja px-5 py-3 text-sm font-extrabold text-white shadow-[0_12px_28px_rgba(255,106,0,0.35)] transition hover:bg-oja-deep"
+        (click)="go(items[index])"
+      >
+        <i class="pi pi-shop"></i>
+        {{ items[index]?.ctaLabel || 'Browse the market' }}
+      </button>
+      <a
+        routerLink="/signup"
+        class="inline-flex items-center gap-2 rounded-xl border border-white/35 bg-white/5 px-5 py-3 text-sm font-extrabold text-white backdrop-blur-sm transition hover:bg-white/12"
+      >
+        <i class="pi pi-plus"></i>
+        Open your stall
+      </a>
+    </div>
+
+    @if (items.length > 1) {
+      <div class="mt-4 flex gap-2" role="tablist" aria-label="Hero slides">
+        @for (slide of items; track slide.documentId; let i = $index) {
+          <button
+            type="button"
+            class="h-2.5 cursor-pointer rounded-full border-0 p-0 transition-all"
+            [class]="i === index ? 'w-8 bg-oja' : 'w-2.5 bg-white/35 hover:bg-white/55'"
+            (click)="pick(i)"
+            [attr.aria-label]="'Slide ' + (i + 1)"
+            [attr.aria-selected]="i === index"
+          ></button>
+        }
+      </div>
+    }
+  </div>
+</div>

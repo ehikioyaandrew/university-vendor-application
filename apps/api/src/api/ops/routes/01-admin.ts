@@ -150,5 +150,23 @@ export default {
       handler: 'ops.deleteUniversity',
       config: { auth: {} },
     },
+    {
+      method: 'GET',
+      path: '/admin/homepage-slides',
+      handler: 'ops.homepageSlides',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
+      path: '/admin/homepage-slides',
+      handler: 'ops.saveHomepageSlide',
+      config: { auth: {} },
+    },
+    {
+      method: 'DELETE',
+      path: '/admin/homepage-slides/:id',
+      handler: 'ops.deleteHomepageSlide',
+      config: { auth: {} },
+    },
   ],
 };

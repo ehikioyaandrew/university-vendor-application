@@ -1,0 +1,107 @@
+<div class="wrap">
+  <header class="head">
+    <div>
+      <p class="eyebrow">Landing</p>
+      <h1>Hero carousel</h1>
+      <p class="lede">
+        Full-bleed images on the homepage. Upload your own or keep the starter market photos until you swap them.
+      </p>
+    </div>
+    <p-button label="Add slide" icon="pi pi-plus" (onClick)="openCreate()" />
+  </header>
+
+  @if (error) {
+    <p-message severity="error" [text]="error" />
+  }
+  @if (note) {
+    <p-message severity="success" [text]="note" />
+  }
+
+  <p-table [value]="slides" [tableStyle]="{ 'min-width': '40rem' }">
+    <ng-template pTemplate="header">
+      <tr>
+        <th style="width: 7rem">Preview</th>
+        <th>Title</th>
+        <th>Order</th>
+        <th>Active</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td>
+          @if (preview(row); as src) {
+            <img class="thumb" [src]="src" [alt]="row.title" />
+          } @else {
+            <div class="thumb empty">No image</div>
+          }
+        </td>
+        <td>
+          <strong>{{ row.title }}</strong>
+          @if (row.subtitle) {
+            <p class="sub">{{ row.subtitle }}</p>
+          }
+        </td>
+        <td>{{ row.sortOrder ?? 0 }}</td>
+        <td>{{ row.active === false ? 'Off' : 'On' }}</td>
+        <td class="actions">
+          <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (onClick)="openEdit(row)" />
+          <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [text]="true" (onClick)="remove(row)" />
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="5">No slides yet — add one or restart the API so seed photos load.</td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
+
+<p-dialog
+  [(visible)]="editorOpen"
+  [modal]="true"
+  [style]="{ width: 'min(520px, 94vw)' }"
+  [header]="editorId ? 'Edit slide' : 'Add slide'"
+  [draggable]="false"
+>
+  <div class="form">
+    <app-field label="Title">
+      <input pInputText [(ngModel)]="title" name="title" placeholder="Campus stalls. One market." />
+    </app-field>
+    <app-field label="Supporting line">
+      <textarea pTextarea rows="2" [(ngModel)]="subtitle" name="subtitle" placeholder="Short line under the title"></textarea>
+    </app-field>
+    <div class="pair">
+      <app-field label="CTA label">
+        <input pInputText [(ngModel)]="ctaLabel" name="ctaLabel" />
+      </app-field>
+      <app-field label="CTA link">
+        <input pInputText [(ngModel)]="ctaHref" name="ctaHref" placeholder="/market" />
+      </app-field>
+    </div>
+    <div class="pair">
+      <app-field label="Sort order">
+        <p-inputnumber [(ngModel)]="sortOrder" name="sortOrder" [min]="0" [fluid]="true" />
+      </app-field>
+      <div class="toggle">
+        <strong>Active</strong>
+        <p-toggleswitch [(ngModel)]="active" name="active" />
+      </div>
+    </div>
+    <app-field label="Image URL (optional)">
+      <input pInputText [(ngModel)]="imageUrl" name="imageUrl" placeholder="/hero/market-fruit.jpg" />
+    </app-field>
+    <app-field label="Upload image">
+      <input type="file" accept="image/*" (change)="pick($event)" />
+    </app-field>
+    <p class="hint">Upload wins over URL. Starter files live in the web app under /hero/.</p>
+    @if (error) {
+      <p-message severity="error" [text]="error" />
+    }
+  </div>
+  <div class="dialog-actions">
+    <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="editorOpen = false" />
+    <p-button label="Save slide" icon="pi pi-check" [loading]="busy" [disabled]="busy" (onClick)="save()" />
+  </div>
+</p-dialog>

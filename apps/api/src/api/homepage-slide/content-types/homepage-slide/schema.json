@@ -1,0 +1,25 @@
+{
+  "kind": "collectionType",
+  "collectionName": "homepage_slides",
+  "info": {
+    "singularName": "homepage-slide",
+    "pluralName": "homepage-slides",
+    "displayName": "Homepage Slide"
+  },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "title": { "type": "string", "required": true },
+    "subtitle": { "type": "string" },
+    "image": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "imageUrl": { "type": "string" },
+    "ctaLabel": { "type": "string" },
+    "ctaHref": { "type": "string" },
+    "sortOrder": { "type": "integer", "default": 0 },
+    "active": { "type": "boolean", "default": true }
+  }
+}

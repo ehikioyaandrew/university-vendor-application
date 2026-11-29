@@ -14,6 +14,7 @@ import {
   AuthResponse,
   Cart,
   Category,
+  HomepageSlide,
   FeeLedger,
   HomepageShelf,
   ListResponse,
@@ -229,6 +230,41 @@ export class ApiService {
 
   adminDeleteUniversity(token: string, id: string) {
     return this.http.delete(`${this.base}/api/admin/universities/${id}`, { headers: this.auth(token) });
+  }
+
+  homepageSlides() {
+    return this.http.get<ListResponse<HomepageSlide>>(`${this.base}/api/homepage/slides`);
+  }
+
+  adminHomepageSlides(token: string) {
+    return this.http.get<ListResponse<HomepageSlide>>(`${this.base}/api/admin/homepage-slides`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminSaveHomepageSlide(
+    token: string,
+    input: {
+      documentId?: string;
+      title: string;
+      subtitle?: string;
+      ctaLabel?: string;
+      ctaHref?: string;
+      imageUrl?: string;
+      image?: number;
+      sortOrder?: number;
+      active?: boolean;
+    },
+  ) {
+    return this.http.post<{ data: HomepageSlide }>(
+      `${this.base}/api/admin/homepage-slides`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminDeleteHomepageSlide(token: string, id: string) {
+    return this.http.delete(`${this.base}/api/admin/homepage-slides/${id}`, { headers: this.auth(token) });
   }
 
   adminSaveShopBank(

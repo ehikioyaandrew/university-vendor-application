@@ -240,6 +240,18 @@ export interface Category {
   slug: string;
 }
 
+export interface HomepageSlide {
+  documentId: string;
+  title: string;
+  subtitle?: string | null;
+  image?: MediaAsset | null;
+  imageUrl?: string | null;
+  ctaLabel?: string | null;
+  ctaHref?: string | null;
+  sortOrder?: number | null;
+  active?: boolean | null;
+}
+
 export interface ProductDetail {
   label: string;
   value: string;

@@ -1,33 +1,7 @@
 <app-header />
 
-<section
-  class="relative isolate min-h-[min(92vh,860px)] overflow-hidden bg-oja-ink text-white"
-  aria-label="Oja campus market"
->
-  <app-market-hero class="pointer-events-none absolute inset-0 z-0 block" [products]="products" mode="landing" />
-  <div
-    class="relative z-[2] mx-auto grid min-h-[min(92vh,860px)] w-[min(1180px,calc(100%-2.5rem))] content-end gap-3.5 pb-14 pt-24"
-  >
-    <p class="m-0 font-sans text-[clamp(48px,9vw,96px)] font-extrabold leading-[0.9] tracking-tight drop-shadow-lg">
-      Oja
-    </p>
-    <h1 class="m-0 max-w-[14ch] font-display text-[clamp(34px,5.5vw,64px)] font-extrabold leading-[0.95] tracking-tight">
-      Campus stalls. One market.
-    </h1>
-    <p class="m-0 max-w-[38ch] text-[clamp(16px,2vw,19px)] font-semibold leading-snug text-white/90">
-      Food, fashion, gadgets and more from student vendors at your university — collect on campus.
-    </p>
-    <div class="mt-1.5 flex flex-wrap gap-2.5">
-      <p-button label="Browse the market" icon="pi pi-shop" (onClick)="browse()" />
-      <p-button
-        label="Open your stall"
-        severity="secondary"
-        [outlined]="true"
-        icon="pi pi-plus"
-        (onClick)="open('/signup')"
-      />
-    </div>
-  </div>
+<section aria-label="Oja campus market">
+  <app-landing-hero [slides]="heroSlides" />
 </section>
 
 <div class="mx-auto w-[min(1180px,calc(100%-2rem))] px-0 pb-16 pt-10">

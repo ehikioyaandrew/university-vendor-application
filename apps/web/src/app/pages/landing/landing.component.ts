@@ -2,13 +2,13 @@ import { Component, DestroyRef, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { ApiService } from '../../core/api.service';
-import { Category, HomepageReview, HomepageStall, Product, Shop } from '../../core/models';
+import { Category, HomepageReview, HomepageSlide, HomepageStall, Product, Shop } from '../../core/models';
 import { RealtimeService } from '../../core/realtime.service';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { PhotoComponent } from '../../shell/photo/photo.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
 import { CategoryChipsComponent } from '../../ui/category-chips/category-chips.component';
-import { MarketHeroComponent } from '../../ui/market-hero/market-hero.component';
+import { LandingHeroComponent } from '../../ui/landing-hero/landing-hero.component';
 import { ProductCardComponent } from '../../ui/product-card/product-card.component';
 
 @Component({
@@ -17,7 +17,7 @@ import { ProductCardComponent } from '../../ui/product-card/product-card.compone
     HeaderComponent,
     SiteFooterComponent,
     ButtonModule,
-    MarketHeroComponent,
+    LandingHeroComponent,
     CategoryChipsComponent,
     ProductCardComponent,
     PhotoComponent,
@@ -30,6 +30,7 @@ export class LandingComponent {
   private readonly router = inject(Router);
   private readonly realtime = inject(RealtimeService);
   products: Product[] = [];
+  heroSlides: HomepageSlide[] = [];
   categories: Category[] = [];
   stalls: HomepageStall[] = [];
   reviews: HomepageReview[] = [];
@@ -40,10 +41,16 @@ export class LandingComponent {
 
   constructor() {
     this.api.categories().subscribe({ next: (r) => (this.categories = r.data ?? []) });
+    this.api.homepageSlides().subscribe({
+      next: (response) => {
+        const rows = response.data ?? [];
+        this.heroSlides = rows.length ? rows : this.fallbackSlides();
+      },
+      error: () => (this.heroSlides = this.fallbackSlides()),
+    });
     this.reloadProducts();
     this.loadShelf();
 
-    // Ada keeps the campus shelf live for guests + buyers.
     this.realtime.connect({ allowGuest: true });
     const off = this.realtime.onShelfRefresh(() => {
       this.reloadProducts();
@@ -88,7 +95,6 @@ export class LandingComponent {
   private loadShelf() {
     this.shelfLoading = true;
 
-    // Live shops first (items optional). Ada homepage upgrades curation when deployed.
     this.api.shops().subscribe({
       next: (response) => {
         const shops = (response.data ?? []).slice(0, 4);
@@ -136,5 +142,47 @@ export class LandingComponent {
       university: shop.university,
       productCount: shop.products?.length ?? 0,
     };
+  }
+
+  /** Local starter art (Pinterest/market mood) until admin slides exist on the API. */
+  private fallbackSlides(): HomepageSlide[] {
+    return [
+      {
+        documentId: 'local-1',
+        title: 'Campus stalls. One market.',
+        subtitle: 'Food, fashion, gadgets and more from student vendors — collect on campus.',
+        imageUrl: '/hero/market-fruit.jpg',
+        ctaLabel: 'Browse the market',
+        ctaHref: '/market',
+        active: true,
+      },
+      {
+        documentId: 'local-2',
+        title: 'Grill smoke & campus heat.',
+        subtitle: 'Find the stall with the line — then skip the guesswork.',
+        imageUrl: '/hero/street-grill.jpg',
+        ctaLabel: 'See stalls',
+        ctaHref: '/market',
+        active: true,
+      },
+      {
+        documentId: 'local-3',
+        title: 'Meet at the spot.',
+        subtitle: 'Pickup near the gate, hostel, or senate — sellers set the place.',
+        imageUrl: '/hero/campus-crowd.jpg',
+        ctaLabel: 'Open your stall',
+        ctaHref: '/signup',
+        active: true,
+      },
+      {
+        documentId: 'local-4',
+        title: 'Fresh from the aisle.',
+        subtitle: 'Drinks, chops, wigs, chargers — whatever your campus is selling today.',
+        imageUrl: '/hero/fresh-produce.jpg',
+        ctaLabel: 'Shop now',
+        ctaHref: '/market',
+        active: true,
+      },
+    ];
   }
 }

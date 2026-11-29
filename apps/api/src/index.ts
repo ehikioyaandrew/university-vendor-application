@@ -31,6 +31,7 @@ const publicActions = [
   'api::review.review.findOne',
   'api::category.category.find',
   'api::category.category.findOne',
+  'api::homepage-slide.homepage-slide.publicList',
 ];
 
 const customerActions = [
@@ -118,6 +119,9 @@ const ojaAdminActions = [
   'api::ops.ops.universities',
   'api::ops.ops.saveUniversity',
   'api::ops.ops.deleteUniversity',
+  'api::ops.ops.homepageSlides',
+  'api::ops.ops.saveHomepageSlide',
+  'api::ops.ops.deleteHomepageSlide',
   'api::ops.ops.saveShopBank',
   'api::ops.ops.syncShopSquad',
   'api::ops.ops.feeLedger',
@@ -137,6 +141,45 @@ const ojaAdminActions = [
   'api::shop.shop.findOne',
   'api::university.university.find',
   'api::category.category.find',
+];
+
+const seedSlides = [
+  {
+    title: 'Campus stalls. One market.',
+    subtitle: 'Food, fashion, gadgets and more from student vendors — collect on campus.',
+    imageUrl: '/hero/market-fruit.jpg',
+    ctaLabel: 'Browse the market',
+    ctaHref: '/market',
+    sortOrder: 0,
+    active: true,
+  },
+  {
+    title: 'Grill smoke & campus heat.',
+    subtitle: 'Find the stall with the line — then skip the guesswork.',
+    imageUrl: '/hero/street-grill.jpg',
+    ctaLabel: 'See stalls',
+    ctaHref: '/market',
+    sortOrder: 1,
+    active: true,
+  },
+  {
+    title: 'Meet at the spot.',
+    subtitle: 'Pickup near the gate, hostel, or senate — sellers set the place.',
+    imageUrl: '/hero/campus-crowd.jpg',
+    ctaLabel: 'Open your stall',
+    ctaHref: '/signup',
+    sortOrder: 2,
+    active: true,
+  },
+  {
+    title: 'Fresh from the aisle.',
+    subtitle: 'Drinks, chops, wigs, chargers — whatever your campus is selling today.',
+    imageUrl: '/hero/fresh-produce.jpg',
+    ctaLabel: 'Shop now',
+    ctaHref: '/market',
+    sortOrder: 3,
+    active: true,
+  },
 ];
 
 async function allow(app: Core.Strapi, roleType: string, actions: string[]) {
@@ -179,6 +222,13 @@ export default {
       );
       if (!hit) {
         await strapi.documents('api::category.category').create({ data: category });
+      }
+    }
+
+    const slideCount = await strapi.documents('api::homepage-slide.homepage-slide').findMany({ limit: 1 });
+    if (slideCount.length === 0) {
+      for (const slide of seedSlides) {
+        await strapi.documents('api::homepage-slide.homepage-slide').create({ data: slide });
       }
     }
 

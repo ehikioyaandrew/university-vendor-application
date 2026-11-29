@@ -403,6 +403,54 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     ctx.body = { data: publicSettings(updated) };
   },
 
+  async homepageSlides(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const rows = await strapi.documents('api::homepage-slide.homepage-slide').findMany({
+      populate: { image: true },
+      sort: 'sortOrder:asc',
+      limit: 50,
+    });
+    ctx.body = { data: rows };
+  },
+
+  async saveHomepageSlide(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const body = ctx.request.body?.data ?? {};
+    const title = String(body.title ?? '').trim();
+    if (title.length < 2) return ctx.badRequest('Slide title is required');
+    const data = {
+      title,
+      subtitle: String(body.subtitle ?? '').trim().slice(0, 180),
+      ctaLabel: String(body.ctaLabel ?? '').trim().slice(0, 40),
+      ctaHref: String(body.ctaHref ?? '').trim().slice(0, 120),
+      imageUrl: String(body.imageUrl ?? '').trim().slice(0, 500),
+      sortOrder: Math.max(0, Math.round(Number(body.sortOrder) || 0)),
+      active: body.active !== false,
+      ...(body.image ? { image: body.image } : {}),
+    };
+
+    if (body.documentId) {
+      const updated = await strapi.documents('api::homepage-slide.homepage-slide').update({
+        documentId: body.documentId,
+        data,
+        populate: { image: true },
+      });
+      ctx.body = { data: updated };
+      return;
+    }
+    const created = await strapi.documents('api::homepage-slide.homepage-slide').create({
+      data,
+      populate: { image: true },
+    });
+    ctx.body = { data: created };
+  },
+
+  async deleteHomepageSlide(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    await strapi.documents('api::homepage-slide.homepage-slide').delete({ documentId: ctx.params.id });
+    ctx.body = { data: { ok: true } };
+  },
+
   async categories(ctx) {
     if (!(await requireOjaAdmin(strapi, ctx))) return;
     const rows = await strapi.documents('api::category.category').findMany({

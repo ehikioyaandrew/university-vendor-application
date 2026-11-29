@@ -1,35 +1,89 @@
-<header class="sticky top-0 z-40 border-b border-oja-ink/10 bg-white/80 backdrop-blur-md">
-  <div class="mx-auto flex min-h-[70px] w-[min(1180px,calc(100%-2rem))] flex-wrap items-center gap-3.5">
+<header class="sticky top-0 z-40 border-b border-oja-ink/[0.08] bg-[#fbfaf7]/90 backdrop-blur-xl">
+  <div class="mx-auto flex min-h-[72px] w-[min(1180px,calc(100%-1.5rem))] items-center gap-3 sm:gap-4">
     <a
       routerLink="/"
-      class="font-sans text-[28px] font-extrabold tracking-tight text-oja"
+      class="shrink-0 font-sans text-[26px] font-extrabold tracking-tight text-oja sm:text-[28px]"
       aria-label="Oja home"
-    >Oja</a>
+      >Oja</a
+    >
 
-    <form class="flex h-11 min-w-0 flex-[1_1_240px] overflow-hidden rounded-full border border-oja-ink/10 bg-white shadow-sm" (ngSubmit)="search()">
+    <form
+      class="hidden min-w-0 flex-1 items-stretch overflow-hidden rounded-xl border border-oja-ink/10 bg-white shadow-[0_1px_0_rgba(18,20,26,0.04)] md:flex"
+      (ngSubmit)="search()"
+    >
       <input
         pInputText
         name="q"
-        class="min-w-0 flex-1 border-0 px-4 font-semibold shadow-none"
+        class="min-w-0 flex-1 border-0 bg-transparent px-4 py-2.5 text-sm font-semibold text-oja-ink shadow-none placeholder:text-oja-muted"
         [(ngModel)]="query"
         placeholder="Search food, wigs, chargers, binding"
       />
-      <p-button type="submit" label="Search" />
+      <button
+        type="submit"
+        class="shrink-0 bg-oja px-4 text-sm font-extrabold text-white transition hover:bg-oja-deep"
+      >
+        Search
+      </button>
     </form>
 
-    <div class="flex items-center gap-2">
-      <a routerLink="/cart" class="font-extrabold">Cart</a>
-      <a routerLink="/orders" class="font-extrabold">Orders</a>
+    <nav class="ml-auto flex items-center gap-1 sm:gap-1.5" aria-label="Account">
+      <a
+        routerLink="/cart"
+        class="group relative inline-flex h-11 w-11 items-center justify-center rounded-xl text-oja-ink transition hover:bg-oja-ink/[0.05]"
+        aria-label="Cart"
+        title="Cart"
+      >
+        <i class="pi pi-shopping-cart text-[1.05rem]"></i>
+      </a>
+      <a
+        routerLink="/orders"
+        class="group relative inline-flex h-11 w-11 items-center justify-center rounded-xl text-oja-ink transition hover:bg-oja-ink/[0.05]"
+        aria-label="Orders"
+        title="Orders"
+      >
+        <i class="pi pi-receipt text-[1.05rem]"></i>
+      </a>
+
       @if (session.token()) {
-        <a routerLink="/dashboard" class="inline-flex items-center gap-2 rounded-full bg-oja-ink/[0.04] py-1.5 pl-1.5 pr-2.5 font-extrabold">
+        <a
+          routerLink="/dashboard"
+          class="ml-1 inline-flex items-center gap-2 rounded-xl bg-oja-ink/[0.05] py-1.5 pl-1.5 pr-3 text-sm font-extrabold text-oja-ink transition hover:bg-oja-ink/[0.08]"
+        >
           <app-avatar [name]="name" size="sm" />
-          Dashboard
+          <span class="hidden sm:inline">Desk</span>
         </a>
-        <p-button label="Log out" severity="secondary" [outlined]="true" (onClick)="logout()" />
+        <button
+          type="button"
+          class="hidden rounded-xl px-3 py-2 text-sm font-extrabold text-oja-muted transition hover:bg-oja-ink/[0.05] hover:text-oja-ink sm:inline-flex"
+          (click)="logout()"
+        >
+          Log out
+        </button>
       } @else {
-        <p-button label="Log in" severity="secondary" [outlined]="true" (onClick)="go('/login')" />
-        <p-button label="Sign up" (onClick)="go('/signup')" />
+        <a
+          routerLink="/login"
+          class="ml-1 hidden rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-oja-ink transition hover:bg-oja-ink/[0.05] sm:inline-flex"
+        >
+          Log in
+        </a>
+        <a
+          routerLink="/signup"
+          class="inline-flex rounded-xl bg-oja px-3.5 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(255,106,0,0.28)] transition hover:bg-oja-deep"
+        >
+          Sign up
+        </a>
       }
-    </div>
+    </nav>
   </div>
+
+  <form class="mx-auto flex w-[min(1180px,calc(100%-1.5rem))] gap-2 pb-3 md:hidden" (ngSubmit)="search()">
+    <input
+      pInputText
+      name="qMobile"
+      class="min-w-0 flex-1 rounded-xl border border-oja-ink/10 px-3 py-2.5 text-sm font-semibold shadow-none"
+      [(ngModel)]="query"
+      placeholder="Search campus…"
+    />
+    <button type="submit" class="rounded-xl bg-oja px-3.5 text-sm font-extrabold text-white">Go</button>
+  </form>
 </header>
