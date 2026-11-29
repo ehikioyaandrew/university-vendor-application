@@ -11,7 +11,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiService } from '../../../core/api.service';
 import { assetUrl } from '../../../core/media';
-import { Product, ProductDetail } from '../../../core/models';
+import { Category, Product, ProductDetail } from '../../../core/models';
 import { FieldComponent } from '../../../ui/field/field.component';
 import { StallStore } from '../stall.store';
 
@@ -206,9 +206,26 @@ export class DashItemsComponent {
         if (typeof draft['price'] === 'number') this.price = draft['price'];
         if (typeof draft['description'] === 'string') this.description = draft['description'];
         if (typeof draft['unit'] === 'string') this.unit = draft['unit'];
+        const categoryId = String(draft['categoryId'] || '');
         const hint = String(draft['categoryHint'] || '');
-        const match = this.stall.categories.find((cat) => cat.name.toLowerCase() === hint.toLowerCase());
-        if (match) this.category = match.documentId;
+        if (categoryId) {
+          this.category = categoryId;
+          this.api.categories().subscribe({
+            next: (cats) => {
+              this.stall.categories = cats.data ?? [];
+              if (!this.stall.categories.some((cat) => cat.documentId === categoryId) && hint) {
+                this.stall.categories = [
+                  ...this.stall.categories,
+                  { documentId: categoryId, name: hint, slug: hint.toLowerCase() } as Category,
+                ];
+              }
+              this.category = categoryId;
+            },
+          });
+        } else {
+          const match = this.stall.categories.find((cat) => cat.name.toLowerCase() === hint.toLowerCase());
+          if (match) this.category = match.documentId;
+        }
         const details = draft['details'];
         if (Array.isArray(details) && details.length) {
           this.details = details

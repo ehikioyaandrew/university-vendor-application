@@ -9,6 +9,7 @@ const universities = [
 
 const categories = [
   { name: 'Food', slug: 'food' },
+  { name: 'Drinks', slug: 'drinks' },
   { name: 'Fashion', slug: 'fashion' },
   { name: 'Beauty', slug: 'beauty' },
   { name: 'Gadgets', slug: 'gadgets' },
@@ -168,9 +169,12 @@ export default {
       }
     }
 
-    const listed = await strapi.documents('api::category.category').findMany();
-    if (listed.length === 0) {
-      for (const category of categories) {
+    const listed = await strapi.documents('api::category.category').findMany({ limit: 200 });
+    for (const category of categories) {
+      const hit = listed.find(
+        (row) => row.slug === category.slug || row.name?.toLowerCase() === category.name.toLowerCase(),
+      );
+      if (!hit) {
         await strapi.documents('api::category.category').create({ data: category });
       }
     }

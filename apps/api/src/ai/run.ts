@@ -48,8 +48,15 @@ function guessCampusPrice(text: string): { price: number; unit: string; why: str
 
 function guessCategory(text: string) {
   const t = text.toLowerCase();
-  if (/fanta|coke|sprite|pepsi|mirinda|7\s*up|malt|drink|soda|water|yoghurt|yogurt/.test(t)) return 'Food';
-  if (/jollof|rice|food|chops|snack|meal|soup|beans|yam|shawarma|burger|suya|puff|moi/.test(t)) return 'Food';
+  if (
+    /fanta|coke|sprite|pepsi|mirinda|7\s*up|malt|amstel|guinness|soft drink|soda|\bdrink\b|\bbeverage\b|\bwater\b|\beva\b|\blaquelle\b|yoghurt|yogurt|hollandia|juice|zobo|chapman/
+      .test(t)
+  ) {
+    return 'Drinks';
+  }
+  if (/jollof|rice|food|chops|snack|meal|soup|beans|yam|shawarma|burger|suya|puff|moi|egg|bread/.test(t)) {
+    return 'Food';
+  }
   if (/wig|dress|shoe|fashion|tee|t-shirt|cloth|bag|jean|sneaker|gown/.test(t)) return 'Fashion';
   if (/cream|soap|perfume|beauty|makeup|hair|nail|lotion/.test(t)) return 'Beauty';
   if (/phone|charger|gadget|earbud|earpod|laptop|cable|power/.test(t)) return 'Gadgets';
@@ -429,7 +436,7 @@ async function maybeLlmPolish(agentId: AgentId, userText: string, base: JobResul
       {
         role: 'user',
         content: listingMode
-          ? `Seller note:\n${userText}\n\nHeuristic draft:\n${JSON.stringify(base.output)}\n\nReturn ONLY JSON with keys: name, price (whole naira int, realistic Nigerian campus price), categoryHint (Food|Fashion|Beauty|Gadgets|Print), description, unit, summary (1 short sentence). Do not invent fake brands. If seller typed a price, keep it.`
+          ? `Seller note:\n${userText}\n\nHeuristic draft:\n${JSON.stringify(base.output)}\n\nReturn ONLY JSON with keys: name, price (whole naira int, realistic Nigerian campus price), categoryHint (short market aisle name such as Food, Drinks, Fashion, Beauty, Gadgets, Print — use Drinks for Fanta/Coke/water/malt/juice), description, unit, summary (1 short sentence). Do not invent fake brands. If seller typed a price, keep it.`
           : `User request:\n${userText}\n\nDraft system result JSON:\n${JSON.stringify(base.output)}\n\nReturn a short improved summary (2 sentences max) only as plain text.`,
       },
     ],
@@ -445,7 +452,10 @@ async function maybeLlmPolish(agentId: AgentId, userText: string, base: JobResul
     const price =
       Number.isFinite(nextPrice) && nextPrice >= 50 ? Math.round(nextPrice) : Number(base.output.price) || 1000;
     const name = String(parsed.name || base.output.name || 'Item').trim().slice(0, 60);
-    const categoryHint = String(parsed.categoryHint || base.output.categoryHint || 'Food');
+    const heuristicHint = String(base.output.categoryHint || '');
+    let categoryHint = String(parsed.categoryHint || heuristicHint || 'Food').trim() || 'Food';
+    // Soft-drink heuristics win over a vague LLM "Food" guess.
+    if (heuristicHint === 'Drinks') categoryHint = 'Drinks';
     const description = String(parsed.description || base.output.description || '').slice(0, 280);
     const unit = String(parsed.unit || base.output.unit || '');
     const summary =

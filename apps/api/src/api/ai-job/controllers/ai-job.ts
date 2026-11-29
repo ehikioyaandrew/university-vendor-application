@@ -33,6 +33,45 @@ function jobCode() {
   return `AI${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 90 + 10)}`;
 }
 
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function titleCategory(value: string) {
+  return value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .slice(0, 40);
+}
+
+/** Find a market aisle by name, or create it so Kemi drafts can land on Drinks etc. */
+async function ensureCategory(strapi: Core.Strapi, rawName: string) {
+  const name = titleCategory(String(rawName || ''));
+  if (name.length < 2) return null;
+  const slug = slugify(name);
+  const listed = await strapi.documents('api::category.category').findMany({ limit: 200 });
+  const hit = listed.find(
+    (row) => row.name?.toLowerCase() === name.toLowerCase() || row.slug === slug,
+  );
+  if (hit) return hit;
+  try {
+    return await strapi.documents('api::category.category').create({
+      data: { name, slug },
+    });
+  } catch {
+    const again = await strapi.documents('api::category.category').findMany({
+      filters: { slug: { $eq: slug } },
+      limit: 1,
+    });
+    return again[0] ?? null;
+  }
+}
+
 function ticketCode() {
   return `TKT${Date.now().toString(36).toUpperCase().slice(-6)}`;
 }
@@ -315,17 +354,26 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
     });
 
     const result = await runAiJob(strapi, { jobType: 'listing_draft', message });
+    const hint = String((result.output as { categoryHint?: string })?.categoryHint || '').trim();
+    const category = hint ? await ensureCategory(strapi, hint) : null;
+    const draft = {
+      ...(result.output as Record<string, unknown>),
+      categoryHint: category?.name || hint || 'Food',
+      categoryId: category?.documentId || null,
+    };
+    const summary = result.summary;
+
     const updated = await strapi.documents('api::ai-job.ai-job').update({
       documentId: created.documentId,
       data: {
         agentId: result.agentId,
         status: result.status,
         title: result.title,
-        summary: result.summary,
-        output: result.output as any,
+        summary,
+        output: draft as any,
       },
     });
 
-    ctx.body = { data: updated, meta: { draft: result.output, summary: result.summary } };
+    ctx.body = { data: updated, meta: { draft, summary } };
   },
 }));
