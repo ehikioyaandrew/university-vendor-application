@@ -413,10 +413,10 @@ export async function autoHomepageIfStale(strapi: Core.Strapi, force = false) {
     const since = new Date(Date.now() - HOMEPAGE_TTL_MS).toISOString();
     const recent = await strapi.documents('api::ai-job.ai-job').findMany({
       filters: {
-        jobType: 'homepage_curate',
-        status: 'done',
+        jobType: { $eq: 'homepage_curate' },
+        status: { $eq: 'done' },
         createdAt: { $gte: since },
-      },
+      } as Record<string, unknown>,
       sort: 'createdAt:desc',
       limit: 1,
     });

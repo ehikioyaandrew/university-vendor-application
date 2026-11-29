@@ -523,6 +523,7 @@ export interface ApiAiJobAiJob extends Struct.CollectionTypeSchema {
       [
         'route',
         'market_search',
+        'homepage_curate',
         'order_status',
         'listing_draft',
         'whatsapp_reply',
