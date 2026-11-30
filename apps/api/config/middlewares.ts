@@ -7,6 +7,31 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Middlewar
     name: 'strapi::security',
     config: {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+          'connect-src': ["'self'", 'https:'],
+          'img-src': [
+            "'self'",
+            'data:',
+            'blob:',
+            'market-assets.strapi.io',
+            'https://*.amazonaws.com',
+            'https://*.cloudfront.net',
+            env('AWS_CDN_URL', env('PUBLIC_URL', '')).replace(/\/+$/, ''),
+          ].filter(Boolean),
+          'media-src': [
+            "'self'",
+            'data:',
+            'blob:',
+            'market-assets.strapi.io',
+            'https://*.amazonaws.com',
+            'https://*.cloudfront.net',
+            env('AWS_CDN_URL', env('PUBLIC_URL', '')).replace(/\/+$/, ''),
+          ].filter(Boolean),
+          upgradeInsecureRequests: null,
+        },
+      },
     },
   },
   {

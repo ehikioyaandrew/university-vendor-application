@@ -23,6 +23,63 @@ const deniedTypes = [
   'application/x-mach-binary',
 ];
 
+function uploadConfig(env: Core.Config.Shared.ConfigParams['env']) {
+  const security = {
+    allowedTypes: allowedMediaTypes,
+    deniedTypes,
+  };
+
+  const bucket = env('AWS_BUCKET', '').trim();
+  if (!bucket) {
+    // Local disk (dev / until media bucket is set).
+    return { config: { security } };
+  }
+
+  const accessKeyId = env('AWS_ACCESS_KEY_ID', '').trim();
+  const secretAccessKey = (
+    env('AWS_ACCESS_SECRET', '') || env('AWS_SECRET_ACCESS_KEY', '')
+  ).trim();
+  const region = env('AWS_REGION', 'eu-north-1').trim();
+  const acl = env('AWS_ACL', '').trim();
+  // CloudFront media URL, e.g. https://d….cloudfront.net  (with rootPath "media")
+  // or the public S3 website/URL for the media bucket.
+  const baseUrl = env('AWS_CDN_URL', env('PUBLIC_URL', '')).trim().replace(/\/+$/, '');
+  const rootPath = env('AWS_CDN_ROOT_PATH', 'media').trim().replace(/^\/+|\/+$/g, '');
+
+  return {
+    config: {
+      provider: 'aws-s3',
+      providerOptions: {
+        ...(baseUrl ? { baseUrl } : {}),
+        ...(rootPath ? { rootPath } : {}),
+        s3Options: {
+          ...(accessKeyId && secretAccessKey
+            ? {
+                credentials: {
+                  accessKeyId,
+                  secretAccessKey,
+                },
+              }
+            : {}),
+          region,
+          params: {
+            Bucket: bucket,
+            // Omit ACL when empty — needed for buckets with “ACLs disabled”.
+            ...(acl ? { ACL: acl } : {}),
+            signedUrlExpires: env.int('AWS_SIGNED_URL_EXPIRES', 15 * 60),
+          },
+        },
+      },
+      actionOptions: {
+        upload: {},
+        uploadStream: {},
+        delete: {},
+      },
+      security,
+    },
+  };
+}
+
 const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin => {
   const smtpHost = env('SMTP_HOST', '').trim();
   const defaultFrom = env('SMTP_FROM', 'Oja <noreply@oja.local>');
@@ -62,14 +119,7 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
         jwtManagement: 'legacy-support',
       },
     },
-    upload: {
-      config: {
-        security: {
-          allowedTypes: allowedMediaTypes,
-          deniedTypes,
-        },
-      },
-    },
+    upload: uploadConfig(env),
     email: {
       config: emailConfig,
     },
