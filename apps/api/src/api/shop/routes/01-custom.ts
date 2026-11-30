@@ -66,5 +66,11 @@ export default {
       handler: 'shop.markNotificationsRead',
       config: { auth: {} },
     },
+    {
+      method: 'POST',
+      path: '/shops/mine/upload',
+      handler: 'shop.uploadMedia',
+      config: { auth: {} },
+    },
   ],
 };

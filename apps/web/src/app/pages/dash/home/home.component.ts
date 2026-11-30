@@ -280,7 +280,7 @@ export class DashHomeComponent {
       finish();
       return;
     }
-    this.api.upload(token, this.receipt).subscribe({
+    this.api.uploadShopMedia(token, this.receipt).subscribe({
       next: (files) => {
         if (!files[0]?.id) {
           this.busy = false;

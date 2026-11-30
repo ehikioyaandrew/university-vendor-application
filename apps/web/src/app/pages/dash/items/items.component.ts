@@ -338,7 +338,7 @@ export class DashItemsComponent {
       finish();
       return;
     }
-    this.api.upload(token, this.photo).subscribe({
+    this.api.uploadShopMedia(token, this.photo).subscribe({
       next: (files) =>
         files[0]?.id ? finish(files[0].id) : ((this.busy = false), this.notify.fail('That photo was not saved.')),
       error: () => {

@@ -79,6 +79,7 @@ const sellerActions = [
   'api::shop.shop.plans',
   'api::shop.shop.paySubscription',
   'api::shop.shop.verifySubscription',
+  'api::shop.shop.uploadMedia',
   'api::ai-job.ai-job.draftListing',
   'api::ai-job.ai-job.submitFeedback',
   'api::product.product.create',

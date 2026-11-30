@@ -316,7 +316,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
       return;
     }
     this.busyCover = true;
-    this.api.upload(token, this.photo).subscribe({
+    this.api.uploadShopMedia(token, this.photo).subscribe({
       next: (files) => {
         const id = files[0]?.id;
         if (!id) {

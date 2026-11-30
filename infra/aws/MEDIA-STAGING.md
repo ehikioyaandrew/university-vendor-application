@@ -97,3 +97,6 @@ Locally, leave `AWS_BUCKET` blank → still uses `public/uploads`.
 
 - Existing local `/uploads/…` files are **not** moved automatically. Re-upload or sync once if you care about them.
 - Hero `/hero/*.jpg` files remain on the **web** S3 bucket (static Angular assets), not Media Library.
+- Seller uploads use `POST /api/shops/mine/upload` and land in Media Library under
+  **Stalls → {Shop name (id…)}**, with S3 keys under `media/shops/{documentId}/`.
+  Generic `POST /api/upload` still goes to **API Uploads** (admin homepage, etc.).

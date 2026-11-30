@@ -8,6 +8,7 @@ import {
 import { emitShelfPulse, emitSitePulse } from '../../../realtime/socket';
 import { createSubMerchant, initiatePayment, verifyPayment } from '../../ops/squad';
 import { markShopLive } from '../approve';
+import { ensureShopMediaFolder, shopMediaPath } from '../media-folder';
 import { SETUP_MS, opensAtFrom, shopIsOpen } from '../open';
 import {
   activateShopSubscription,
@@ -130,6 +131,9 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       shopId: shop.documentId,
       shopName: shop.name || body.name || 'New stall',
     });
+    void ensureShopMediaFolder(strapi, shop).catch((err: unknown) => {
+      strapi.log.warn(`Shop media folder create failed: ${String((err as Error)?.message || err)}`);
+    });
     const prices = await planPrices(strapi);
     ctx.body = {
       data: shop,
@@ -170,7 +174,51 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
         strapi.log.warn(`Ada homepage after cover failed: ${String((err as Error)?.message || err)}`);
       });
     }
+    // Keep Media Library folder label in sync with stall name.
+    void ensureShopMediaFolder(strapi, updated).catch((err: unknown) => {
+      strapi.log.warn(`Shop media folder sync failed: ${String((err as Error)?.message || err)}`);
+    });
     ctx.body = { data: updated };
+  },
+
+  /** Upload into this stall's Media Library folder (Home → Stalls → {shop}). */
+  async uploadMedia(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
+
+    const filesInput = ctx.request.files?.files;
+    const empty =
+      filesInput == null ||
+      (Array.isArray(filesInput) ? filesInput.length === 0 : Number(filesInput.size || 0) === 0);
+    if (empty) return ctx.badRequest('Files are empty');
+
+    const folder = await ensureShopMediaFolder(strapi, shop);
+    const list = Array.isArray(filesInput) ? filesInput : [filesInput];
+    const fileInfo =
+      list.length > 1
+        ? list.map(() => ({
+            folder: folder.id,
+            alternativeText: String(shop.name || 'Stall photo'),
+            caption: String(shop.name || ''),
+          }))
+        : {
+            folder: folder.id,
+            alternativeText: String(shop.name || 'Stall photo'),
+            caption: String(shop.name || ''),
+          };
+
+    const uploaded = await strapi.plugin('upload').service('upload').upload({
+      data: {
+        fileInfo,
+        path: shopMediaPath(shop),
+      },
+      files: list.length === 1 ? list[0] : list,
+    });
+
+    ctx.status = 201;
+    ctx.body = uploaded;
   },
 
   async syncSquad(ctx) {

@@ -675,6 +675,15 @@ export class ApiService {
     return this.http.post<MediaAsset[]>(`${this.base}/api/upload`, body, { headers: this.auth(token) });
   }
 
+  /** Stall uploads land in Media Library → Stalls → {this shop}. */
+  uploadShopMedia(token: string, file: File) {
+    const body = new FormData();
+    body.append('files', file);
+    return this.http.post<MediaAsset[]>(`${this.base}/api/shops/mine/upload`, body, {
+      headers: this.auth(token),
+    });
+  }
+
   orders(token: string) {
     return this.http.get<ListResponse<Order>>(`${this.base}/api/orders`, { headers: this.auth(token) });
   }
