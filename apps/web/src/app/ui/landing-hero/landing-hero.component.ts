@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { interval } from 'rxjs';
 import { HomepageSlide } from '../../core/models';
-import { assetUrl } from '../../core/media';
+import { assetUrl, resolveMediaPath } from '../../core/media';
 
 @Component({
   selector: 'app-landing-hero',
@@ -39,7 +39,7 @@ export class LandingHeroComponent {
   src(slide: HomepageSlide) {
     const uploaded = assetUrl(slide.image);
     if (uploaded) return uploaded;
-    return String(slide.imageUrl || '').trim() || '';
+    return resolveMediaPath(slide.imageUrl) || '';
   }
 
   go(slide?: HomepageSlide | null) {

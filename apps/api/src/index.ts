@@ -141,6 +141,9 @@ const ojaAdminActions = [
   'api::shop.shop.findOne',
   'api::university.university.find',
   'api::category.category.find',
+  'plugin::upload.content-api.upload',
+  'plugin::upload.content-api.find',
+  'plugin::upload.content-api.findOne',
 ];
 
 const seedSlides = [

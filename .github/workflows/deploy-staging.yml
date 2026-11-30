@@ -95,6 +95,7 @@ jobs:
             git reset --hard origin/main
             cd apps/api
             npm ci
+            node scripts/patch-s3-acl-default.cjs || true
             npm run build
             pm2 restart oja-api || pm2 restart all
             pm2 save

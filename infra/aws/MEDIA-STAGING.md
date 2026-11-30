@@ -41,9 +41,20 @@ Add origin: S3 **REST** endpoint for `oja-media-staging` (or S3 website — REST
 | Path pattern | Origin | Notes |
 |--------------|--------|--------|
 | `/media*` | media bucket | Matches Strapi `AWS_CDN_ROOT_PATH=media` |
+| `/upload*` | EC2 API | Media Library + content-api upload (POST allowed) |
+| `/uploads*` | EC2 API | Legacy local files (GET) |
+| `/users-permissions*` | EC2 API | Strapi admin Roles / plugin UI |
+| `/admin*` `/api*` | EC2 API | Admin + public API |
 
-Keep `/upload*` → EC2 (Media Library API).  
-`/uploads*` → EC2 stays for any **old** local files until you migrate them.
+**WAF note (staging):** AWS managed WAF on the distribution blocks multipart uploads
+(`SizeRestrictions_BODY` → CloudFront HTML 403 “Request blocked”). For staging, either
+disable WAF on the distribution, or set `SizeRestrictions_BODY` / `CrossSiteScripting_BODY`
+to **Count**. Do not leave upload broken behind WAF defaults.
+
+**Error pages:** Do **not** map 403/404 → `/index.html` on this distribution while API
+and admin share the same hostname — that turns API failures into HTML and breaks uploads
+(“Failed to parse upload response”). Prefer S3 website error document for the SPA only,
+or a separate web distribution.
 
 ## 3. EC2 / `.env.staging` on the API
 

@@ -9,7 +9,7 @@ import { TableModule } from 'primeng/table';
 import { TextareaModule } from 'primeng/textarea';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiService } from '../../../core/api.service';
-import { assetUrl } from '../../../core/media';
+import { assetUrl, resolveMediaPath } from '../../../core/media';
 import { HomepageSlide } from '../../../core/models';
 import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
@@ -66,7 +66,7 @@ export class AdminHomepageComponent {
   }
 
   preview(row: HomepageSlide) {
-    return assetUrl(row.image) || row.imageUrl || '';
+    return assetUrl(row.image) || resolveMediaPath(row.imageUrl) || '';
   }
 
   reload() {
