@@ -1,5 +1,5 @@
 <app-header />
-<main class="mx-auto w-[min(1180px,calc(100%-2rem))] px-0 pb-10 pt-5">
+<main class="store">
   @if (shop) {
     @if (opening) {
       <app-countdown
@@ -9,30 +9,37 @@
         audience="campus"
       />
     }
-    <app-photo kind="cover" [file]="shop.cover" [alt]="shop.name" />
-    <header class="mb-2 rounded-2xl bg-oja p-5.5 text-white">
-      <p class="m-0">{{ shop.university?.name }}</p>
-      <h1 class="mb-0 mt-2 text-[40px]">{{ shop.name }}</h1>
-      <p class="m-0">{{ shop.spot }}</p>
-      @if (reviews.length) {
-        <p class="mt-2 font-extrabold text-oja-deep">{{ avgStars | number: '1.1-1' }} ★ · {{ reviews.length }} reviews</p>
-      }
-    </header>
-    <div class="mb-3 mt-5.5 text-xl font-extrabold">{{ opening ? 'Ready when the stall opens' : 'From this stall' }}</div>
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3.5">
+
+    <section class="store-hero" aria-label="Stall cover">
+      <div class="store-hero-media">
+        <app-photo kind="hero-photo" [file]="shop.cover" [alt]="shop.name" />
+      </div>
+      <header class="store-hero-copy">
+        <p class="campus">{{ shop.university?.name }}</p>
+        <h1>{{ shop.name }}</h1>
+        <p class="spot">{{ shop.spot }}</p>
+        @if (reviews.length) {
+          <p class="rating">{{ avgStars | number: '1.1-1' }} ★ · {{ reviews.length }} reviews</p>
+        }
+      </header>
+    </section>
+
+    <div class="section-title">{{ opening ? 'Ready when the stall opens' : 'From this stall' }}</div>
+    <div class="product-grid">
       @for (item of shop.products ?? []; track item.documentId) {
         <app-product-card [product]="item" [showShop]="false" />
       } @empty {
-        <p class="font-semibold text-oja-muted">This stall has not listed an item yet.</p>
+        <p class="empty">This stall has not listed an item yet.</p>
       }
     </div>
+
     @if (reviews.length) {
-      <div class="mb-3 mt-5.5 text-xl font-extrabold">Buyer reviews</div>
-      <div class="mb-6 grid gap-2.5">
+      <div class="section-title">Buyer reviews</div>
+      <div class="review-grid">
         @for (row of reviews; track row.documentId) {
-          <article class="grid gap-1 rounded-2xl bg-white/95 px-4 py-3.5">
-            <strong class="text-[13px]">{{ row.stars }}/5</strong>
-            <p class="m-0 font-semibold text-oja-muted">{{ row.comment || 'No comment' }}</p>
+          <article class="review">
+            <strong>{{ row.stars }}/5</strong>
+            <p>{{ row.comment || 'No comment' }}</p>
           </article>
         }
       </div>

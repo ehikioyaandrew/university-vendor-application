@@ -8,11 +8,12 @@
       >
         @if (src(slide); as url) {
           <img
-            class="h-full w-full object-cover object-center transition-transform duration-[900ms] ease-out motion-reduce:scale-100 motion-reduce:transition-none"
-            [class.scale-105]="i === index"
-            [class.scale-110]="i !== index"
+            class="hero-media h-full w-full max-w-none object-cover object-center transition-opacity duration-[700ms] ease-out motion-reduce:transition-none"
             [src]="url"
             [alt]="slide.title"
+            sizes="100vw"
+            decoding="async"
+            [attr.fetchpriority]="i === index ? 'high' : 'low'"
           />
         } @else {
           <div

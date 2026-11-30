@@ -2,14 +2,17 @@
   class="grid gap-3 text-inherit transition-transform duration-[180ms] ease-out hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
   [routerLink]="['/items', product.documentId]"
 >
-  <div class="relative aspect-[4/5] overflow-hidden rounded-[22px] bg-[#e7e3dc] shadow-[0_18px_50px_rgba(14,16,22,0.08)]">
+  <div class="relative aspect-[4/5] w-full max-w-[420px] overflow-hidden rounded-[22px] bg-[#e7e3dc] shadow-[0_18px_50px_rgba(14,16,22,0.08)]">
     @if (photoUrl; as src) {
       <img
-        class="block h-full w-full object-cover transition-[filter] duration-200"
+        class="block h-full w-full object-cover object-center transition-[filter] duration-200"
         [class.brightness-[0.72]]="isSoldOut"
         [class.saturate-50]="isSoldOut"
         [src]="src"
         [alt]="product.name"
+        loading="lazy"
+        decoding="async"
+        sizes="(max-width: 640px) 90vw, 280px"
       />
     } @else {
       <div

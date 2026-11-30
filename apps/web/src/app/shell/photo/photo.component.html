@@ -1,28 +1,28 @@
 @if (src && !useAvatar) {
   <img
-    class="block h-full w-full object-cover"
-    [class.min-h-40]="kind === 'photo'"
-    [class.min-h-[11.25rem]]="kind === 'cover'"
-    [class.min-h-[17.5rem]]="kind === 'hero-photo'"
+    class="photo-img"
+    [class.kind-photo]="kind === 'photo'"
+    [class.kind-cover]="kind === 'cover'"
+    [class.kind-hero]="kind === 'hero-photo'"
     [src]="src"
     [alt]="alt"
+    [attr.fetchpriority]="kind === 'hero-photo' || kind === 'cover' ? 'high' : null"
+    decoding="async"
+    sizes="(max-width: 640px) 100vw, (max-width: 1100px) 90vw, 1180px"
     (load)="measure($event)"
     (error)="useAvatar = true"
   />
 } @else {
   <div
-    class="flex h-full w-full items-center justify-center overflow-hidden px-4 py-5"
-    [class.min-h-40]="kind === 'photo'"
-    [class.min-h-[11.25rem]]="kind === 'cover'"
-    [class.min-h-[17.5rem]]="kind === 'hero-photo'"
+    class="photo-fallback"
+    [class.kind-photo]="kind === 'photo'"
+    [class.kind-cover]="kind === 'cover'"
+    [class.kind-hero]="kind === 'hero-photo'"
     [style.background]="paint.bg"
     [style.color]="paint.fg"
     role="img"
     [attr.aria-label]="alt || 'Oja'"
   >
-    <span
-      class="select-none font-display text-[clamp(1.75rem,18%,2.75rem)] font-extrabold leading-none tracking-tight"
-      >{{ initials }}</span
-    >
+    <span class="photo-initials">{{ initials }}</span>
   </div>
 }

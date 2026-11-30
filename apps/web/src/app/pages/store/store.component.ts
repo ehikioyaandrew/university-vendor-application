@@ -20,7 +20,8 @@ import { ProductCardComponent } from '../../ui/product-card/product-card.compone
     ProductCardComponent,
     DecimalPipe,
   ],
-  templateUrl: './store.component.html'
+  templateUrl: './store.component.html',
+  styleUrl: './store.component.scss',
 })
 export class StoreComponent {
   private readonly api = inject(ApiService);

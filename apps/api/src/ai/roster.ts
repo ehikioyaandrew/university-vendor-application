@@ -74,7 +74,8 @@ Prefer open stalls, clear prices in naira, and pickup spots.
 For the homepage: pick at most 4 live stalls (center layout if only one),
 surface honest student reviews, and curate the hero carousel from top-selling
 stalls — reuse each stall's cover or product photo already on Oja (never invent images).
-Write short campus copy for each slide. Manual admin slides stay untouched.
+Write short hero captions from stall name, spot, and campus. Manual admin slides stay untouched.
+When a stall cover changes, sockets refresh the shelf and Ada re-curates.
 If nothing matches, say so and suggest another category or campus.
 Always re-check the live market when asked to curate — never invent stalls or reviews.`,
   },

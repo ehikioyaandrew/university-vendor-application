@@ -1,5 +1,11 @@
 import { factories } from '@strapi/strapi';
-import { autoPendingStallJob, markPendingStallCashPaid, resolveHomepageShelf } from '../../../ai/auto';
+import {
+  autoHomepageIfStale,
+  autoPendingStallJob,
+  markPendingStallCashPaid,
+  resolveHomepageShelf,
+} from '../../../ai/auto';
+import { emitShelfPulse, emitSitePulse } from '../../../realtime/socket';
 import { createSubMerchant, initiatePayment, verifyPayment } from '../../ops/squad';
 import { markShopLive } from '../approve';
 import { SETUP_MS, opensAtFrom, shopIsOpen } from '../open';
@@ -142,6 +148,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     if (!shop) return ctx.forbidden();
 
     const body = ctx.request.body?.data ?? {};
+    const coverChanged = body.cover != null;
     const updated = await strapi.documents('api::shop.shop').update({
       documentId: shop.documentId,
       data: {
@@ -155,6 +162,14 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       },
       populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
     });
+    if (coverChanged) {
+      // Let the market + Ada react: shelf refresh now, hero captions after curate.
+      emitShelfPulse({ shopId: shop.documentId, reason: 'shop:cover' });
+      emitSitePulse('shop:cover');
+      void autoHomepageIfStale(strapi, true).catch((err: unknown) => {
+        strapi.log.warn(`Ada homepage after cover failed: ${String((err as Error)?.message || err)}`);
+      });
+    }
     ctx.body = { data: updated };
   },
 

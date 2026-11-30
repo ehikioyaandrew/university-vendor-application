@@ -400,10 +400,26 @@ async function syncAdaHeroSlides(strapi: Core.Strapi, picked: ScoredStall[]) {
   }
 
   const lines = [
-    { title: (n: string) => `${n} is moving.`, subtitle: (spot: string) => `Top on campus · pick up at ${spot}.` },
-    { title: (n: string) => `From ${n}.`, subtitle: (spot: string) => `Student stall energy · ${spot}.` },
-    { title: (n: string) => `Meet at ${n}.`, subtitle: (spot: string) => `Collect at ${spot} — cash or Squad.` },
-    { title: (n: string) => `${n} on the shelf.`, subtitle: (spot: string) => `Fresh picks near ${spot}.` },
+    {
+      title: (n: string) => n,
+      subtitle: (spot: string, campus: string) =>
+        campus ? `${spot} · ${campus}` : `Pickup at ${spot}`,
+    },
+    {
+      title: (n: string) => `${n} is open`,
+      subtitle: (spot: string, campus: string) =>
+        campus ? `Collect at ${spot} · ${campus}` : `Collect at ${spot} — cash or Squad`,
+    },
+    {
+      title: (n: string) => `From ${n}`,
+      subtitle: (spot: string, campus: string) =>
+        campus ? `Student stall · ${spot}, ${campus}` : `Student stall · ${spot}`,
+    },
+    {
+      title: (n: string) => `${n} on the shelf`,
+      subtitle: (spot: string, campus: string) =>
+        campus ? `Fresh picks near ${spot} · ${campus}` : `Fresh picks near ${spot}`,
+    },
   ];
 
   let created = 0;
@@ -415,13 +431,14 @@ async function syncAdaHeroSlides(strapi: Core.Strapi, picked: ScoredStall[]) {
     if (mediaId == null) continue;
 
     const name = String(shop.name || 'Campus stall').trim().slice(0, 40);
-    const spot = String(shop.spot || shop.university?.name || 'campus').trim().slice(0, 48);
+    const spot = String(shop.spot || 'campus spot').trim().slice(0, 48);
+    const campus = String(shop.university?.name || '').trim().slice(0, 48);
     const line = lines[i % lines.length];
     const image = singleMediaInput(mediaId);
     await strapi.documents('api::homepage-slide.homepage-slide').create({
       data: {
         title: line.title(name),
-        subtitle: line.subtitle(spot),
+        subtitle: line.subtitle(spot, campus),
         ctaLabel: 'Visit stall',
         ctaHref: `/shops/${shop.documentId}`,
         sortOrder: i,
