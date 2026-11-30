@@ -57,6 +57,8 @@ AWS_CDN_ROOT_PATH=media
 AWS_ACL=
 ```
 
+Leave `AWS_ACL` empty. Do **not** set `public-read` if Object Ownership is “ACLs disabled”.
+
 Then:
 
 ```bash
