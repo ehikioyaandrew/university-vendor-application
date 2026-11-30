@@ -64,9 +64,10 @@ function uploadConfig(env: Core.Config.Shared.ConfigParams['env']) {
           region,
           params: {
             Bucket: bucket,
-            // Must set the key explicitly. If ACL is omitted, @strapi/provider-upload-aws-s3
-            // defaults to public-read, which fails on ACL-disabled buckets.
-            ACL: acl || undefined,
+            // Keep ACL key present. Empty string disables the header; omitting the key
+            // makes @strapi/provider-upload-aws-s3 default to public-read (breaks
+            // ACL-disabled buckets). Prefer empty string over undefined (JSON drops it).
+            ...(acl ? { ACL: acl } : { ACL: '' }),
             signedUrlExpires: env.int('AWS_SIGNED_URL_EXPIRES', 15 * 60),
           },
         },
