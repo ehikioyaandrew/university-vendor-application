@@ -10,6 +10,7 @@ import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { assetUrl } from '../../../core/media';
 import { Category, Product, ProductDetail } from '../../../core/models';
 import { FieldComponent } from '../../../ui/field/field.component';
@@ -38,6 +39,7 @@ const swatches = ['#ff6a00', '#0f766e', '#1d4e89', '#b54708', '#344054', '#9a341
 export class DashItemsComponent {
   readonly stall = inject(StallStore);
   private readonly api = inject(ApiService);
+  private readonly notify = inject(NotifyService);
 
   query = '';
   filterId: 'all' | 'none' | string = 'all';
@@ -54,8 +56,6 @@ export class DashItemsComponent {
   soldOut = false;
   details: ProductDetail[] = [{ label: '', value: '' }];
   kemiNotes = '';
-  kemiNote = '';
-  error = '';
   busy = false;
   kemiBusy = false;
   private photo: File | null = null;
@@ -197,12 +197,10 @@ export class DashItemsComponent {
     const token = this.stall.token;
     const notes = this.kemiNotes.trim() || [this.itemName, this.price, this.description].filter(Boolean).join(' ');
     if (!token || notes.length < 4) {
-      this.error = 'Tell Kemi the item in a short sentence (name + price helps).';
+      this.notify.fail('Tell Kemi the item in a short sentence (name + price helps).');
       return;
     }
     this.kemiBusy = true;
-    this.error = '';
-    this.kemiNote = '';
     this.api.aiListingDraft(token, notes).subscribe({
       next: (response) => {
         this.kemiBusy = false;
@@ -239,11 +237,11 @@ export class DashItemsComponent {
             .filter((row) => row.label && row.value);
           if (!this.details.length) this.details = [{ label: '', value: '' }];
         }
-        this.kemiNote = response.meta?.summary || 'Kemi filled a draft — review and save.';
+        this.notify.ok(response.meta?.summary || 'Kemi filled a draft — review and save.');
       },
       error: (err) => {
         this.kemiBusy = false;
-        this.error = err?.error?.error?.message || 'Kemi could not draft that item.';
+        this.notify.fail(err?.error?.error?.message || 'Kemi could not draft that item.');
       },
     });
   }
@@ -260,9 +258,7 @@ export class DashItemsComponent {
     this.soldOut = false;
     this.details = [{ label: '', value: '' }];
     this.kemiNotes = '';
-    this.kemiNote = '';
     this.photo = null;
-    this.error = '';
   }
 
   removeEditing() {
@@ -275,7 +271,6 @@ export class DashItemsComponent {
     if (!token) return;
     if (!confirm(`Delete “${item.name}” from your shelf?`)) return;
     this.busy = true;
-    this.error = '';
     this.api.deleteProduct(token, item.documentId).subscribe({
       next: () => {
         this.busy = false;
@@ -284,7 +279,7 @@ export class DashItemsComponent {
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Could not delete that item.';
+        this.notify.fail(err?.error?.error?.message || 'Could not delete that item.');
       },
     });
   }
@@ -293,11 +288,10 @@ export class DashItemsComponent {
     const token = this.stall.token;
     if (!token) return;
     if (!this.category) {
-      this.error = 'Pick a category first.';
+      this.notify.fail('Pick a category first.');
       return;
     }
     this.busy = true;
-    this.error = '';
     const details = this.details
       .map((row) => ({ label: row.label.trim(), value: row.value.trim() }))
       .filter((row) => row.label && row.value);
@@ -333,7 +327,9 @@ export class DashItemsComponent {
         },
         error: (err) => {
           this.busy = false;
-          this.error = err?.error?.error?.message || (this.editing ? 'Could not update item.' : 'That item was not saved.');
+          this.notify.fail(
+            err?.error?.error?.message || (this.editing ? 'Could not update item.' : 'That item was not saved.'),
+          );
         },
       });
     };
@@ -343,10 +339,11 @@ export class DashItemsComponent {
       return;
     }
     this.api.upload(token, this.photo).subscribe({
-      next: (files) => (files[0]?.id ? finish(files[0].id) : ((this.busy = false), (this.error = 'That photo was not saved.'))),
+      next: (files) =>
+        files[0]?.id ? finish(files[0].id) : ((this.busy = false), this.notify.fail('That photo was not saved.')),
       error: () => {
         this.busy = false;
-        this.error = 'That photo was not saved.';
+        this.notify.fail('That photo was not saved.');
       },
     });
   }

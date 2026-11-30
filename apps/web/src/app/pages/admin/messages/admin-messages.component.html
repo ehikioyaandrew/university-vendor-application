@@ -4,8 +4,6 @@
   <p class="muted">Save reusable copy, then blast sellers from your Squad sender ID. About ₦5.41 per SMS unit.</p>
 </div>
 
-@if (error) { <p-message severity="error" [text]="error" /> }
-@if (note) { <p-message severity="success" [text]="note" /> }
 
 <div class="layout">
   <form class="panel" (ngSubmit)="send()">

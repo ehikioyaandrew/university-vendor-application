@@ -1,1 +1,7 @@
+@if (loading.active()) {
+  <div class="api-loading" aria-hidden="true">
+    <div class="api-loading-bar"></div>
+  </div>
+}
+<p-toast position="top-right" />
 <router-outlet />

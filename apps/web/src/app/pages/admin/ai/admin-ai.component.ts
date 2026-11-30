@@ -2,9 +2,9 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { AiAgent, AiCrew, AiJob, SupportTicket } from '../../../core/models';
 import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
@@ -12,7 +12,7 @@ import { AiFaceComponent } from '../../../ui/ai-face/ai-face.component';
 
 @Component({
   selector: 'app-admin-ai',
-  imports: [DatePipe, ButtonModule, CardModule, MessageModule, TagModule, AiFaceComponent],
+  imports: [DatePipe, ButtonModule, CardModule, TagModule, AiFaceComponent],
   templateUrl: './admin-ai.component.html',
   styleUrl: './admin-ai.component.scss',
 })
@@ -20,6 +20,7 @@ export class AdminAiComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly realtime = inject(RealtimeService);
+  private readonly notify = inject(NotifyService);
 
   crew: AiCrew | null = null;
   jobs: AiJob[] = [];
@@ -27,9 +28,6 @@ export class AdminAiComponent {
   busy = false;
   runningId = '';
   decidingId = '';
-  error = '';
-  note = '';
-
   constructor() {
     this.load();
     this.realtime.connect({ allowGuest: false });
@@ -71,14 +69,13 @@ export class AdminAiComponent {
   load() {
     const token = this.session.token();
     if (!token) return;
-    this.error = '';
     this.api.adminAiCrew(token).subscribe({
       next: (response) => {
         this.crew = response.data;
         this.jobs = response.data.recentJobs ?? [];
         this.tickets = response.data.tickets ?? [];
       },
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not load AI crew.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load AI crew.'),
     });
   }
 
@@ -101,17 +98,18 @@ export class AdminAiComponent {
     this.api.adminDecideTicket(token, ticket.documentId, decision).subscribe({
       next: () => {
         this.decidingId = '';
-        this.note =
+        this.notify.ok(
           decision === 'approve'
             ? `${ticket.code} approved — implement when you ask (no auto-deploy).`
             : decision === 'reject'
               ? `${ticket.code} rejected.`
-              : `${ticket.code} closed.`;
+              : `${ticket.code} closed.`,
+        );
         this.load();
       },
       error: (err) => {
         this.decidingId = '';
-        this.error = err?.error?.error?.message || 'Could not save your decision.';
+        this.notify.fail(err?.error?.error?.message || 'Could not save your decision.');
       },
     });
   }
@@ -121,8 +119,6 @@ export class AdminAiComponent {
     const token = this.session.token();
     if (!token) return;
     this.runningId = 'ada';
-    this.error = '';
-    this.note = '';
     this.api
       .adminAiRun(token, {
         jobType: 'homepage_curate',
@@ -131,12 +127,12 @@ export class AdminAiComponent {
       .subscribe({
         next: (response) => {
           this.runningId = '';
-          this.note = response.data?.summary || 'Ada refreshed the homepage shelf and hero.';
+          this.notify.ok(response.data?.summary || 'Ada refreshed the homepage shelf and hero.');
           this.load();
         },
         error: (err) => {
           this.runningId = '';
-          this.error = err?.error?.error?.message || 'Ada could not curate the homepage.';
+          this.notify.fail(err?.error?.error?.message || 'Ada could not curate the homepage.');
         },
       });
   }

@@ -4,9 +4,9 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { Category, University } from '../../../core/models';
 import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
@@ -23,7 +23,6 @@ type CatalogKind = 'category' | 'campus';
     CardModule,
     DialogModule,
     InputTextModule,
-    MessageModule,
     TableModule,
   ],
   templateUrl: './admin-catalog.component.html',
@@ -33,11 +32,10 @@ export class AdminCatalogComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly realtime = inject(RealtimeService);
+  private readonly notify = inject(NotifyService);
 
   categories: Category[] = [];
   universities: University[] = [];
-  error = '';
-  note = '';
   busy = false;
 
   editorOpen = false;
@@ -70,17 +68,15 @@ export class AdminCatalogComponent {
     if (!token) return;
     this.api.adminCategories(token).subscribe({
       next: (response) => (this.categories = response.data ?? []),
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not load categories.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load categories.'),
     });
     this.api.adminUniversities(token).subscribe({
       next: (response) => (this.universities = response.data ?? []),
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not load campuses.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load campuses.'),
     });
   }
 
   openCreate(kind: CatalogKind) {
-    this.error = '';
-    this.note = '';
     this.editorKind = kind;
     this.editorId = '';
     this.editorName = '';
@@ -88,8 +84,6 @@ export class AdminCatalogComponent {
   }
 
   openEditCategory(row: Category) {
-    this.error = '';
-    this.note = '';
     this.editorKind = 'category';
     this.editorId = row.documentId;
     this.editorName = row.name;
@@ -97,8 +91,6 @@ export class AdminCatalogComponent {
   }
 
   openEditCampus(row: University) {
-    this.error = '';
-    this.note = '';
     this.editorKind = 'campus';
     this.editorId = row.documentId;
     this.editorName = row.name;
@@ -116,7 +108,6 @@ export class AdminCatalogComponent {
     const name = this.editorName.trim();
     if (!token || !name) return;
     this.busy = true;
-    this.error = '';
 
     if (this.editorKind === 'category') {
       this.api
@@ -127,13 +118,13 @@ export class AdminCatalogComponent {
         .subscribe({
           next: () => {
             this.busy = false;
-            this.note = this.editorId ? 'Category updated.' : 'Category added.';
+            this.notify.ok(this.editorId ? 'Category updated.' : 'Category added.');
             this.closeEditor();
             this.reload();
           },
           error: (err) => {
             this.busy = false;
-            this.error = err?.error?.error?.message || 'Could not save category.';
+            this.notify.fail(err?.error?.error?.message || 'Could not save category.');
           },
         });
       return;
@@ -147,13 +138,13 @@ export class AdminCatalogComponent {
       .subscribe({
         next: () => {
           this.busy = false;
-          this.note = this.editorId ? 'Campus updated.' : 'Campus added.';
+          this.notify.ok(this.editorId ? 'Campus updated.' : 'Campus added.');
           this.closeEditor();
           this.reload();
         },
         error: (err) => {
           this.busy = false;
-          this.error = err?.error?.error?.message || 'Could not save campus.';
+          this.notify.fail(err?.error?.error?.message || 'Could not save campus.');
         },
       });
   }
@@ -182,17 +173,16 @@ export class AdminCatalogComponent {
     const token = this.session.token();
     if (!token || !this.confirmId) return;
     this.busy = true;
-    this.error = '';
 
     const done = (label: string) => {
       this.busy = false;
-      this.note = `${label} removed.`;
+      this.notify.ok(`${label} removed.`);
       this.closeConfirm();
       this.reload();
     };
     const fail = (fallback: string, err: { error?: { error?: { message?: string } } }) => {
       this.busy = false;
-      this.error = err?.error?.error?.message || fallback;
+      this.notify.fail(err?.error?.error?.message || fallback);
     };
 
     if (this.confirmKind === 'category') {

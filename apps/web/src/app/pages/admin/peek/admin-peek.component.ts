@@ -5,12 +5,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { MessageModule } from 'primeng/message';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { AdminPeek, SalesRange } from '../../../core/models';
 import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
@@ -25,7 +25,6 @@ import { SessionService } from '../../../core/session.service';
     AvatarModule,
     ButtonModule,
     CardModule,
-    MessageModule,
     SelectButtonModule,
     TableModule,
     TagModule,
@@ -39,11 +38,10 @@ export class AdminPeekComponent {
   private readonly session = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly realtime = inject(RealtimeService);
+  private readonly notify = inject(NotifyService);
 
   peek: AdminPeek | null = null;
   range: SalesRange = 'day';
-  error = '';
-  note = '';
   busy = false;
   shopId = '';
 
@@ -72,10 +70,9 @@ export class AdminPeekComponent {
   load() {
     const token = this.session.token();
     if (!token || !this.shopId) return;
-    this.error = '';
     this.api.adminPeekShop(token, this.shopId, this.range).subscribe({
       next: (response) => (this.peek = response.data),
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not open seller view.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not open seller view.'),
     });
   }
 
@@ -98,16 +95,15 @@ export class AdminPeekComponent {
     const token = this.session.token();
     if (!token || !this.shopId) return;
     this.busy = true;
-    this.error = '';
     this.api.adminSetShopStatus(token, this.shopId, 'live').subscribe({
       next: () => {
         this.busy = false;
-        this.note = 'Stall approved and live on the market.';
+        this.notify.ok('Stall approved and live on the market.');
         this.load();
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Could not approve stall.';
+        this.notify.fail(err?.error?.error?.message || 'Could not approve stall.');
       },
     });
   }

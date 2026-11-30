@@ -5,11 +5,11 @@ import { ActivatedRoute } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { Review, StallPlanOption } from '../../../core/models';
 import { shopIsOpen } from '../../../core/shop-open';
 import { PhotoComponent } from '../../../shell/photo/photo.component';
@@ -51,7 +51,6 @@ type PayMethod = 'cash' | 'squad';
     ButtonModule,
     DialogModule,
     InputTextModule,
-    MessageModule,
     SelectModule,
     SelectButtonModule,
     TagModule,
@@ -65,6 +64,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   readonly stall = inject(StallStore);
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly notify = inject(NotifyService);
 
   readonly banks = NIGERIAN_BANKS.map((bank) => ({
     label: bank.name,
@@ -100,8 +100,6 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   payMethod: PayMethod = 'cash';
   payEmail = '';
 
-  error = '';
-  note = '';
   busyProfile = false;
   busyBank = false;
   busySquad = false;
@@ -135,7 +133,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
         this.payMethod = 'squad';
         this.verifySubscriptionPay();
       } else if (sub === 'pay') {
-        this.note = 'Finish your stall plan so the shelf can stay on campus.';
+        this.notify.info('Finish your stall plan so the shelf can stay on campus.');
       }
     });
   }
@@ -239,18 +237,16 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     const token = this.stall.token;
     if (!token) return;
     this.busyOpen = true;
-    this.error = '';
-    this.note = '';
     this.api.goLiveMyShop(token).subscribe({
       next: (response) => {
         this.busyOpen = false;
-        this.note = response.meta?.detail || 'Stall is live.';
+        this.notify.ok(response.meta?.detail || 'Stall is live.');
         this.seededFor = '';
         this.stall.load();
       },
       error: (err) => {
         this.busyOpen = false;
-        this.error = err?.error?.error?.message || 'Could not go live.';
+        this.notify.fail(err?.error?.error?.message || 'Could not go live.');
       },
     });
   }
@@ -263,19 +259,17 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     const token = this.stall.token;
     if (!token) return;
     this.busyOpen = true;
-    this.error = '';
-    this.note = '';
     this.api.resetMyShopSetup(token).subscribe({
       next: (response) => {
         this.busyOpen = false;
         this.resetOpen = false;
-        this.note = response.meta?.detail || 'Setup window reset.';
+        this.notify.ok(response.meta?.detail || 'Setup window reset.');
         this.seededFor = '';
         this.stall.load();
       },
       error: (err) => {
         this.busyOpen = false;
-        this.error = err?.error?.error?.message || 'Could not reset setup.';
+        this.notify.fail(err?.error?.error?.message || 'Could not reset setup.');
       },
     });
   }
@@ -295,22 +289,20 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     const name = this.name.trim();
     const spot = this.spot.trim();
     if (!name || !spot) {
-      this.error = 'Stall name and spot are required.';
+      this.notify.fail('Stall name and spot are required.');
       return;
     }
     this.busyProfile = true;
-    this.error = '';
-    this.note = '';
     this.api.updateShop(token, shop.documentId, { name, spot }).subscribe({
       next: () => {
         this.busyProfile = false;
-        this.note = 'Stall details saved.';
+        this.notify.ok('Stall details saved.');
         this.seededFor = '';
         this.stall.load();
       },
       error: (err) => {
         this.busyProfile = false;
-        this.error = err?.error?.error?.message || 'Could not save stall details.';
+        this.notify.fail(err?.error?.error?.message || 'Could not save stall details.');
       },
     });
   }
@@ -320,18 +312,16 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     const shop = this.stall.shop;
     if (!token || !shop) return;
     if (!this.photo) {
-      this.error = 'Choose a shop photo first.';
+      this.notify.fail('Choose a shop photo first.');
       return;
     }
     this.busyCover = true;
-    this.error = '';
-    this.note = '';
     this.api.upload(token, this.photo).subscribe({
       next: (files) => {
         const id = files[0]?.id;
         if (!id) {
           this.busyCover = false;
-          this.error = 'That shop photo was not saved.';
+          this.notify.fail('That shop photo was not saved.');
           return;
         }
         this.api.updateShopCover(token, shop.documentId, id).subscribe({
@@ -340,19 +330,19 @@ export class DashShopComponent implements DoCheck, OnDestroy {
             if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
             this.previewUrl = '';
             this.busyCover = false;
-            this.note = 'Shop photo updated.';
+            this.notify.ok('Shop photo updated.');
             this.seededFor = '';
             this.stall.load();
           },
           error: () => {
             this.busyCover = false;
-            this.error = 'That shop photo was not saved.';
+            this.notify.fail('That shop photo was not saved.');
           },
         });
       },
       error: () => {
         this.busyCover = false;
-        this.error = 'That shop photo was not saved.';
+        this.notify.fail('That shop photo was not saved.');
       },
     });
   }
@@ -366,28 +356,26 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     const accountName = this.accountName.trim();
     const accountNumber = this.accountNumber.replace(/\s+/g, '').trim();
     if (!bankName || !bankCode || !accountName || !accountNumber) {
-      this.error = 'Bank, account name, and account number are required for settlement.';
+      this.notify.fail('Bank, account name, and account number are required for settlement.');
       return;
     }
     if (!/^\d{10}$/.test(accountNumber)) {
-      this.error = 'Enter a 10-digit Nigerian account number.';
+      this.notify.fail('Enter a 10-digit Nigerian account number.');
       return;
     }
     this.busyBank = true;
-    this.error = '';
-    this.note = '';
     this.api
       .updateShop(token, shop.documentId, { bankName, bankCode, accountName, accountNumber })
       .subscribe({
         next: () => {
           this.busyBank = false;
-          this.note = 'Settlement account saved.';
+          this.notify.ok('Settlement account saved.');
           this.seededFor = '';
           this.stall.load();
         },
         error: (err) => {
           this.busyBank = false;
-          this.error = err?.error?.error?.message || 'Could not save settlement account.';
+          this.notify.fail(err?.error?.error?.message || 'Could not save settlement account.');
         },
       });
   }
@@ -396,12 +384,10 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     const token = this.stall.token;
     if (!token || !this.stall.shop) return;
     this.busySquad = true;
-    this.error = '';
-    this.note = '';
     this.api.syncMyShopSquad(token).subscribe({
       next: () => {
         this.busySquad = false;
-        this.note = 'Squad settlement linked. Digital sales will settle to this account (T+1).';
+        this.notify.ok('Squad settlement linked. Digital sales will settle to this account (T+1).');
         this.seededFor = '';
         this.stall.load();
       },
@@ -409,13 +395,15 @@ export class DashShopComponent implements DoCheck, OnDestroy {
         this.busySquad = false;
         const raw = String(err?.error?.error?.message || err?.message || '').trim();
         if (/not authorized for feature/i.test(raw)) {
-          this.error =
-            'Squad says this merchant is not an aggregator yet. Ask Squad support to enable Aggregator / Sub-merchants on the Oja account, then retry Connect Squad.';
+          this.notify.fail(
+            'Squad says this merchant is not an aggregator yet. Ask Squad support to enable Aggregator / Sub-merchants on the Oja account, then retry Connect Squad.',
+          );
           return;
         }
-        this.error =
+        this.notify.fail(
           raw ||
-          'Could not connect Squad. Save the account first, and check Admin → Squad settings (enabled + secret key).';
+            'Could not connect Squad. Save the account first, and check Admin → Squad settings (enabled + secret key).',
+        );
       },
     });
   }
@@ -440,14 +428,12 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     if (this.payMethod === 'squad') {
       const email = this.payEmail.trim();
       if (!email) {
-        this.error = 'Enter a real email for the Squad receipt.';
+        this.notify.fail('Enter a real email for the Squad receipt.');
         return;
       }
     }
 
     this.busySub = true;
-    this.error = '';
-    this.note = '';
     const callbackUrl = `${window.location.origin}/dashboard/settings?sub=paid`;
     this.api
       .payShopSubscription(token, {
@@ -461,10 +447,11 @@ export class DashShopComponent implements DoCheck, OnDestroy {
         next: (response) => {
           if (this.payMethod === 'cash') {
             this.busySub = false;
-            this.note =
+            this.notify.ok(
               response.meta?.awaitingOjaApproval === false
                 ? 'Cash plan recorded — subscription is active.'
-                : 'Cash plan recorded. Subscription is active — wait for Oja to Approve live.';
+                : 'Cash plan recorded. Subscription is active — wait for Oja to Approve live.',
+            );
             this.seededFor = '';
             this.stall.load();
             return;
@@ -475,11 +462,11 @@ export class DashShopComponent implements DoCheck, OnDestroy {
             return;
           }
           this.busySub = false;
-          this.error = 'Squad did not return a checkout link. Use Cash for now, or check Admin → Squad settings.';
+          this.notify.fail('Squad did not return a checkout link. Use Cash for now, or check Admin → Squad settings.');
         },
         error: (err) => {
           this.busySub = false;
-          this.error = err?.error?.error?.message || 'Could not start stall plan payment.';
+          this.notify.fail(err?.error?.error?.message || 'Could not start stall plan payment.');
         },
       });
   }
@@ -488,19 +475,19 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     const token = this.stall.token;
     if (!token) return;
     this.busySub = true;
-    this.error = '';
     this.api.verifyShopSubscription(token).subscribe({
       next: () => {
         this.busySub = false;
-        this.note = 'Squad plan verified — subscription active and stall approved for the market.';
+        this.notify.ok('Squad plan verified — subscription active and stall approved for the market.');
         this.seededFor = '';
         this.stall.load();
       },
       error: (err) => {
         this.busySub = false;
-        this.error =
+        this.notify.fail(
           err?.error?.error?.message ||
-          'Payment not confirmed yet. If you just paid, wait a moment and tap Verify payment.';
+            'Payment not confirmed yet. If you just paid, wait a moment and tap Verify payment.',
+        );
       },
     });
   }

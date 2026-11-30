@@ -13,6 +13,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
 import { ToolbarModule } from 'primeng/toolbar';
 import { interval } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { SalesRange } from '../../../core/models';
 import { shopIsOpen } from '../../../core/shop-open';
 import { AvatarComponent } from '../../../shell/avatar/avatar.component';
@@ -49,6 +50,7 @@ import { StallStore } from '../stall.store';
 export class DashHomeComponent {
   readonly stall = inject(StallStore);
   private readonly api = inject(ApiService);
+  private readonly notify = inject(NotifyService);
   readonly ranges: { id: SalesRange; label: string }[] = [
     { id: 'day', label: 'Today' },
     { id: 'week', label: 'This week' },
@@ -69,8 +71,6 @@ export class DashHomeComponent {
   get opening() {
     return !!this.stall.shop && !shopIsOpen(this.stall.shop);
   }
-  error = '';
-  note = '';
   linkCopied = false;
   busy = false;
   bump = false;
@@ -196,10 +196,10 @@ export class DashHomeComponent {
     try {
       await navigator.clipboard.writeText(url);
       this.linkCopied = true;
-      this.note = 'Public stall link copied.';
+      this.notify.ok('Public stall link copied.');
       setTimeout(() => (this.linkCopied = false), 2000);
     } catch {
-      this.error = 'Could not copy link. Copy it from the address bar on your public page.';
+      this.notify.fail('Could not copy link. Copy it from the address bar on your public page.');
     }
   }
 
@@ -243,8 +243,6 @@ export class DashHomeComponent {
     const token = this.stall.token;
     if (!token || this.opening || this.suspended || this.pendingApproval) return;
     this.busy = true;
-    this.error = '';
-    this.note = '';
     const paymentMethod = this.pay === 'cash' || this.pay === 'transfer' ? this.pay : undefined;
     const finish = (receiptId?: number) => {
       this.api
@@ -264,17 +262,16 @@ export class DashHomeComponent {
             this.pay = 'cash';
             this.receipt = null;
             this.busy = false;
-            this.note =
-              paymentMethod === 'transfer'
-                ? 'Bank transfer saved to the book.'
-                : receiptId
-                  ? 'Sale and receipt saved.'
-                  : '';
+            if (paymentMethod === 'transfer') {
+              this.notify.ok('Bank transfer saved to the book.');
+            } else if (receiptId) {
+              this.notify.ok('Sale and receipt saved.');
+            }
             this.stall.refreshLive();
           },
           error: (err) => {
             this.busy = false;
-            this.error = err?.error?.error?.message || 'That sale was not saved.';
+            this.notify.fail(err?.error?.error?.message || 'That sale was not saved.');
           },
         });
     };
@@ -287,14 +284,14 @@ export class DashHomeComponent {
       next: (files) => {
         if (!files[0]?.id) {
           this.busy = false;
-          this.error = 'Receipt photo was not uploaded.';
+          this.notify.fail('Receipt photo was not uploaded.');
           return;
         }
         finish(files[0].id);
       },
       error: () => {
         this.busy = false;
-        this.error = 'Receipt photo was not uploaded.';
+        this.notify.fail('Receipt photo was not uploaded.');
       },
     });
   }

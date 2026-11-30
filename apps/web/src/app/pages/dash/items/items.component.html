@@ -132,7 +132,6 @@
           [disabled]="kemiBusy || busy"
           (onClick)="askKemi()"
         />
-        @if (kemiNote) { <p-message severity="success" [text]="kemiNote" /> }
       </div>
 
       <app-field label="Category">
@@ -220,7 +219,6 @@
         </div>
       }
 
-      @if (error) { <p-message severity="error" [text]="error" /> }
     </div>
 
     <div class="dialog-actions">

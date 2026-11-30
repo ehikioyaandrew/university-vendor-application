@@ -10,13 +10,6 @@
     <p-button label="Add slide" icon="pi pi-plus" (onClick)="openCreate()" />
   </header>
 
-  @if (error) {
-    <p-message severity="error" [text]="error" />
-  }
-  @if (note) {
-    <p-message severity="success" [text]="note" />
-  }
-
   <p-table [value]="slides" [tableStyle]="{ 'min-width': '40rem' }">
     <ng-template pTemplate="header">
       <tr>
@@ -100,9 +93,6 @@
       <input type="file" accept="image/*" (change)="pick($event)" />
     </app-field>
     <p class="hint">Upload wins over URL. Starter files live in the web app under /hero/.</p>
-    @if (error) {
-      <p-message severity="error" [text]="error" />
-    }
   </div>
   <div class="dialog-actions">
     <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="editorOpen = false" />

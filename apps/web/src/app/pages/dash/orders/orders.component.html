@@ -153,9 +153,6 @@
           }
         </div>
 
-        @if (error) { <p-message severity="error" [text]="error" /> }
-        @if (note) { <p-message severity="success" [text]="note" /> }
-
         @if (order.status === 'owed') {
           <div class="squad-box">
             <app-field label="Buyer email for Squad">
@@ -180,30 +177,30 @@
 
         <div class="actions">
           @if (order.status === 'owed') {
-            <p-button label="Paid cash" icon="pi pi-check" severity="success" [disabled]="busy" (onClick)="settleCash(order)" />
-            <p-button label="Paid transfer" icon="pi pi-building-columns" severity="info" [outlined]="true" [disabled]="busy" (onClick)="settleTransfer(order)" />
+            <p-button label="Paid cash" icon="pi pi-check" severity="success" [loading]="busy" [disabled]="busy" (onClick)="settleCash(order)" />
+            <p-button label="Paid transfer" icon="pi pi-building-columns" severity="info" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="settleTransfer(order)" />
           }
           @if ((order.fulfillmentStatus || 'placed') === 'placed' && order.status !== 'cancelled') {
-            <p-button label="Accept" icon="pi pi-check-circle" [outlined]="true" [disabled]="busy" (onClick)="accept(order)" />
+            <p-button label="Accept" icon="pi pi-check-circle" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="accept(order)" />
           }
           @if (order.fulfillmentStatus === 'accepted') {
-            <p-button label="Preparing" icon="pi pi-spin pi-cog" [outlined]="true" [disabled]="busy" (onClick)="preparing(order)" />
+            <p-button label="Preparing" icon="pi pi-spin pi-cog" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="preparing(order)" />
           }
           @if (order.fulfillmentStatus === 'preparing' || order.fulfillmentStatus === 'accepted') {
-            <p-button label="Ready for pickup" icon="pi pi-flag" [outlined]="true" [disabled]="busy" (onClick)="ready(order)" />
+            <p-button label="Ready for pickup" icon="pi pi-flag" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="ready(order)" />
           }
           @if (order.status === 'paid' || order.fulfillmentStatus === 'ready') {
-            <p-button label="Mark collected" icon="pi pi-box" severity="secondary" [outlined]="true" [disabled]="busy" (onClick)="collect(order)" />
+            <p-button label="Mark collected" icon="pi pi-box" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="collect(order)" />
             @if (order.paymentMethod === 'squad' || order.squadRef) {
               <p-button label="Re-verify Squad" icon="pi pi-verified" severity="secondary" [text]="true" [loading]="busy" (onClick)="verifySquad(order)" />
             }
           }
           @if ((order.status === 'paid' || order.status === 'collected') && !order.paymentMethod) {
-            <p-button label="Tag cash" icon="pi pi-money-bill" severity="success" [outlined]="true" [disabled]="busy" (onClick)="tagCash(order)" />
-            <p-button label="Tag transfer" icon="pi pi-building-columns" severity="info" [outlined]="true" [disabled]="busy" (onClick)="tagTransfer(order)" />
+            <p-button label="Tag cash" icon="pi pi-money-bill" severity="success" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="tagCash(order)" />
+            <p-button label="Tag transfer" icon="pi pi-building-columns" severity="info" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="tagTransfer(order)" />
           }
           @if (order.status !== 'cancelled' && order.status !== 'collected') {
-            <p-button label="Cancel order" icon="pi pi-times" severity="danger" [text]="true" [disabled]="busy" (onClick)="cancel(order)" />
+            <p-button label="Cancel order" icon="pi pi-times" severity="danger" [text]="true" [loading]="busy" [disabled]="busy" (onClick)="cancel(order)" />
           }
         </div>
       </aside>

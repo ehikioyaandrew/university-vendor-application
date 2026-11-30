@@ -6,7 +6,6 @@ import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
@@ -14,6 +13,7 @@ import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
 import { DialogModule } from 'primeng/dialog';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { AdminOverview, SalesRange, ShopMoneyRow } from '../../../core/models';
 import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
@@ -30,7 +30,6 @@ import { FieldComponent } from '../../../ui/field/field.component';
     ButtonModule,
     CardModule,
     InputTextModule,
-    MessageModule,
     ProgressBarModule,
     SelectButtonModule,
     TableModule,
@@ -46,13 +45,12 @@ export class AdminHomeComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly realtime = inject(RealtimeService);
+  private readonly notify = inject(NotifyService);
 
   overview: AdminOverview | null = null;
   rows: ShopMoneyRow[] = [];
   range: SalesRange = 'day';
-  error = '';
   busy = false;
-  note = '';
   query = '';
   shelfFilter: 'all' | 'pending' | 'opening' | 'live' | 'suspended' | 'expired' = 'all';
   bankOpen = false;
@@ -113,14 +111,13 @@ export class AdminHomeComponent {
   load() {
     const token = this.session.token();
     if (!token) return;
-    this.error = '';
     this.api.adminOverview(token, this.range).subscribe({
       next: (response) => (this.overview = response.data),
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not load overview.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load overview.'),
     });
     this.api.adminShopsMoney(token, this.range).subscribe({
       next: (response) => (this.rows = response.data ?? []),
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not load shop money.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load shop money.'),
     });
   }
 
@@ -156,15 +153,14 @@ export class AdminHomeComponent {
     const token = this.session.token();
     if (!token) return;
     this.busy = true;
-    this.note = '';
     this.api.adminRemind(token, row.documentId).subscribe({
       next: () => {
         this.busy = false;
-        this.note = `Reminder logged for ${row.name}.`;
+        this.notify.ok(`Reminder logged for ${row.name}.`);
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Reminder failed.';
+        this.notify.fail(err?.error?.error?.message || 'Reminder failed.');
       },
     });
   }
@@ -181,12 +177,12 @@ export class AdminHomeComponent {
       .subscribe({
         next: () => {
           this.busy = false;
-          this.note = `${row.name} is on a free waived plan.`;
+          this.notify.ok(`${row.name} is on a free waived plan.`);
           this.load();
         },
         error: (err) => {
           this.busy = false;
-          this.error = err?.error?.error?.message || 'Could not update subscription.';
+          this.notify.fail(err?.error?.error?.message || 'Could not update subscription.');
         },
       });
   }
@@ -205,12 +201,12 @@ export class AdminHomeComponent {
       .subscribe({
         next: () => {
           this.busy = false;
-          this.note = `${row.name} subscription ends in ${days} day(s).`;
+          this.notify.ok(`${row.name} subscription ends in ${days} day(s).`);
           this.load();
         },
         error: (err) => {
           this.busy = false;
-          this.error = err?.error?.error?.message || 'Could not update subscription.';
+          this.notify.fail(err?.error?.error?.message || 'Could not update subscription.');
         },
       });
   }
@@ -239,12 +235,12 @@ export class AdminHomeComponent {
         next: () => {
           this.busy = false;
           this.bankOpen = false;
-          this.note = `Bank saved for ${this.bankRow?.name}.`;
+          this.notify.ok(`Bank saved for ${this.bankRow?.name}.`);
           this.load();
         },
         error: (err) => {
           this.busy = false;
-          this.error = err?.error?.error?.message || 'Could not save bank.';
+          this.notify.fail(err?.error?.error?.message || 'Could not save bank.');
         },
       });
   }
@@ -256,12 +252,14 @@ export class AdminHomeComponent {
     this.api.adminSyncShopSquad(token, row.documentId).subscribe({
       next: () => {
         this.busy = false;
-        this.note = `${row.name} linked on Squad.`;
+        this.notify.ok(`${row.name} linked on Squad.`);
         this.load();
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Could not sync Squad sub-merchant. Save bank + enable Squad first.';
+        this.notify.fail(
+          err?.error?.error?.message || 'Could not sync Squad sub-merchant. Save bank + enable Squad first.',
+        );
       },
     });
   }
@@ -289,12 +287,12 @@ export class AdminHomeComponent {
     this.api.adminSetShopOpen(token, row.documentId, input).subscribe({
       next: () => {
         this.busy = false;
-        this.note = success;
+        this.notify.ok(success);
         this.load();
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Could not update stall countdown.';
+        this.notify.fail(err?.error?.error?.message || 'Could not update stall countdown.');
       },
     });
   }
@@ -306,17 +304,18 @@ export class AdminHomeComponent {
     this.api.adminSetShopStatus(token, row.documentId, status).subscribe({
       next: () => {
         this.busy = false;
-        this.note =
+        this.notify.ok(
           status === 'suspended'
             ? `${row.name} suspended.`
             : status === 'pending'
               ? `${row.name} marked pending.`
-              : `${row.name} approved / live.`;
+              : `${row.name} approved / live.`,
+        );
         this.load();
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Could not update shop status.';
+        this.notify.fail(err?.error?.error?.message || 'Could not update shop status.');
       },
     });
   }

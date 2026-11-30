@@ -7,6 +7,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { Order } from '../../../core/models';
 import { PhotoComponent } from '../../../shell/photo/photo.component';
 import { FieldComponent } from '../../../ui/field/field.component';
@@ -34,14 +35,13 @@ const swatches = ['#ff6a00', '#0f766e', '#1d4e89', '#b54708', '#344054', '#9a341
 export class DashOrdersComponent {
   readonly stall = inject(StallStore);
   private readonly api = inject(ApiService);
+  private readonly notify = inject(NotifyService);
   filter: 'all' | 'cash' | 'transfer' | 'squad' | 'owed' = 'all';
   stage: 'all' | 'placed' | 'accepted' | 'preparing' | 'ready' | 'collected' = 'all';
   dateRange: 'day' | 'week' | 'month' | 'all' = 'day';
   selectedId = '';
   squadEmail = '';
   busy = false;
-  error = '';
-  note = '';
   readonly filters = [
     { id: 'all' as const, label: 'All' },
     { id: 'cash' as const, label: 'Cash' },
@@ -214,24 +214,22 @@ export class DashOrdersComponent {
     if (!token) return;
     const email = (this.squadEmail || order.buyerEmail || '').trim();
     if (!email || !email.includes('@')) {
-      this.error = 'Enter the buyer email for Squad checkout.';
+      this.notify.fail('Enter the buyer email for Squad checkout.');
       return;
     }
     this.busy = true;
-    this.error = '';
-    this.note = '';
     this.api.payWithSquad(token, order.documentId, { email }).subscribe({
       next: (response) => {
         this.busy = false;
         this.selectedId = order.documentId;
-        this.note = 'Squad checkout ready — open the link for the buyer.';
+        this.notify.ok('Squad checkout ready — open the link for the buyer.');
         this.stall.refreshLive();
         const url = response.meta?.checkoutUrl || response.data?.squadCheckoutUrl;
         if (url && typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Could not start Squad checkout.';
+        this.notify.fail(err?.error?.error?.message || 'Could not start Squad checkout.');
       },
     });
   }
@@ -240,18 +238,16 @@ export class DashOrdersComponent {
     const token = this.stall.token;
     if (!token) return;
     this.busy = true;
-    this.error = '';
-    this.note = '';
     this.api.verifySquad(token, order.documentId, order.squadRef || undefined).subscribe({
       next: () => {
         this.busy = false;
         this.selectedId = order.documentId;
-        this.note = 'Squad payment verified.';
+        this.notify.ok('Squad payment verified.');
         this.stall.refreshLive();
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Could not verify Squad payment.';
+        this.notify.fail(err?.error?.error?.message || 'Could not verify Squad payment.');
       },
     });
   }
@@ -273,8 +269,6 @@ export class DashOrdersComponent {
     const token = this.stall.token;
     if (!token) return;
     this.busy = true;
-    this.error = '';
-    this.note = '';
     this.api.settleOrder(token, order.documentId, input).subscribe({
       next: () => {
         this.busy = false;
@@ -283,7 +277,7 @@ export class DashOrdersComponent {
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Could not update that order.';
+        this.notify.fail(err?.error?.error?.message || 'Could not update that order.');
       },
     });
   }

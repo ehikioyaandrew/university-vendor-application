@@ -13,13 +13,6 @@
     <input pInputText [(ngModel)]="email" name="email" type="email" placeholder="you@campus.edu" />
   </app-field>
 
-  @if (error) {
-    <p-message severity="error" [text]="error" />
-  }
-  @if (note) {
-    <p-message severity="success" [text]="note" />
-  }
-
   <section class="grid gap-2 rounded-2xl bg-white/95 p-3.5">
     <strong>Feedback (auto)</strong>
     <p class="m-0 text-[13px] font-semibold text-oja-muted">

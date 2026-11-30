@@ -73,12 +73,6 @@
           <app-field label="Note (optional)">
             <input pInputText name="note" [(ngModel)]="note" placeholder="No onions, call when ready…" />
           </app-field>
-          @if (error) {
-            <p-message severity="error" [text]="error" />
-          }
-          @if (noteOk) {
-            <p-message severity="success" [text]="noteOk" />
-          }
           <p-button
             type="button"
             label="Add to cart"

@@ -4,9 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
 import { ApiService } from '../../core/api.service';
+import { NotifyService } from '../../core/notify.service';
 import { Order, Product } from '../../core/models';
 import { SessionService } from '../../core/session.service';
 import { shopIsOpen } from '../../core/shop-open';
@@ -30,7 +30,6 @@ import { FieldComponent } from '../../ui/field/field.component';
     ButtonModule,
     InputTextModule,
     PasswordModule,
-    MessageModule,
   ],
   templateUrl: './item.component.html'
 })
@@ -38,6 +37,7 @@ export class ItemComponent {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
+  private readonly notify = inject(NotifyService);
   item: Product | null = null;
   order: Order | null = null;
 
@@ -47,8 +47,6 @@ export class ItemComponent {
   email = '';
   note = '';
   busy = false;
-  error = '';
-  noteOk = '';
 
   get opening() {
     return !!this.item?.shop && !shopIsOpen(this.item.shop);
@@ -77,12 +75,10 @@ export class ItemComponent {
     const phone = this.phone.trim();
     const password = this.password;
     if (!name || !phone || !password) {
-      this.error = 'Name, phone, and password are required.';
+      this.notify.fail('Name, phone, and password are required.');
       return;
     }
     this.busy = true;
-    this.error = '';
-    this.noteOk = '';
     this.api.registerBuyer({ phone, password, name }).subscribe({
       next: (auth) => {
         this.session.save(auth.jwt, auth.user);
@@ -96,7 +92,7 @@ export class ItemComponent {
           },
           error: () => {
             this.busy = false;
-            this.error = 'Could not sign you in. Check phone/password, or use a new phone to register.';
+            this.notify.fail('Could not sign you in. Check phone/password, or use a new phone to register.');
           },
         });
       },
@@ -109,11 +105,11 @@ export class ItemComponent {
       this.api.cartUpsert(token, { product: this.item!.documentId, quantity: 1 }).subscribe({
         next: () => {
           this.busy = false;
-          this.noteOk = 'Added to cart.';
+          this.notify.ok('Added to cart.');
         },
         error: (err) => {
           this.busy = false;
-          this.error = err?.error?.error?.message || 'Could not add to cart.';
+          this.notify.fail(err?.error?.error?.message || 'Could not add to cart.');
         },
       });
     });
@@ -135,27 +131,29 @@ export class ItemComponent {
             const email = this.email.trim();
             if (!email) {
               this.busy = false;
-              this.noteOk = 'Order placed — pay from My orders or at the stall.';
+              this.notify.ok('Order placed — pay from My orders or at the stall.');
               return;
             }
             this.api.payWithSquad(token, response.data.documentId, { email }).subscribe({
               next: (paid) => {
                 this.busy = false;
                 this.order = paid.data;
-                this.noteOk = 'Order placed. Opening Squad checkout…';
+                this.notify.ok('Order placed. Opening Squad checkout…');
                 const url = paid.meta?.checkoutUrl || paid.data?.squadCheckoutUrl;
                 if (url) window.open(url, '_blank', 'noopener');
               },
               error: (err) => {
                 this.busy = false;
-                this.noteOk = 'Order placed, but Squad checkout failed — settle at the stall.';
-                this.error = err?.error?.error?.message || '';
+                this.notify.warn(
+                  err?.error?.error?.message ||
+                    'Order placed, but Squad checkout failed — settle at the stall.',
+                );
               },
             });
           },
           error: (err) => {
             this.busy = false;
-            this.error = err?.error?.error?.message || 'Could not place that order.';
+            this.notify.fail(err?.error?.error?.message || 'Could not place that order.');
           },
         });
     });
@@ -166,11 +164,10 @@ export class ItemComponent {
     if (!token || !this.order) return;
     const email = this.email.trim() || this.order.buyerEmail || '';
     if (!email) {
-      this.error = 'Add an email to open Squad checkout.';
+      this.notify.fail('Add an email to open Squad checkout.');
       return;
     }
     this.busy = true;
-    this.error = '';
     this.api.payWithSquad(token, this.order.documentId, { email }).subscribe({
       next: (paid) => {
         this.busy = false;
@@ -180,7 +177,7 @@ export class ItemComponent {
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Could not open Squad.';
+        this.notify.fail(err?.error?.error?.message || 'Could not open Squad.');
       },
     });
   }

@@ -3,11 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { SquadSettings } from '../../../core/models';
 import { SessionService } from '../../../core/session.service';
 import { FieldComponent } from '../../../ui/field/field.component';
@@ -23,7 +23,6 @@ import { FieldComponent } from '../../../ui/field/field.component';
     PasswordModule,
     SelectButtonModule,
     ToggleSwitchModule,
-    MessageModule,
   ],
   templateUrl: './admin-settings.component.html',
   styleUrl: './admin-settings.component.scss',
@@ -31,12 +30,11 @@ import { FieldComponent } from '../../../ui/field/field.component';
 export class AdminSettingsComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
+  private readonly notify = inject(NotifyService);
 
   settings: SquadSettings | null = null;
   secretKey = '';
   busy = false;
-  note = '';
-  error = '';
   modes = [
     { id: 'sandbox' as const, label: 'Sandbox' },
     { id: 'live' as const, label: 'Live' },
@@ -51,7 +49,7 @@ export class AdminSettingsComponent {
     if (!token) return;
     this.api.adminSettings(token).subscribe({
       next: (response) => (this.settings = response.data),
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not load settings.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load settings.'),
     });
   }
 
@@ -59,8 +57,6 @@ export class AdminSettingsComponent {
     const token = this.session.token();
     if (!token || !this.settings) return;
     this.busy = true;
-    this.note = '';
-    this.error = '';
     this.api
       .adminSaveSettings(token, {
         squadEnabled: this.settings.squadEnabled,
@@ -78,11 +74,11 @@ export class AdminSettingsComponent {
           this.settings = response.data;
           this.secretKey = '';
           this.busy = false;
-          this.note = 'Squad settings saved. Payments on Money; SMS on Messages.';
+          this.notify.ok('Squad settings saved. Payments on Money; SMS on Messages.');
         },
         error: (err) => {
           this.busy = false;
-          this.error = err?.error?.error?.message || 'Could not save settings.';
+          this.notify.fail(err?.error?.error?.message || 'Could not save settings.');
         },
       });
   }

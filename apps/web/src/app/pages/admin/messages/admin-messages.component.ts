@@ -2,10 +2,10 @@ import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { SmsTemplate, University } from '../../../core/models';
 import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
@@ -20,7 +20,6 @@ import { FieldComponent } from '../../../ui/field/field.component';
     InputTextModule,
     SelectModule,
     TextareaModule,
-    MessageModule,
   ],
   templateUrl: './admin-messages.component.html',
   styleUrl: './admin-messages.component.scss',
@@ -29,6 +28,7 @@ export class AdminMessagesComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly realtime = inject(RealtimeService);
+  private readonly notify = inject(NotifyService);
 
   message = '';
   audience: 'all' | 'campus' | 'expiring' = 'all';
@@ -41,8 +41,6 @@ export class AdminMessagesComponent {
   templateMessage = '';
   editingId = '';
   busy = false;
-  error = '';
-  note = '';
 
   audiences = [
     { id: 'all' as const, label: 'All sellers with a phone' },
@@ -77,7 +75,7 @@ export class AdminMessagesComponent {
     });
     this.api.adminSmsTemplates(token).subscribe({
       next: (response) => (this.templates = response.data ?? []),
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not load templates.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load templates.'),
     });
   }
 
@@ -111,8 +109,6 @@ export class AdminMessagesComponent {
     const token = this.session.token();
     if (!token) return;
     this.busy = true;
-    this.error = '';
-    this.note = '';
     this.api
       .adminSaveSmsTemplate(token, {
         ...(this.editingId ? { documentId: this.editingId } : {}),
@@ -123,13 +119,13 @@ export class AdminMessagesComponent {
       .subscribe({
         next: (response) => {
           this.busy = false;
-          this.note = response.meta?.hint || 'Template saved.';
+          this.notify.ok(response.meta?.hint || 'Template saved.');
           this.clearTemplateForm();
           this.reload();
         },
         error: (err) => {
           this.busy = false;
-          this.error = err?.error?.error?.message || 'Could not save template.';
+          this.notify.fail(err?.error?.error?.message || 'Could not save template.');
         },
       });
   }
@@ -141,13 +137,13 @@ export class AdminMessagesComponent {
     this.api.adminDeleteSmsTemplate(token, template.documentId).subscribe({
       next: () => {
         this.busy = false;
-        this.note = `Deleted ${template.name}.`;
+        this.notify.ok(`Deleted ${template.name}.`);
         if (this.templateId === template.documentId) this.templateId = '';
         this.reload();
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'Could not delete template.';
+        this.notify.fail(err?.error?.error?.message || 'Could not delete template.');
       },
     });
   }
@@ -156,8 +152,6 @@ export class AdminMessagesComponent {
     const token = this.session.token();
     if (!token) return;
     this.busy = true;
-    this.error = '';
-    this.note = '';
     this.api
       .adminSendCampaign(token, {
         message: this.message.trim(),
@@ -168,13 +162,17 @@ export class AdminMessagesComponent {
       .subscribe({
         next: (response) => {
           this.busy = false;
-          this.note = `Campaign sent to ${response.data.recipients} seller(s) via Squad (${response.data.senderId}).`;
+          this.notify.ok(
+            `Campaign sent to ${response.data.recipients} seller(s) via Squad (${response.data.senderId}).`,
+          );
           this.message = '';
           this.templateId = '';
         },
         error: (err) => {
           this.busy = false;
-          this.error = err?.error?.error?.message || 'Could not send SMS. Enable Squad SMS and set a sender ID.';
+          this.notify.fail(
+            err?.error?.error?.message || 'Could not send SMS. Enable Squad SMS and set a sender ID.',
+          );
         },
       });
   }

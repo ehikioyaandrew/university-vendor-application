@@ -1,1 +1,24 @@
 :host { display: block; }
+
+.api-loading {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1200;
+  height: 3px;
+  pointer-events: none;
+  overflow: hidden;
+  background: transparent;
+}
+
+.api-loading-bar {
+  height: 100%;
+  width: 40%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--orange), var(--orange-deep), transparent);
+  animation: api-loading-slide 0.9s ease-in-out infinite;
+}
+
+@keyframes api-loading-slide {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}

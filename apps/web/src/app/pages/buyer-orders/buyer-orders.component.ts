@@ -4,10 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { ApiService } from '../../core/api.service';
+import { NotifyService } from '../../core/notify.service';
 import { Order } from '../../core/models';
 import { RealtimeService } from '../../core/realtime.service';
 import { SessionService } from '../../core/session.service';
@@ -27,7 +27,6 @@ import { FieldComponent } from '../../ui/field/field.component';
     ButtonModule,
     InputTextModule,
     TextareaModule,
-    MessageModule,
     TagModule,
     FieldComponent,
   ],
@@ -37,10 +36,9 @@ export class BuyerOrdersComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly realtime = inject(RealtimeService);
+  private readonly notify = inject(NotifyService);
   orders: Order[] = [];
   email = '';
-  error = '';
-  note = '';
   busyId = '';
   rateStars: Record<string, number> = {};
   rateComment: Record<string, string> = {};
@@ -62,12 +60,12 @@ export class BuyerOrdersComponent {
   reload() {
     const token = this.session.token();
     if (!token) {
-      this.error = 'Sign in as a buyer to see your orders.';
+      this.notify.fail('Sign in as a buyer to see your orders.');
       return;
     }
     this.api.orderHistory(token).subscribe({
       next: (response) => (this.orders = response.data ?? []),
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not load orders.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load orders.'),
     });
   }
 
@@ -132,21 +130,19 @@ export class BuyerOrdersComponent {
     const token = this.session.token();
     const message = this.feedback.trim();
     if (!token || message.length < 8) {
-      this.error = 'Describe the issue so Fola can log it.';
+      this.notify.fail('Describe the issue so Fola can log it.');
       return;
     }
     this.feedbackBusy = true;
-    this.error = '';
-    this.note = '';
     this.api.submitAiFeedback(token, message).subscribe({
       next: (response) => {
         this.feedbackBusy = false;
         this.feedback = '';
-        this.note = response.data.summary || 'Thanks — Fola handled it automatically.';
+        this.notify.ok(response.data.summary || 'Thanks — Fola handled it automatically.');
       },
       error: (err) => {
         this.feedbackBusy = false;
-        this.error = err?.error?.error?.message || 'Could not send feedback.';
+        this.notify.fail(err?.error?.error?.message || 'Could not send feedback.');
       },
     });
   }
@@ -156,22 +152,21 @@ export class BuyerOrdersComponent {
     if (!token) return;
     const email = this.email.trim() || order.buyerEmail || '';
     if (!email.includes('@')) {
-      this.error = 'Enter an email for Squad checkout.';
+      this.notify.fail('Enter an email for Squad checkout.');
       return;
     }
     this.busyId = order.documentId;
-    this.error = '';
     this.api.payWithSquad(token, order.documentId, { email }).subscribe({
       next: (response) => {
         this.busyId = '';
-        this.note = 'Squad checkout opened.';
+        this.notify.ok('Squad checkout opened.');
         const url = response.meta?.checkoutUrl || response.data.squadCheckoutUrl;
         if (url) window.open(url, '_blank', 'noopener');
         this.reload();
       },
       error: (err) => {
         this.busyId = '';
-        this.error = err?.error?.error?.message || 'Could not start Squad.';
+        this.notify.fail(err?.error?.error?.message || 'Could not start Squad.');
       },
     });
   }
@@ -183,12 +178,12 @@ export class BuyerOrdersComponent {
     this.api.verifySquad(token, order.documentId, order.squadRef || undefined).subscribe({
       next: () => {
         this.busyId = '';
-        this.note = 'Payment verified.';
+        this.notify.ok('Payment verified.');
         this.reload();
       },
       error: (err) => {
         this.busyId = '';
-        this.error = err?.error?.error?.message || 'Verify failed.';
+        this.notify.fail(err?.error?.error?.message || 'Verify failed.');
       },
     });
   }
@@ -199,16 +194,15 @@ export class BuyerOrdersComponent {
     const stars = this.rateStars[order.documentId] || 0;
     const comment = (this.rateComment[order.documentId] || '').trim();
     if (stars < 1 || stars > 5 || !comment) {
-      this.error = 'Pick 1–5 stars and leave a short comment.';
+      this.notify.fail('Pick 1–5 stars and leave a short comment.');
       return;
     }
     this.busyId = order.documentId;
-    this.error = '';
     this.api.rateOrder(token, { order: order.documentId, stars, comment }).subscribe({
       next: () => {
         this.busyId = '';
         this.rated.add(order.documentId);
-        this.note = 'Thanks — your rating was saved.';
+        this.notify.ok('Thanks — your rating was saved.');
         delete this.rateStars[order.documentId];
         delete this.rateComment[order.documentId];
       },
@@ -217,11 +211,10 @@ export class BuyerOrdersComponent {
         const message = err?.error?.error?.message || 'Could not save rating.';
         if (/already has your rating/i.test(message)) {
           this.rated.add(order.documentId);
-          this.note = 'You already rated this order.';
-          this.error = '';
+          this.notify.info('You already rated this order.');
           return;
         }
-        this.error = message;
+        this.notify.fail(message);
       },
     });
   }

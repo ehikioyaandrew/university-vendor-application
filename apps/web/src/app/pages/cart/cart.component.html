@@ -9,13 +9,6 @@
     <a class="font-extrabold text-oja-deep" routerLink="/market">Continue shopping</a>
   </header>
 
-  @if (error) {
-    <p-message severity="error" [text]="error" />
-  }
-  @if (ok) {
-    <p-message severity="success" [text]="ok" />
-  }
-
   @if (!cart.items.length) {
     <div class="rounded-[20px] bg-white/95 px-4 py-7 font-semibold text-oja-muted">
       Cart is empty. Add items from a product page.

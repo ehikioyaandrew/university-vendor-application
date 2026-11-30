@@ -47,8 +47,6 @@
     </div>
   </div>
 
-  @if (note) { <p-message severity="success" [text]="note" styleClass="flash" /> }
-
   <p-toolbar styleClass="head-bar">
     <ng-template pTemplate="start">
       <div class="title-block">
@@ -173,8 +171,7 @@
         <input name="receipt" type="file" accept="image/*" (change)="pickReceipt($event)" />
       </app-field>
       <p class="preview">{{ opening ? 'Sales start when the countdown ends.' : suspended ? 'Stall is suspended — recording is locked.' : preview }}</p>
-      @if (error) { <p-message severity="error" [text]="error" /> }
-      <p-button type="submit" [label]="busy ? 'Saving…' : 'Save to the book'" icon="pi pi-plus" [fluid]="true" [disabled]="busy || opening || suspended || pendingApproval" />
+      <p-button type="submit" [label]="busy ? 'Saving…' : 'Save to the book'" icon="pi pi-plus" [fluid]="true" [loading]="busy" [disabled]="busy || opening || suspended || pendingApproval" />
     </form>
   </div>
 }

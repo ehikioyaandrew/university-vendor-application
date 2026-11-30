@@ -4,8 +4,6 @@
   <p class="muted">Paste keys from your Squad dashboard. Sandbox first, then Live when KYC is done.</p>
 </div>
 
-@if (error) { <p-message severity="error" [text]="error" /> }
-@if (note) { <p-message severity="success" [text]="note" /> }
 
 @if (settings) {
   <form class="panel" (ngSubmit)="save()">

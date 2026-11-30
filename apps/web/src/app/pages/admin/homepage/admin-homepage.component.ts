@@ -4,11 +4,11 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TextareaModule } from 'primeng/textarea';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { assetUrl, resolveMediaPath } from '../../../core/media';
 import { HomepageSlide } from '../../../core/models';
 import { RealtimeService } from '../../../core/realtime.service';
@@ -26,7 +26,6 @@ import { FieldComponent } from '../../../ui/field/field.component';
     InputNumberModule,
     TextareaModule,
     ToggleSwitchModule,
-    MessageModule,
     TableModule,
   ],
   templateUrl: './admin-homepage.component.html',
@@ -36,10 +35,9 @@ export class AdminHomepageComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly realtime = inject(RealtimeService);
+  private readonly notify = inject(NotifyService);
 
   slides: HomepageSlide[] = [];
-  error = '';
-  note = '';
   busy = false;
   editorOpen = false;
   editorId = '';
@@ -56,7 +54,7 @@ export class AdminHomepageComponent {
     this.reload();
     this.realtime.connect({ allowGuest: false });
     const off = this.realtime.onHeroRefresh(() => {
-      this.note = 'Ada or another admin updated the hero — list refreshed.';
+      this.notify.info('Ada or another admin updated the hero — list refreshed.');
       this.reload();
     });
     inject(DestroyRef).onDestroy(() => {
@@ -74,13 +72,11 @@ export class AdminHomepageComponent {
     if (!token) return;
     this.api.adminHomepageSlides(token).subscribe({
       next: (response) => (this.slides = response.data ?? []),
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not load hero slides.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load hero slides.'),
     });
   }
 
   openCreate() {
-    this.error = '';
-    this.note = '';
     this.editorId = '';
     this.title = '';
     this.subtitle = '';
@@ -94,8 +90,6 @@ export class AdminHomepageComponent {
   }
 
   openEdit(row: HomepageSlide) {
-    this.error = '';
-    this.note = '';
     this.editorId = row.documentId;
     this.title = row.title;
     this.subtitle = row.subtitle || '';
@@ -118,11 +112,10 @@ export class AdminHomepageComponent {
     if (!token) return;
     const title = this.title.trim();
     if (title.length < 2) {
-      this.error = 'Add a slide title.';
+      this.notify.fail('Add a slide title.');
       return;
     }
     this.busy = true;
-    this.error = '';
     const payload = {
       documentId: this.editorId || undefined,
       title,
@@ -139,12 +132,12 @@ export class AdminHomepageComponent {
         next: () => {
           this.busy = false;
           this.editorOpen = false;
-          this.note = 'Hero slide saved. Landing will pick it up on refresh.';
+          this.notify.ok('Hero slide saved. Landing will pick it up on refresh.');
           this.reload();
         },
         error: (err) => {
           this.busy = false;
-          this.error = err?.error?.error?.message || 'Could not save that slide.';
+          this.notify.fail(err?.error?.error?.message || 'Could not save that slide.');
         },
       });
     };
@@ -154,10 +147,11 @@ export class AdminHomepageComponent {
       return;
     }
     this.api.upload(token, this.photo).subscribe({
-      next: (files) => (files[0]?.id ? finish(files[0].id) : ((this.busy = false), (this.error = 'Upload failed.'))),
+      next: (files) =>
+        files[0]?.id ? finish(files[0].id) : ((this.busy = false), this.notify.fail('Upload failed.')),
       error: () => {
         this.busy = false;
-        this.error = 'Could not upload that image.';
+        this.notify.fail('Could not upload that image.');
       },
     });
   }
@@ -168,10 +162,10 @@ export class AdminHomepageComponent {
     if (!confirm(`Remove “${row.title}” from the hero?`)) return;
     this.api.adminDeleteHomepageSlide(token, row.documentId).subscribe({
       next: () => {
-        this.note = 'Slide removed.';
+        this.notify.ok('Slide removed.');
         this.reload();
       },
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not delete that slide.'),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not delete that slide.'),
     });
   }
 }

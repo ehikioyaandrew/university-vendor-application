@@ -11,13 +11,6 @@
   }
 </header>
 
-@if (error) {
-  <p-message severity="error" [text]="error" styleClass="flash" />
-}
-@if (note) {
-  <p-message severity="success" [text]="note" styleClass="flash" />
-}
-
 @if (stall.shop) {
   <p-selectbutton
     styleClass="tabs"

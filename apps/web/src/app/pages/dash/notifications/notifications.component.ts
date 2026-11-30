@@ -6,6 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { ApiService } from '../../../core/api.service';
+import { NotifyService } from '../../../core/notify.service';
 import { AdminNotification } from '../../../core/models';
 import { StallStore } from '../stall.store';
 
@@ -18,10 +19,9 @@ import { StallStore } from '../stall.store';
 export class DashNotificationsComponent {
   readonly stall = inject(StallStore);
   private readonly api = inject(ApiService);
+  private readonly notify = inject(NotifyService);
   rows: AdminNotification[] = [];
-  error = '';
   feedback = '';
-  feedbackNote = '';
   feedbackBusy = false;
   loading = true;
 
@@ -33,7 +33,6 @@ export class DashNotificationsComponent {
     const token = this.stall.token;
     if (!token) return;
     this.loading = true;
-    this.error = '';
     this.api.myNotifications(token).subscribe({
       next: (response) => {
         this.rows = response.data ?? [];
@@ -53,7 +52,7 @@ export class DashNotificationsComponent {
       },
       error: (err) => {
         this.loading = false;
-        this.error = err?.error?.error?.message || 'Could not load notifications.';
+        this.notify.fail(err?.error?.error?.message || 'Could not load notifications.');
       },
     });
   }
@@ -82,21 +81,19 @@ export class DashNotificationsComponent {
     const token = this.stall.token;
     const message = this.feedback.trim();
     if (!token || message.length < 8) {
-      this.error = 'Describe the issue in a short sentence for Fola.';
+      this.notify.fail('Describe the issue in a short sentence for Fola.');
       return;
     }
     this.feedbackBusy = true;
-    this.error = '';
-    this.feedbackNote = '';
     this.api.submitAiFeedback(token, message).subscribe({
       next: (response) => {
         this.feedbackBusy = false;
         this.feedback = '';
-        this.feedbackNote = response.data.summary || 'Thanks — Fola handled it automatically.';
+        this.notify.ok(response.data.summary || 'Thanks — Fola handled it automatically.');
       },
       error: (err) => {
         this.feedbackBusy = false;
-        this.error = err?.error?.error?.message || 'Could not send feedback.';
+        this.notify.fail(err?.error?.error?.message || 'Could not send feedback.');
       },
     });
   }
