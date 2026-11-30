@@ -65,7 +65,14 @@ export class BuyerOrdersComponent {
     }
     this.api.orderHistory(token).subscribe({
       next: (response) => (this.orders = response.data ?? []),
-      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load orders.'),
+      error: (err) => {
+        const msg = err?.error?.error?.message || 'Could not load orders.';
+        this.notify.fail(
+          /forbidden/i.test(String(msg))
+            ? 'Sign in as a buyer to see My orders (seller Dash login cannot load this list yet).'
+            : msg,
+        );
+      },
     });
   }
 
