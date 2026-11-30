@@ -175,9 +175,14 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       });
     }
     // Keep Media Library folder label in sync with stall name.
-    void ensureShopMediaFolder(strapi, updated).catch((err: unknown) => {
-      strapi.log.warn(`Shop media folder sync failed: ${String((err as Error)?.message || err)}`);
-    });
+    if (updated?.documentId) {
+      void ensureShopMediaFolder(strapi, {
+        documentId: updated.documentId,
+        name: updated.name,
+      }).catch((err: unknown) => {
+        strapi.log.warn(`Shop media folder sync failed: ${String((err as Error)?.message || err)}`);
+      });
+    }
     ctx.body = { data: updated };
   },
 
