@@ -41,6 +41,10 @@ Add origin: S3 **REST** endpoint for `oja-media-staging` (or S3 website — REST
 | Path pattern | Origin | Notes |
 |--------------|--------|--------|
 | `/media*` | media bucket | Matches Strapi `AWS_CDN_ROOT_PATH=media` |
+
+**Angular note:** the app build must **not** emit hashed fonts/CSS assets under `/media/`
+(default Angular `outputPath.media`). That path is reserved for Strapi uploads on CF.
+This repo sets `outputPath.media` to `fonts` in `apps/web/angular.json`.
 | `/upload*` | EC2 API | Media Library + content-api upload (POST allowed) |
 | `/uploads*` | EC2 API | Legacy local files (GET) |
 | `/users-permissions*` | EC2 API | Strapi admin Roles / plugin UI |
