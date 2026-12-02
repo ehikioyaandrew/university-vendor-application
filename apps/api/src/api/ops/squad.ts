@@ -57,13 +57,30 @@ async function squadFetch(
   });
   const json = (await response.json().catch(() => ({}))) as {
     success?: boolean;
-    message?: string;
+    message?: unknown;
     data?: Record<string, any>;
   };
   if (!response.ok || json?.success === false) {
-    throw new Error(json?.message || `Squad request failed (${response.status})`);
+    throw new Error(formatSquadMessage(json?.message, response.status));
   }
   return json;
+}
+
+/** Squad sometimes returns message as a string, sometimes as a nested object. */
+function formatSquadMessage(message: unknown, status: number) {
+  if (typeof message === 'string' && message.trim()) return message.trim();
+  if (message && typeof message === 'object') {
+    const row = message as Record<string, unknown>;
+    const nested =
+      row.message || row.error || row.msg || row.description || row.detail;
+    if (typeof nested === 'string' && nested.trim()) return nested.trim();
+    try {
+      return JSON.stringify(message);
+    } catch {
+      /* ignore */
+    }
+  }
+  return `Squad request failed (${status})`;
 }
 
 export async function createSubMerchant(

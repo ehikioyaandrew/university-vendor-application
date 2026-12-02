@@ -37,6 +37,9 @@ export function downloadExcel(shop: string, book: SalesBook) {
     row(['Made (NGN)', { value: book.made }]),
     row(['Cash (NGN)', { value: book.cash }]),
     row(['Transfer (NGN)', { value: book.transfer }]),
+    row(['Squad gross (NGN)', { value: book.squad ?? 0 }]),
+    row([`Oja fee ${book.ojaFeePercent ?? 8}% on Squad (NGN)`, { value: book.squadFee ?? 0 }]),
+    row(['Squad net to stall (NGN)', { value: book.squadNet ?? 0 }]),
     row(['Not tagged (NGN)', { value: book.unmarked }]),
     row(['Still owing (NGN)', { value: book.owing }]),
     row(['Sales', { value: book.salesCount }]),
@@ -46,7 +49,7 @@ export function downloadExcel(shop: string, book: SalesBook) {
     ...book.items.map((item) => row([item.name, { value: item.quantity }, { value: item.amount }])),
   ].join('');
   const sales = [
-    row(['When', 'Buyer', 'Item', 'Quantity', 'Amount (NGN)', 'Payment', 'Status']),
+    row(['When', 'Buyer', 'Item', 'Quantity', 'Amount (NGN)', 'Oja fee (NGN)', 'You get (NGN)', 'Payment', 'Status']),
     ...book.sales.map((sale) =>
       row([
         sale.at,
@@ -54,6 +57,8 @@ export function downloadExcel(shop: string, book: SalesBook) {
         sale.item,
         { value: sale.quantity },
         { value: sale.amount },
+        { value: sale.platformFee ?? 0 },
+        { value: sale.sellerNet ?? sale.amount },
         sale.paymentMethod ?? '',
         sale.status,
       ]),
@@ -126,6 +131,9 @@ export function downloadPdf(shop: string, book: SalesBook) {
     `Made          NGN ${book.made.toLocaleString('en-NG')}`,
     `Cash          NGN ${book.cash.toLocaleString('en-NG')}`,
     `Transfer      NGN ${book.transfer.toLocaleString('en-NG')}`,
+    `Squad gross   NGN ${(book.squad ?? 0).toLocaleString('en-NG')}`,
+    `Oja fee ${book.ojaFeePercent ?? 8}%  NGN ${(book.squadFee ?? 0).toLocaleString('en-NG')}`,
+    `Squad net     NGN ${(book.squadNet ?? 0).toLocaleString('en-NG')}`,
     `Not tagged    NGN ${book.unmarked.toLocaleString('en-NG')}`,
     `Still owing   NGN ${book.owing.toLocaleString('en-NG')}`,
     `Sales         ${book.salesCount}`,
@@ -134,10 +142,13 @@ export function downloadPdf(shop: string, book: SalesBook) {
     ...book.items.map((item) => `${item.quantity} x ${item.name}    NGN ${item.amount.toLocaleString('en-NG')}`),
     '',
     'Each sale',
-    ...book.sales.map(
-      (sale) =>
-        `${sale.buyerName}  ${sale.item}  x${sale.quantity}  NGN ${sale.amount.toLocaleString('en-NG')}  ${sale.paymentMethod || sale.status}`,
-    ),
+    ...book.sales.map((sale) => {
+      const net =
+        sale.paymentMethod === 'squad'
+          ? ` net NGN ${(sale.sellerNet ?? sale.amount).toLocaleString('en-NG')}`
+          : '';
+      return `${sale.buyerName}  ${sale.item}  x${sale.quantity}  NGN ${sale.amount.toLocaleString('en-NG')}${net}  ${sale.paymentMethod || sale.status}`;
+    }),
   ];
   const pages: string[][] = [];
   for (let index = 0; index < lines.length; index += 42) pages.push(lines.slice(index, index + 42));

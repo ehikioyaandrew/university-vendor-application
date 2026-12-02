@@ -120,8 +120,29 @@ export class DashHomeComponent {
     return Number(this.stall.book?.squad ?? 0);
   }
 
+  get squadFeeTotal() {
+    return Number(this.stall.book?.squadFee ?? 0);
+  }
+
+  get squadNetTotal() {
+    return Number(this.stall.book?.squadNet ?? Math.max(0, this.squadTotal - this.squadFeeTotal));
+  }
+
+  get ojaFeePercent() {
+    return Number(this.stall.book?.ojaFeePercent ?? 8);
+  }
+
   get digitalTotal() {
     return this.transferTotal + this.squadTotal;
+  }
+
+  saleDetail(sale: { quantity: number; item: string; amount: number; paymentMethod: string | null; platformFee?: number; sellerNet?: number }) {
+    const base = `${sale.quantity} × ${sale.item} · ₦${Number(sale.amount).toLocaleString('en-NG')}`;
+    if (sale.paymentMethod !== 'squad') return base;
+    const net = Number(sale.sellerNet ?? sale.amount - (sale.platformFee || 0));
+    const fee = Number(sale.platformFee || 0);
+    if (fee <= 0) return `${base} · you get ~₦${net.toLocaleString('en-NG')}`;
+    return `${base} · Oja ${this.ojaFeePercent}% ₦${fee.toLocaleString('en-NG')} · you get ~₦${net.toLocaleString('en-NG')}`;
   }
 
   get preview() {

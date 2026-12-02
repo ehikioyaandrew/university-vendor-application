@@ -23,6 +23,10 @@ export class LandingHeroComponent {
   items: HomepageSlide[] = [];
   index = 0;
 
+  get slide(): HomepageSlide | undefined {
+    return this.items[this.index];
+  }
+
   constructor() {
     interval(6500)
       .pipe(takeUntilDestroyed(this.destroyRef))

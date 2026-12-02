@@ -82,6 +82,12 @@
       <div class="metric-top"><span>Transfer / Squad</span><i class="pi pi-credit-card"></i></div>
       <strong class="transfer">₦{{ digitalTotal | number }}</strong>
       <p>Transfer ₦{{ transferTotal | number }} · Squad ₦{{ squadTotal | number }}</p>
+      @if (squadTotal > 0) {
+        <p class="fee-note">
+          Squad sales: Oja takes {{ ojaFeePercent }}% (₦{{ squadFeeTotal | number }}) —
+          you settle ~₦{{ squadNetTotal | number }} (not the full ₦{{ squadTotal | number }}).
+        </p>
+      }
     </article>
     <article class="metric warn">
       <div class="metric-top"><span>Still owing</span><i class="pi pi-clock"></i></div>
@@ -130,7 +136,7 @@
           <app-person-row
             [name]="sale.buyerName"
             [title]="sale.buyerName"
-            [detail]="sale.quantity + ' × ' + sale.item + ' · ₦' + (sale.amount | number)"
+            [detail]="saleDetail(sale)"
             [tag]="payLabel(sale.paymentMethod, sale.status)"
             [severity]="paySeverity(sale.paymentMethod, sale.status)"
           />

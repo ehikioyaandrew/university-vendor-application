@@ -507,8 +507,10 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     const shop = await ownedShop(strapi, user);
     const asked = ctx.query.range;
     const range: SalesRange = asked === 'week' || asked === 'month' ? asked : 'day';
+    const ops = await getOps(strapi);
+    const ojaFeePercent = Number(ops?.ojaFeePercent ?? 8);
     if (!shop) {
-      ctx.body = { data: buildBook([], range) };
+      ctx.body = { data: buildBook([], range, new Date(), { ojaFeePercent }) };
       return;
     }
     const orders = await strapi.documents('api::order.order').findMany({
@@ -517,7 +519,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       sort: 'createdAt:desc',
       limit: 500,
     });
-    ctx.body = { data: buildBook(orders as unknown as BookOrder[], range) };
+    ctx.body = {
+      data: buildBook(orders as unknown as BookOrder[], range, new Date(), { ojaFeePercent }),
+    };
   },
 
   async update(ctx) {

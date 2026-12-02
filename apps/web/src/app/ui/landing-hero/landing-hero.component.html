@@ -40,11 +40,11 @@
       Oja
     </p>
     <h1 class="m-0 max-w-[16ch] font-display text-[clamp(34px,5.5vw,64px)] font-extrabold leading-[0.95] tracking-tight">
-      {{ items[index]?.title || 'Campus stalls. One market.' }}
+      {{ slide?.title || 'Campus stalls. One market.' }}
     </h1>
     <p class="m-0 max-w-[40ch] text-[clamp(16px,2vw,19px)] font-semibold leading-snug text-white/90">
       {{
-        items[index]?.subtitle ||
+        slide?.subtitle ||
           'Food, fashion, gadgets and more from student vendors at your university — collect on campus.'
       }}
     </p>
@@ -52,10 +52,10 @@
       <button
         type="button"
         class="inline-flex items-center gap-2 rounded-xl bg-oja px-5 py-3 text-sm font-extrabold text-white shadow-[0_12px_28px_rgba(255,106,0,0.35)] transition hover:bg-oja-deep"
-        (click)="go(items[index])"
+        (click)="go(slide)"
       >
         <i class="pi pi-shop"></i>
-        {{ items[index]?.ctaLabel || 'Browse the market' }}
+        {{ slide?.ctaLabel || 'Browse the market' }}
       </button>
       <a
         routerLink="/signup"

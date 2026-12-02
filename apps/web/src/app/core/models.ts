@@ -335,6 +335,8 @@ export interface SaleLine {
   item: string;
   quantity: number;
   amount: number;
+  platformFee?: number;
+  sellerNet?: number;
   paymentMethod: 'cash' | 'transfer' | 'squad' | null;
   status: string;
 }
@@ -355,6 +357,11 @@ export interface SalesBook {
   cash: number;
   transfer: number;
   squad?: number;
+  /** Oja cut on Squad sales in this period */
+  squadFee?: number;
+  /** What the stall should expect after Oja’s Squad fee */
+  squadNet?: number;
+  ojaFeePercent?: number;
   unmarked: number;
   owing: number;
   salesCount: number;

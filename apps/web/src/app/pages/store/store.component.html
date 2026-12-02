@@ -1,6 +1,12 @@
 <app-header />
-<main class="store">
-  @if (shop) {
+
+@if (loading) {
+  <main class="store">
+    <div class="skeleton-hero"></div>
+    <div class="skeleton-row"></div>
+  </main>
+} @else if (shop) {
+  <main class="store">
     @if (opening) {
       <app-countdown
         [opensAt]="shop.opensAt ?? ''"
@@ -10,41 +16,198 @@
       />
     }
 
-    <section class="store-hero" aria-label="Stall cover">
-      <div class="store-hero-media">
+    <section class="storefront" aria-label="Stall storefront">
+      <div class="cover">
         <app-photo kind="hero-photo" [file]="shop.cover" [alt]="shop.name" />
+        <div class="cover-shade" aria-hidden="true"></div>
       </div>
-      <header class="store-hero-copy">
-        <p class="campus">{{ shop.university?.name }}</p>
-        <h1>{{ shop.name }}</h1>
-        <p class="spot">{{ shop.spot }}</p>
-        @if (reviews.length) {
-          <p class="rating">{{ avgStars | number: '1.1-1' }} ★ · {{ reviews.length }} reviews</p>
-        }
-      </header>
+
+      <div class="identity">
+        <div class="identity-main">
+          <p class="campus">{{ shop.university?.name || 'Campus stall' }}</p>
+          <h1>{{ shop.name }}</h1>
+          <p class="spot">
+            <i class="pi pi-map-marker"></i>
+            {{ shop.spot || 'Pickup spot on campus' }}
+          </p>
+          <div class="pills">
+            <span class="pill" [class.open]="!opening" [class.closed]="opening">
+              {{ opening ? 'Opening soon' : 'Open for pickup' }}
+            </span>
+            @if (reviews.length) {
+              <span class="pill soft">{{ avgStars | number: '1.1-1' }} ★ · {{ reviews.length }} reviews</span>
+            }
+            <span class="pill soft">{{ inStockCount }} in stock</span>
+          </div>
+        </div>
+        <div class="identity-actions">
+          <button type="button" class="ghost-btn" (click)="copyLink()">
+            <i class="pi pi-share-alt"></i>
+            Share
+          </button>
+          <a routerLink="/market" class="ghost-btn">
+            <i class="pi pi-shop"></i>
+            Market
+          </a>
+          <a routerLink="/cart" class="solid-btn">
+            <i class="pi pi-shopping-cart"></i>
+            Cart
+          </a>
+        </div>
+      </div>
     </section>
 
-    <div class="section-title">{{ opening ? 'Ready when the stall opens' : 'From this stall' }}</div>
-    <div class="product-grid">
-      @for (item of shop.products ?? []; track item.documentId) {
-        <app-product-card [product]="item" [showShop]="false" />
-      } @empty {
-        <p class="empty">This stall has not listed an item yet.</p>
-      }
-    </div>
+    <nav class="tabs" aria-label="Stall sections">
+      <button type="button" [class.active]="tab === 'shelf'" (click)="tab = 'shelf'">
+        Shelf
+        <span>{{ products.length }}</span>
+      </button>
+      <button type="button" [class.active]="tab === 'saved'" (click)="tab = 'saved'">
+        Saved
+        <span>{{ savedInStall.length }}</span>
+      </button>
+      <button type="button" [class.active]="tab === 'reviews'" (click)="tab = 'reviews'">
+        Reviews
+        <span>{{ reviews.length }}</span>
+      </button>
+    </nav>
 
-    @if (reviews.length) {
-      <div class="section-title">Buyer reviews</div>
-      <div class="review-grid">
-        @for (row of reviews; track row.documentId) {
-          <article class="review">
-            <strong>{{ row.stars }}/5</strong>
-            <p>{{ row.comment || 'No comment' }}</p>
-          </article>
+    @if (tab === 'shelf') {
+      <section class="shelf" aria-label="Products from this stall">
+        <div class="toolbar">
+          <label class="search">
+            <i class="pi pi-search"></i>
+            <input
+              type="search"
+              [(ngModel)]="query"
+              (ngModelChange)="onQueryChange()"
+              placeholder="Search this stall"
+              aria-label="Search this stall"
+            />
+          </label>
+
+          <div class="filters">
+            <button
+              type="button"
+              class="chip"
+              [class.on]="categoryId === 'all'"
+              (click)="setCategory('all')"
+            >
+              All
+            </button>
+            @for (cat of categories; track cat.id) {
+              <button
+                type="button"
+                class="chip"
+                [class.on]="categoryId === cat.id"
+                (click)="setCategory(cat.id)"
+              >
+                {{ cat.name }}
+              </button>
+            }
+          </div>
+
+          <p-select
+            [options]="sortOptions"
+            optionLabel="label"
+            optionValue="value"
+            [(ngModel)]="sort"
+            (ngModelChange)="setSort($event)"
+            styleClass="sort"
+            [overlayOptions]="{ styleClass: 'store-sort-overlay' }"
+          />
+        </div>
+
+        @if (visibleProducts().length) {
+          <div class="grid">
+            @for (item of visibleProducts(); track item.documentId) {
+              <app-product-card
+                [product]="item"
+                [showShop]="false"
+                [showCategory]="true"
+                [showActions]="true"
+                [saved]="isSaved(item)"
+                [cartBusy]="cartBusyId === item.documentId"
+                (addToCart)="addToCart($event)"
+                (toggleSaved)="toggleSaved($event)"
+              />
+            }
+          </div>
+        } @else if (products.length) {
+          <div class="empty-panel">
+            <h2>No matches</h2>
+            <p>Try another search or category on this stall.</p>
+            <button type="button" class="solid-btn" (click)="clearFilters()">Clear filters</button>
+          </div>
+        } @else {
+          <div class="empty-panel">
+            <h2>Shelf is empty</h2>
+            <p>This stall has not listed an item yet. Check back after they stock up.</p>
+            <a routerLink="/market" class="solid-btn">Browse market</a>
+          </div>
         }
-      </div>
+      </section>
     }
-  }
-</main>
+
+    @if (tab === 'saved') {
+      <section class="shelf" aria-label="Saved from this stall">
+        @if (savedInStall.length) {
+          <p class="hint">Saved on this device — add to cart when you are ready to pickup.</p>
+          <div class="grid">
+            @for (item of savedInStall; track item.documentId) {
+              <app-product-card
+                [product]="item"
+                [showShop]="false"
+                [showCategory]="true"
+                [showActions]="true"
+                [saved]="true"
+                [cartBusy]="cartBusyId === item.documentId"
+                (addToCart)="addToCart($event)"
+                (toggleSaved)="toggleSaved($event)"
+              />
+            }
+          </div>
+        } @else {
+          <div class="empty-panel">
+            <h2>Nothing saved yet</h2>
+            <p>Tap the heart on a product to save it for later.</p>
+            <button type="button" class="solid-btn" (click)="tab = 'shelf'">Back to shelf</button>
+          </div>
+        }
+      </section>
+    }
+
+    @if (tab === 'reviews') {
+      <section class="reviews" aria-label="Buyer reviews">
+        @if (reviews.length) {
+          <div class="review-grid">
+            @for (row of reviews; track row.documentId) {
+              <article class="review">
+                <div class="review-top">
+                  <strong>{{ row.stars }}/5 ★</strong>
+                  <span>Campus buyer</span>
+                </div>
+                <p>{{ row.comment || 'No comment left.' }}</p>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="empty-panel">
+            <h2>No reviews yet</h2>
+            <p>Buyers who collect from this stall can leave a rating after pickup.</p>
+          </div>
+        }
+      </section>
+    }
+  </main>
+} @else {
+  <main class="store">
+    <div class="empty-panel">
+      <h2>Stall not found</h2>
+      <p>This shop link may be old or the stall is offline.</p>
+      <a routerLink="/market" class="solid-btn">Go to market</a>
+    </div>
+  </main>
+}
 
 <app-site-footer />

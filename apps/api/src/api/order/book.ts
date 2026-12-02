@@ -5,6 +5,7 @@ export interface BookOrder {
   amount: number;
   status: string;
   paymentMethod?: 'cash' | 'transfer' | 'squad' | null;
+  platformFee?: number | null;
   quantity?: number | null;
   paidAt?: string | number | Date | null;
   createdAt?: string | number | Date | null;
@@ -74,7 +75,13 @@ function received(order: BookOrder) {
   return order.status === 'paid' || order.status === 'collected';
 }
 
-export function buildBook(orders: BookOrder[], range: SalesRange, now = new Date()) {
+export function buildBook(
+  orders: BookOrder[],
+  range: SalesRange,
+  now = new Date(),
+  opts?: { ojaFeePercent?: number },
+) {
+  const feePercent = Math.max(0, Number(opts?.ojaFeePercent ?? 8));
   const start = rangeStart(range, now);
   const end = now.getTime();
   const inPeriod = orders.filter((order) => {
@@ -91,6 +98,14 @@ export function buildBook(orders: BookOrder[], range: SalesRange, now = new Date
   const cash = sum(cashRows);
   const transfer = sum(transferRows);
   const squad = sum(squadRows);
+  const feeFor = (order: BookOrder) => {
+    if (order.paymentMethod !== 'squad') return 0;
+    const stored = Number(order.platformFee);
+    if (Number.isFinite(stored) && stored >= 0) return stored;
+    return Math.round(Number(order.amount || 0) * (feePercent / 100));
+  };
+  const squadFee = squadRows.reduce((total, order) => total + feeFor(order), 0);
+  const squadNet = Math.max(0, squad - squadFee);
   const owing = sum(
     orders.filter(
       (order) =>
@@ -124,18 +139,27 @@ export function buildBook(orders: BookOrder[], range: SalesRange, now = new Date
     cash,
     transfer,
     squad,
+    squadFee,
+    squadNet,
+    ojaFeePercent: feePercent,
     unmarked: made - cash - transfer - squad,
     owing,
     salesCount: taken.length,
     items: [...items.values()].sort((a, b) => b.amount - a.amount),
-    sales: sales.map((order) => ({
-      at: new Date(millis(order.paidAt) || millis(order.createdAt)).toISOString(),
-      buyerName: order.buyerName,
-      item: order.product?.name || 'Custom sale',
-      quantity: Number(order.quantity || 1),
-      amount: Number(order.amount || 0),
-      paymentMethod: (order.paymentMethod as 'cash' | 'transfer' | 'squad' | null) ?? null,
-      status: order.status,
-    })),
+    sales: sales.map((order) => {
+      const amount = Number(order.amount || 0);
+      const platformFee = feeFor(order);
+      return {
+        at: new Date(millis(order.paidAt) || millis(order.createdAt)).toISOString(),
+        buyerName: order.buyerName,
+        item: order.product?.name || 'Custom sale',
+        quantity: Number(order.quantity || 1),
+        amount,
+        platformFee,
+        sellerNet: order.paymentMethod === 'squad' ? Math.max(0, amount - platformFee) : amount,
+        paymentMethod: (order.paymentMethod as 'cash' | 'transfer' | 'squad' | null) ?? null,
+        status: order.status,
+      };
+    }),
   };
 }
