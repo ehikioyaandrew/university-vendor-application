@@ -136,10 +136,21 @@ export class DashHomeComponent {
     return this.transferTotal + this.squadTotal;
   }
 
-  saleDetail(sale: { quantity: number; item: string; amount: number; paymentMethod: string | null; platformFee?: number; sellerNet?: number }) {
+  saleDetail(sale: {
+    quantity: number;
+    item: string;
+    amount: number;
+    paymentMethod: string | null;
+    platformFee?: number;
+    sellerNet?: number;
+    feePaidBy?: 'seller' | 'buyer' | null;
+  }) {
     const base = `${sale.quantity} × ${sale.item} · ₦${Number(sale.amount).toLocaleString('en-NG')}`;
     if (sale.paymentMethod !== 'squad') return base;
-    const net = Number(sale.sellerNet ?? sale.amount - (sale.platformFee || 0));
+    const net = Number(sale.sellerNet ?? sale.amount);
+    if (sale.feePaidBy === 'buyer') {
+      return `${base} · you keep ₦${net.toLocaleString('en-NG')} (buyer paid checkout fee)`;
+    }
     const fee = Number(sale.platformFee || 0);
     if (fee <= 0) return `${base} · you get ~₦${net.toLocaleString('en-NG')}`;
     return `${base} · Oja ${this.ojaFeePercent}% ₦${fee.toLocaleString('en-NG')} · you get ~₦${net.toLocaleString('en-NG')}`;

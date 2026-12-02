@@ -395,6 +395,16 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (Number.isInteger(Number(body.ojaFeePercent))) {
       data.ojaFeePercent = Math.min(30, Math.max(0, Number(body.ojaFeePercent)));
     }
+    if (typeof body.buyerFeeEnabled === 'boolean') data.buyerFeeEnabled = body.buyerFeeEnabled;
+    if (Number.isInteger(Number(body.buyerFeeFlatNaira))) {
+      data.buyerFeeFlatNaira = Math.max(0, Math.round(Number(body.buyerFeeFlatNaira)));
+    }
+    if (Number.isInteger(Number(body.buyerFeePercent))) {
+      data.buyerFeePercent = Math.min(30, Math.max(0, Number(body.buyerFeePercent)));
+    }
+    if (Number.isInteger(Number(body.buyerFeeCapNaira))) {
+      data.buyerFeeCapNaira = Math.max(0, Math.round(Number(body.buyerFeeCapNaira)));
+    }
     if (Number.isInteger(Number(body.monthlyPlanNaira))) {
       data.monthlyPlanNaira = Math.max(0, Math.round(Number(body.monthlyPlanNaira)));
     }
@@ -620,8 +630,12 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       const when = new Date(order.paidAt || order.createdAt).getTime();
       if (when < from) continue;
       const amount = Number(order.amount || 0);
-      const platformFee = Number(order.platformFee ?? Math.round(amount * (feePercent / 100)));
-      const squadCost = estimateSquadProcessorFee(amount);
+      const feePaidBy = order.feePaidBy === 'buyer' ? 'buyer' : 'seller';
+      const platformFee = Number(
+        order.platformFee ?? (feePaidBy === 'buyer' ? 0 : Math.round(amount * (feePercent / 100))),
+      );
+      const charged = feePaidBy === 'buyer' ? amount + platformFee : amount;
+      const squadCost = estimateSquadProcessorFee(charged);
       const ojaNet = Math.max(0, platformFee - squadCost);
       feeTotal += platformFee;
       squadCostTotal += squadCost;
@@ -637,9 +651,11 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         platformFee,
         squadCost,
         ojaNet,
+        feePaidBy,
         squadRef: order.squadRef || '',
       });
     }
+    const buyerOn = ops.buyerFeeEnabled !== false;
     ctx.body = {
       data: {
         range: book.range,
@@ -654,7 +670,9 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         allInFee: true,
         squadFeePercent: SQUAD_PROCESSOR_FEE_PERCENT,
         squadFeeCap: SQUAD_PROCESSOR_FEE_CAP_NAIRA,
-        note: `Sellers see one ${feePercent}% cut. Squad’s ~${SQUAD_PROCESSOR_FEE_PERCENT}% (cap ₦${SQUAD_PROCESSOR_FEE_CAP_NAIRA}) is estimated as Oja’s cost inside that fee.`,
+        note: buyerOn
+          ? `Buyer checkout fee is on (flat ₦${Number(ops.buyerFeeFlatNaira ?? 30)}, cap ₦${Number(ops.buyerFeeCapNaira ?? 500)}). Sellers keep the item total; Oja earns the checkout fee. Squad ~${SQUAD_PROCESSOR_FEE_PERCENT}% is estimated inside that fee.`
+          : `Sellers see one ${feePercent}% cut. Squad’s ~${SQUAD_PROCESSOR_FEE_PERCENT}% (cap ₦${SQUAD_PROCESSOR_FEE_CAP_NAIRA}) is estimated as Oja’s cost inside that fee.`,
         rows,
       },
     };

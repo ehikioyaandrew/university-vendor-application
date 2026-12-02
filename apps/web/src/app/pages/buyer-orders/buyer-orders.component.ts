@@ -166,7 +166,12 @@ export class BuyerOrdersComponent {
     this.api.payWithSquad(token, order.documentId, { email }).subscribe({
       next: (response) => {
         this.busyId = '';
-        this.notify.ok('Squad checkout opened.');
+        const fee = Number(response.meta?.checkoutFee || 0);
+        this.notify.ok(
+          fee > 0
+            ? `Squad opened — items ₦${Number(response.meta?.itemTotal || order.amount).toLocaleString('en-NG')} + checkout fee ₦${fee.toLocaleString('en-NG')}.`
+            : 'Squad checkout opened.',
+        );
         const url = response.meta?.checkoutUrl || response.data.squadCheckoutUrl;
         if (url) window.open(url, '_blank', 'noopener');
         this.reload();

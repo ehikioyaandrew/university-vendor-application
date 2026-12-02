@@ -6,7 +6,13 @@ import { emitOrderPulse } from '../../../realtime/socket';
 import { consumeStock, loadSellableProduct, orderCode, productAvailable } from '../stock';
 import { shopIsOpen } from '../../shop/open';
 import { activateShopSubscription, normalizePaidPlan } from '../../shop/subscription';
-import { getOps, initiatePayment, validSquadSignature, verifyPayment } from '../../ops/squad';
+import {
+  computeBuyerCheckoutFee,
+  getOps,
+  initiatePayment,
+  validSquadSignature,
+  verifyPayment,
+} from '../../ops/squad';
 
 const FULFILLMENT = ['placed', 'accepted', 'preparing', 'ready', 'collected', 'cancelled'] as const;
 type FulfillmentStatus = (typeof FULFILLMENT)[number];
@@ -23,9 +29,16 @@ async function markOrderSquadPaid(
   },
   ref: string,
 ) {
+  const existing = await strapi.documents('api::order.order').findOne({
+    documentId: order.documentId,
+  });
   const ops = await getOps(strapi);
+  const feePaidBy = existing?.feePaidBy === 'buyer' ? 'buyer' : 'seller';
   const feePercent = Number(ops?.ojaFeePercent ?? 8);
-  const platformFee = Math.round(Number(order.amount) * (feePercent / 100));
+  const platformFee =
+    feePaidBy === 'buyer'
+      ? Math.max(0, Number(existing?.platformFee ?? 0))
+      : Math.round(Number(order.amount) * (feePercent / 100));
   const updated = await strapi.documents('api::order.order').update({
     documentId: order.documentId,
     data: {
@@ -34,6 +47,7 @@ async function markOrderSquadPaid(
       paidAt: new Date().toISOString(),
       squadRef: ref,
       platformFee,
+      feePaidBy,
     },
   });
   if (order.shopId) {
@@ -72,7 +86,7 @@ async function cartRows(strapi: Core.Strapi, userId: number) {
   });
 }
 
-function cartPayload(rows: any[]) {
+async function cartPayload(strapi: Core.Strapi, rows: any[]) {
   const items = rows.map((row) => ({
     documentId: row.documentId,
     quantity: row.quantity,
@@ -80,7 +94,26 @@ function cartPayload(rows: any[]) {
     lineTotal: Number(row.product?.price || 0) * Number(row.quantity || 1),
   }));
   const subtotal = items.reduce((sum, row) => sum + row.lineTotal, 0);
-  return { items, subtotal, count: items.length };
+  const ops = await getOps(strapi);
+  const byShop = new Map<string, number>();
+  for (const row of items) {
+    const shopId = String(row.product?.shop?.documentId || 'stall');
+    byShop.set(shopId, (byShop.get(shopId) || 0) + row.lineTotal);
+  }
+  let checkoutFee = 0;
+  for (const shopTotal of byShop.values()) {
+    checkoutFee += computeBuyerCheckoutFee(shopTotal, ops);
+  }
+  return {
+    items,
+    subtotal,
+    count: items.length,
+    checkoutFee,
+    total: subtotal + checkoutFee,
+    buyerFeeEnabled: ops?.buyerFeeEnabled !== false,
+    buyerFeeFlatNaira: Math.max(0, Math.round(Number(ops?.buyerFeeFlatNaira ?? 30))),
+    stallOrders: byShop.size,
+  };
 }
 
 const orderPopulate = {
@@ -295,7 +328,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     const user = ctx.state.user;
     if (!user) return ctx.unauthorized();
     const rows = await cartRows(strapi, user.id);
-    ctx.body = { data: cartPayload(rows as any[]) };
+    ctx.body = { data: await cartPayload(strapi, rows as any[]) };
   },
 
   async cartUpsert(ctx) {
@@ -326,7 +359,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       });
     }
     const rows = await cartRows(strapi, user.id);
-    ctx.body = { data: cartPayload(rows as any[]) };
+    ctx.body = { data: await cartPayload(strapi, rows as any[]) };
   },
 
   async cartRemove(ctx) {
@@ -339,7 +372,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     if (!row || row.customer?.id !== user.id) return ctx.notFound();
     await strapi.documents('api::cart-item.cart-item').delete({ documentId: row.documentId });
     const rows = await cartRows(strapi, user.id);
-    ctx.body = { data: cartPayload(rows as any[]) };
+    ctx.body = { data: await cartPayload(strapi, rows as any[]) };
   },
 
   async cartClear(ctx) {
@@ -640,9 +673,18 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     const callbackUrl = String(body.callbackUrl || '').trim() || undefined;
     const ref = `OJA${order.documentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 18)}${Date.now().toString().slice(-6)}`;
     try {
+      const ops = await getOps(strapi);
+      const itemTotal = Number(order.amount || 0);
+      const buyerFee = computeBuyerCheckoutFee(itemTotal, ops);
+      const feePaidBy = buyerFee > 0 ? 'buyer' : 'seller';
+      const platformFee =
+        feePaidBy === 'buyer'
+          ? buyerFee
+          : Math.round(itemTotal * (Number(ops?.ojaFeePercent ?? 8) / 100));
+      const chargeAmount = itemTotal + (feePaidBy === 'buyer' ? buyerFee : 0);
       const started = await initiatePayment(strapi, {
         email,
-        amountNaira: Number(order.amount),
+        amountNaira: chargeAmount,
         customerName: order.buyerName || 'Oja buyer',
         transactionRef: ref,
         callbackUrl,
@@ -651,6 +693,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           orderId: order.documentId,
           shopId: order.shop?.documentId,
           product: order.product?.name,
+          itemTotal,
+          checkoutFee: feePaidBy === 'buyer' ? buyerFee : 0,
+          feePaidBy,
         },
       });
       const checkoutUrl =
@@ -662,7 +707,8 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           squadRef: ref,
           squadCheckoutUrl: checkoutUrl,
           buyerEmail: email,
-          platformFee: Math.round(Number(order.amount) * (started.feePercent / 100)),
+          platformFee,
+          feePaidBy,
         },
         populate: orderPopulate,
       });
@@ -673,6 +719,10 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           transactionRef: ref,
           publicKey: started.publicKey,
           feePercent: started.feePercent,
+          itemTotal,
+          checkoutFee: feePaidBy === 'buyer' ? buyerFee : 0,
+          chargeTotal: chargeAmount,
+          feePaidBy,
         },
       };
     } catch (error: any) {

@@ -172,6 +172,10 @@ export class ApiService {
       squadPublicKey?: string;
       squadSecretKey?: string;
       ojaFeePercent?: number;
+      buyerFeeEnabled?: boolean;
+      buyerFeeFlatNaira?: number;
+      buyerFeePercent?: number;
+      buyerFeeCapNaira?: number;
       monthlyPlanNaira?: number;
       yearlyPlanNaira?: number;
       squadSmsEnabled?: boolean;
@@ -401,11 +405,18 @@ export class ApiService {
   }
 
   payWithSquad(token: string, orderId: string, input: { email: string; callbackUrl?: string }) {
-    return this.http.post<{ data: Order; meta: { checkoutUrl: string; transactionRef: string; publicKey: string } }>(
-      `${this.base}/api/orders/${orderId}/pay/squad`,
-      { data: input },
-      { headers: this.auth(token) },
-    );
+    return this.http.post<{
+      data: Order;
+      meta: {
+        checkoutUrl: string;
+        transactionRef: string;
+        publicKey: string;
+        itemTotal?: number;
+        checkoutFee?: number;
+        chargeTotal?: number;
+        feePaidBy?: 'seller' | 'buyer';
+      };
+    }>(`${this.base}/api/orders/${orderId}/pay/squad`, { data: input }, { headers: this.auth(token) });
   }
 
   verifySquad(token: string, orderId: string, transactionRef?: string) {

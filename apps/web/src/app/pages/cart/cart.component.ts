@@ -20,7 +20,7 @@ export class CartComponent {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly notify = inject(NotifyService);
-  cart: Cart = { items: [], subtotal: 0, count: 0 };
+  cart: Cart = { items: [], subtotal: 0, count: 0, checkoutFee: 0, total: 0 };
   note = '';
   busy = false;
 
@@ -56,8 +56,10 @@ export class CartComponent {
     this.api.checkoutCart(token, { fulfillment: 'pickup', note: this.note.trim() || undefined }).subscribe({
       next: (response) => {
         this.busy = false;
-        this.cart = { items: [], subtotal: 0, count: 0 };
-        this.notify.ok(`${response.data.length} order(s) placed. Pay with Squad from My orders or at the stall.`);
+        this.cart = { items: [], subtotal: 0, count: 0, checkoutFee: 0, total: 0 };
+        this.notify.ok(
+          `${response.data.length} order(s) placed. Pay with Squad from My orders — a small checkout fee may apply so the stall keeps the item price.`,
+        );
         this.router.navigateByUrl('/orders');
       },
       error: (err) => {

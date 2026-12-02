@@ -27,10 +27,28 @@
       <p-password name="sk" [(ngModel)]="secretKey" [feedback]="false" [toggleMask]="true" [fluid]="true" placeholder="sandbox_sk_…" />
     </app-field>
 
-    <app-field label="Oja fee percent (all-in)">
+    <app-field label="Oja fee percent (seller cut, if buyer fee off)">
       <p-inputnumber name="fee" [(ngModel)]="settings.ojaFeePercent" [min]="0" [max]="30" [fluid]="true" suffix="%" />
     </app-field>
-    <p class="fee-note">Sellers see this one cut on Squad sales. Squad’s ~1.2% processor fee (cap ₦1,500) is treated as Oja’s cost inside it — not stacked on top.</p>
+    <p class="fee-note">Used only when buyer checkout fee is off. Squad’s ~1.2% is treated as Oja’s cost inside the fee — not stacked on top.</p>
+
+    <div class="row switch">
+      <div>
+        <strong>Buyer checkout fee</strong>
+        <p>Small campus fee on Squad pay so sellers keep the item total. Default ₦30, capped.</p>
+      </div>
+      <p-toggleswitch [(ngModel)]="settings.buyerFeeEnabled" name="buyerFee" />
+    </div>
+    <app-field label="Flat checkout fee (₦)">
+      <p-inputnumber name="buyerFlat" [(ngModel)]="settings.buyerFeeFlatNaira" [min]="0" [fluid]="true" />
+    </app-field>
+    <app-field label="Extra % on items (optional)">
+      <p-inputnumber name="buyerPct" [(ngModel)]="settings.buyerFeePercent" [min]="0" [max]="30" [fluid]="true" suffix="%" />
+    </app-field>
+    <app-field label="Checkout fee cap (₦)">
+      <p-inputnumber name="buyerCap" [(ngModel)]="settings.buyerFeeCapNaira" [min]="0" [fluid]="true" />
+    </app-field>
+    <p class="fee-note">Fee = flat + % of items, then capped. Charged per stall order at Squad checkout.</p>
 
     <app-field label="Monthly stall plan (₦)">
       <p-inputnumber name="monthlyPlan" [(ngModel)]="settings.monthlyPlanNaira" [min]="0" [fluid]="true" />

@@ -84,8 +84,12 @@
       <p>Transfer ₦{{ transferTotal | number }} · Squad ₦{{ squadTotal | number }}</p>
       @if (squadTotal > 0) {
         <p class="fee-note">
-          Squad sales: Oja takes {{ ojaFeePercent }}% (₦{{ squadFeeTotal | number }}) —
-          you settle ~₦{{ squadNetTotal | number }} (not the full ₦{{ squadTotal | number }}).
+          @if (squadFeeTotal > 0) {
+            Squad sales: Oja takes {{ ojaFeePercent }}% (₦{{ squadFeeTotal | number }}) —
+            you settle ~₦{{ squadNetTotal | number }} (not the full ₦{{ squadTotal | number }}).
+          } @else {
+            Squad sales: you keep the item totals (~₦{{ squadNetTotal | number }}). Buyers pay a small checkout fee to Oja.
+          }
         </p>
       }
     </article>

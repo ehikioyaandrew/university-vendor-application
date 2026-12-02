@@ -31,11 +31,35 @@ export async function ensureOps(strapi: Core.Strapi) {
       squadEnabled: false,
       squadMode: 'sandbox',
       ojaFeePercent: 8,
+      buyerFeeEnabled: true,
+      buyerFeeFlatNaira: 30,
+      buyerFeePercent: 0,
+      buyerFeeCapNaira: 500,
       monthlyPlanNaira: 5000,
       yearlyPlanNaira: 50000,
       squadWebhookHint: '/api/payments/squad/webhook',
     },
   });
+}
+
+/** Campus checkout fee paid by the buyer (flat + optional %, capped). */
+export function computeBuyerCheckoutFee(
+  subtotalNaira: number,
+  ops?: {
+    buyerFeeEnabled?: boolean | null;
+    buyerFeeFlatNaira?: number | null;
+    buyerFeePercent?: number | null;
+    buyerFeeCapNaira?: number | null;
+  } | null,
+) {
+  if (!ops?.buyerFeeEnabled) return 0;
+  const subtotal = Math.max(0, Number(subtotalNaira) || 0);
+  const flat = Math.max(0, Math.round(Number(ops.buyerFeeFlatNaira ?? 30)));
+  const percent = Math.max(0, Math.min(30, Number(ops.buyerFeePercent ?? 0)));
+  const cap = Math.max(0, Math.round(Number(ops.buyerFeeCapNaira ?? 500)));
+  const raw = flat + Math.round(subtotal * (percent / 100));
+  if (cap > 0) return Math.min(cap, raw);
+  return raw;
 }
 
 async function squadFetch(
@@ -217,6 +241,10 @@ export function publicSettings(ops: {
   squadMode?: string | null;
   squadPublicKey?: string | null;
   ojaFeePercent?: number | null;
+  buyerFeeEnabled?: boolean | null;
+  buyerFeeFlatNaira?: number | null;
+  buyerFeePercent?: number | null;
+  buyerFeeCapNaira?: number | null;
   monthlyPlanNaira?: number | null;
   yearlyPlanNaira?: number | null;
   squadWebhookHint?: string | null;
@@ -229,6 +257,10 @@ export function publicSettings(ops: {
     squadMode: ops?.squadMode || 'sandbox',
     squadPublicKey: ops?.squadPublicKey || '',
     ojaFeePercent: Number(ops?.ojaFeePercent ?? 8),
+    buyerFeeEnabled: ops?.buyerFeeEnabled !== false,
+    buyerFeeFlatNaira: Math.max(0, Math.round(Number(ops?.buyerFeeFlatNaira ?? 30))),
+    buyerFeePercent: Math.max(0, Math.min(30, Number(ops?.buyerFeePercent ?? 0))),
+    buyerFeeCapNaira: Math.max(0, Math.round(Number(ops?.buyerFeeCapNaira ?? 500))),
     monthlyPlanNaira: Math.max(0, Math.round(Number(ops?.monthlyPlanNaira ?? 5000))),
     yearlyPlanNaira: Math.max(0, Math.round(Number(ops?.yearlyPlanNaira ?? 50000))),
     squadWebhookHint: ops?.squadWebhookHint || '/api/payments/squad/webhook',

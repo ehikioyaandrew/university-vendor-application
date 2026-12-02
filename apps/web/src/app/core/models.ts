@@ -78,6 +78,10 @@ export interface SquadSettings {
   squadMode: 'sandbox' | 'live';
   squadPublicKey: string;
   ojaFeePercent: number;
+  buyerFeeEnabled: boolean;
+  buyerFeeFlatNaira: number;
+  buyerFeePercent: number;
+  buyerFeeCapNaira: number;
   monthlyPlanNaira: number;
   yearlyPlanNaira: number;
   squadWebhookHint: string;
@@ -293,6 +297,11 @@ export interface Cart {
   items: CartLine[];
   subtotal: number;
   count: number;
+  checkoutFee?: number;
+  total?: number;
+  buyerFeeEnabled?: boolean;
+  buyerFeeFlatNaira?: number;
+  stallOrders?: number;
 }
 
 export interface Address {
@@ -315,6 +324,7 @@ export interface Order {
   squadRef?: string | null;
   squadCheckoutUrl?: string | null;
   platformFee?: number | null;
+  feePaidBy?: 'seller' | 'buyer' | null;
   buyerEmail?: string | null;
   paidAt?: string | null;
   createdAt?: string;
@@ -336,6 +346,7 @@ export interface SaleLine {
   quantity: number;
   amount: number;
   platformFee?: number;
+  feePaidBy?: 'seller' | 'buyer' | null;
   sellerNet?: number;
   paymentMethod: 'cash' | 'transfer' | 'squad' | null;
   status: string;

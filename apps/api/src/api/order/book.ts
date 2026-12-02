@@ -6,6 +6,7 @@ export interface BookOrder {
   status: string;
   paymentMethod?: 'cash' | 'transfer' | 'squad' | null;
   platformFee?: number | null;
+  feePaidBy?: 'seller' | 'buyer' | null;
   quantity?: number | null;
   paidAt?: string | number | Date | null;
   createdAt?: string | number | Date | null;
@@ -102,9 +103,16 @@ export function buildBook(
     if (order.paymentMethod !== 'squad') return 0;
     const stored = Number(order.platformFee);
     if (Number.isFinite(stored) && stored >= 0) return stored;
+    if (order.feePaidBy === 'buyer') return 0;
     return Math.round(Number(order.amount || 0) * (feePercent / 100));
   };
-  const squadFee = squadRows.reduce((total, order) => total + feeFor(order), 0);
+  /** Only fees taken from the seller reduce stall settlement. */
+  const sellerSideFee = (order: BookOrder) => {
+    if (order.paymentMethod !== 'squad') return 0;
+    if (order.feePaidBy === 'buyer') return 0;
+    return feeFor(order);
+  };
+  const squadFee = squadRows.reduce((total, order) => total + sellerSideFee(order), 0);
   const squadNet = Math.max(0, squad - squadFee);
   const owing = sum(
     orders.filter(
@@ -149,6 +157,7 @@ export function buildBook(
     sales: sales.map((order) => {
       const amount = Number(order.amount || 0);
       const platformFee = feeFor(order);
+      const fromSeller = sellerSideFee(order);
       return {
         at: new Date(millis(order.paidAt) || millis(order.createdAt)).toISOString(),
         buyerName: order.buyerName,
@@ -156,7 +165,8 @@ export function buildBook(
         quantity: Number(order.quantity || 1),
         amount,
         platformFee,
-        sellerNet: order.paymentMethod === 'squad' ? Math.max(0, amount - platformFee) : amount,
+        feePaidBy: order.feePaidBy === 'buyer' ? 'buyer' : order.paymentMethod === 'squad' ? 'seller' : null,
+        sellerNet: Math.max(0, amount - fromSeller),
         paymentMethod: (order.paymentMethod as 'cash' | 'transfer' | 'squad' | null) ?? null,
         status: order.status,
       };
