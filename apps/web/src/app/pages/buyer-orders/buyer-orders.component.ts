@@ -1,7 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TagModule } from 'primeng/tag';
@@ -35,6 +35,7 @@ import { FieldComponent } from '../../ui/field/field.component';
 export class BuyerOrdersComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
+  private readonly router = inject(Router);
   private readonly realtime = inject(RealtimeService);
   private readonly notify = inject(NotifyService);
   orders: Order[] = [];
@@ -60,7 +61,8 @@ export class BuyerOrdersComponent {
   reload() {
     const token = this.session.token();
     if (!token) {
-      this.notify.fail('Sign in as a buyer to see your orders.');
+      this.notify.info('Sign in as a student to see your orders.');
+      void this.router.navigate(['/buy'], { queryParams: { next: '/orders' } });
       return;
     }
     this.api.orderHistory(token).subscribe({

@@ -61,16 +61,22 @@
         </button>
       } @else {
         <a
-          routerLink="/login"
+          routerLink="/buy"
           class="ml-1 hidden rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-oja-ink transition hover:bg-oja-ink/[0.05] sm:inline-flex"
         >
-          Log in
+          Student log in
+        </a>
+        <a
+          routerLink="/login"
+          class="hidden rounded-xl px-3 py-2.5 text-sm font-extrabold text-oja-muted transition hover:bg-oja-ink/[0.05] hover:text-oja-ink sm:inline-flex"
+        >
+          Sell
         </a>
         <a
           routerLink="/signup"
           class="inline-flex rounded-xl bg-oja px-3.5 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(255,106,0,0.28)] transition hover:bg-oja-deep"
         >
-          Sign up
+          Open stall
         </a>
       }
     </nav>

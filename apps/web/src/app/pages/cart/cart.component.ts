@@ -31,7 +31,8 @@ export class CartComponent {
   reload() {
     const token = this.session.token();
     if (!token) {
-      this.notify.fail('Sign in as a buyer to use the cart.');
+      this.notify.info('Sign in as a student to use the cart.');
+      void this.router.navigate(['/buy'], { queryParams: { next: '/cart' } });
       return;
     }
     this.api.cart(token).subscribe({

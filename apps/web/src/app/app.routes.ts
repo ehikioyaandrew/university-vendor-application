@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { LandingComponent } from './pages/landing/landing.component';
 import { SignupComponent } from './pages/signup/signup.component';
 import { LoginComponent } from './pages/login/login.component';
+import { BuyerLoginComponent } from './pages/buyer-login/buyer-login.component';
 import { MarketComponent } from './pages/market/market.component';
 import { ItemComponent } from './pages/item/item.component';
 import { StoreComponent } from './pages/store/store.component';
@@ -30,6 +31,8 @@ export const routes: Routes = [
   { path: '', component: LandingComponent },
   { path: 'signup', component: SignupComponent },
   { path: 'login', component: LoginComponent },
+  { path: 'buy', component: BuyerLoginComponent },
+  { path: 'student', redirectTo: 'buy', pathMatch: 'full' },
   { path: 'market', component: MarketComponent },
   { path: 'items/:id', component: ItemComponent },
   { path: 'shops/:id', component: StoreComponent },
