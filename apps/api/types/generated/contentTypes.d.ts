@@ -787,6 +787,32 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
         number
       > &
       Schema.Attribute.DefaultTo<8>;
+    buyerFeeEnabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    buyerFeeFlatNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<30>;
+    buyerFeePercent: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 30;
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    buyerFeeCapNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<500>;
     publishedAt: Schema.Attribute.DateTime;
     squadEnabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     squadMode: Schema.Attribute.Enumeration<['sandbox', 'live']> &
@@ -915,6 +941,8 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
         },
         number
       >;
+    feePaidBy: Schema.Attribute.Enumeration<['seller', 'buyer']> &
+      Schema.Attribute.DefaultTo<'seller'>;
     product: Schema.Attribute.Relation<'manyToOne', 'api::product.product'>;
     publishedAt: Schema.Attribute.DateTime;
     quantity: Schema.Attribute.Integer &

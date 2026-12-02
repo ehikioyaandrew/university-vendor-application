@@ -52,7 +52,7 @@ export function computeBuyerCheckoutFee(
     buyerFeeCapNaira?: number | null;
   } | null,
 ) {
-  if (!ops?.buyerFeeEnabled) return 0;
+  if (!ops || ops.buyerFeeEnabled === false) return 0;
   const subtotal = Math.max(0, Number(subtotalNaira) || 0);
   const flat = Math.max(0, Math.round(Number(ops.buyerFeeFlatNaira ?? 30)));
   const percent = Math.max(0, Math.min(30, Number(ops.buyerFeePercent ?? 0)));
