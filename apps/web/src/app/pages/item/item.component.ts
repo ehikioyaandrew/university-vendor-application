@@ -46,6 +46,7 @@ export class ItemComponent {
   password = '';
   email = '';
   note = '';
+  quantity = 1;
   busy = false;
 
   get opening() {
@@ -62,6 +63,26 @@ export class ItemComponent {
     return !!this.item && !this.opening && !this.soldOut;
   }
 
+  get signedIn() {
+    return !!this.session.token();
+  }
+
+  get buyerLabel() {
+    const user = this.session.user();
+    return user?.displayName || user?.username || user?.phone || 'student';
+  }
+
+  get stockLeft() {
+    if (this.item?.stock == null) return null;
+    return Math.max(0, Number(this.item.stock));
+  }
+
+  get canBumpUp() {
+    const left = this.stockLeft;
+    if (left == null) return true;
+    return this.quantity < left;
+  }
+
   constructor() {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
@@ -70,7 +91,23 @@ export class ItemComponent {
     });
   }
 
+  bumpQty(delta: number) {
+    const next = Math.max(1, this.quantity + delta);
+    const left = this.stockLeft;
+    if (left != null && next > left) {
+      this.notify.warn(`Only ${left} left.`);
+      return;
+    }
+    this.quantity = next;
+  }
+
   private withBuyer(then: (token: string) => void) {
+    const existing = this.session.token();
+    if (existing) {
+      then(existing);
+      return;
+    }
+
     const name = this.name.trim();
     const phone = this.phone.trim();
     const password = this.password;
@@ -102,10 +139,11 @@ export class ItemComponent {
   addToCart() {
     if (!this.item || !this.canBuy) return;
     this.withBuyer((token) => {
-      this.api.cartUpsert(token, { product: this.item!.documentId, quantity: 1 }).subscribe({
+      this.busy = true;
+      this.api.cartUpsert(token, { product: this.item!.documentId, quantity: this.quantity }).subscribe({
         next: () => {
           this.busy = false;
-          this.notify.ok('Added to cart.');
+          this.notify.ok(`Added ${this.quantity} to cart.`);
         },
         error: (err) => {
           this.busy = false;
@@ -118,10 +156,11 @@ export class ItemComponent {
   orderPickup() {
     if (!this.item || !this.canBuy) return;
     this.withBuyer((token) => {
+      this.busy = true;
       this.api
         .placeOrder(token, {
           product: this.item!.documentId,
-          quantity: 1,
+          quantity: this.quantity,
           fulfillment: 'pickup',
           ...(this.note.trim() ? { note: this.note.trim() } : {}),
         })

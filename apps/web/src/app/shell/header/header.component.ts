@@ -20,6 +20,14 @@ export class HeaderComponent {
     return user?.displayName || user?.username || 'Oja';
   }
 
+  get deskLink() {
+    return this.session.isBuyer() ? '/account' : '/dashboard';
+  }
+
+  get deskLabel() {
+    return this.session.isBuyer() ? 'My desk' : 'Desk';
+  }
+
   search() {
     this.router.navigate(['/market'], {
       queryParams: { q: this.query.trim() || null },

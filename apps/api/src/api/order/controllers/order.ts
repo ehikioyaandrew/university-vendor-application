@@ -340,8 +340,15 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     if (!productId) return ctx.badRequest('Pick an item');
 
     const product = await loadSellableProduct(strapi, productId);
-    if (!productAvailable(product, quantity) || !shopIsOpen(product?.shop as any)) {
-      return ctx.badRequest('That item is not available');
+    if (!shopIsOpen(product?.shop as any)) {
+      return ctx.badRequest('That stall is not open for pickup yet');
+    }
+    if (!productAvailable(product, quantity)) {
+      const onHand = product?.stock != null ? Number(product.stock) : null;
+      if (onHand != null && onHand > 0 && quantity > onHand) {
+        return ctx.badRequest(`Only ${onHand} left — pick a lower quantity`);
+      }
+      return ctx.badRequest(`${product?.name || 'That item'} is sold out`);
     }
 
     const existing = await strapi.documents('api::cart-item.cart-item').findMany({
@@ -409,8 +416,17 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
 
     const byShop = new Map<string, any[]>();
     for (const row of rows) {
-      if (!productAvailable(row.product, row.quantity) || !shopIsOpen(row.product?.shop)) {
-        return ctx.badRequest(`${row.product?.name || 'An item'} is no longer available`);
+      if (!shopIsOpen(row.product?.shop)) {
+        return ctx.badRequest(`${row.product?.shop?.name || 'That stall'} is not open for pickup yet`);
+      }
+      if (!productAvailable(row.product, row.quantity)) {
+        const onHand = row.product?.stock != null ? Number(row.product.stock) : null;
+        if (onHand != null && onHand > 0 && Number(row.quantity) > onHand) {
+          return ctx.badRequest(
+            `Only ${onHand} left for ${row.product?.name || 'this item'} — lower the cart quantity`,
+          );
+        }
+        return ctx.badRequest(`${row.product?.name || 'An item'} is sold out`);
       }
       const shopId = row.product.shop.documentId;
       const list = byShop.get(shopId) || [];

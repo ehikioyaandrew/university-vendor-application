@@ -29,26 +29,38 @@ export async function loadSellableProduct(strapi: Core.Strapi, productId: string
 export async function consumeStock(strapi: Core.Strapi, productId: string, quantity: number) {
   const product = await strapi.documents('api::product.product').findOne({ documentId: productId });
   if (!product) throw new Error('Item not found');
-  if (product.soldOut) throw new Error(`${product.name || 'Item'} is sold out`);
-  if (product.stock == null) return product;
+  const qty = Math.max(1, Math.round(Number(quantity) || 1));
 
-  const next = Number(product.stock) - quantity;
-  if (next < 0) throw new Error(`Not enough stock for ${product.name || 'item'}`);
-  const updated = await strapi.documents('api::product.product').update({
-    documentId: productId,
-    data: {
-      stock: next,
-      soldOut: next <= 0,
-    },
-    populate: { shop: true },
-  });
-  emitShelfPulse({
-    shopId: (updated as { shop?: { documentId?: string } } | null)?.shop?.documentId,
-    productId,
-    product: updated,
-    reason: next <= 0 ? 'product:sold_out' : 'product:stock',
-  });
-  return updated;
+  // Tracked stock wins over a stale soldOut flag (same rule as productAvailable).
+  if (product.stock != null) {
+    const onHand = Number(product.stock);
+    if (onHand < qty) {
+      throw new Error(
+        onHand <= 0
+          ? `${product.name || 'Item'} is sold out`
+          : `Only ${onHand} left for ${product.name || 'this item'} — lower the quantity`,
+      );
+    }
+    const next = onHand - qty;
+    const updated = await strapi.documents('api::product.product').update({
+      documentId: productId,
+      data: {
+        stock: next,
+        soldOut: next <= 0,
+      },
+      populate: { shop: true },
+    });
+    emitShelfPulse({
+      shopId: (updated as { shop?: { documentId?: string } } | null)?.shop?.documentId,
+      productId,
+      product: updated,
+      reason: next <= 0 ? 'product:sold_out' : 'product:stock',
+    });
+    return updated;
+  }
+
+  if (product.soldOut) throw new Error(`${product.name || 'Item'} is sold out`);
+  return product;
 }
 
 export function orderCode() {

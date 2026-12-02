@@ -2,6 +2,7 @@
   <div class="grid min-h-screen place-content-center gap-3.5 bg-[#0e1016] text-center text-white">
     <p>Log in to open your stall.</p>
     <p-button label="Seller login" icon="pi pi-lock" (onClick)="openLogin()" />
+    <a routerLink="/buy" class="font-bold text-[#ffb48a] no-underline hover:underline">Student? Open your desk →</a>
   </div>
 } @else {
   <div class="grid min-h-screen items-start max-md:grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)]">

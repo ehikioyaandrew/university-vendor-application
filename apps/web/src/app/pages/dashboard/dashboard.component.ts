@@ -20,6 +20,10 @@ export class DashboardComponent {
   linkCopied = false;
 
   constructor() {
+    if (this.session.isBuyer()) {
+      void this.router.navigateByUrl('/account');
+      return;
+    }
     if (!this.stall.token) return;
     this.stall.load();
     this.realtime.connect();

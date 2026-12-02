@@ -1,0 +1,92 @@
+<app-header />
+<main class="mx-auto w-[min(960px,calc(100%-2rem))] px-0 pb-14 pt-6">
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-1 text-xs font-extrabold uppercase tracking-wider text-oja-deep">Student desk</p>
+      <h1 class="m-0 font-display text-[clamp(32px,5vw,48px)] tracking-tighter">Hi, {{ name }}</h1>
+      <p class="m-0 font-semibold text-oja-muted">
+        Cart, pickup orders, and Squad pay — not the seller stall desk.
+        @if (phone) {
+          <span class="text-oja-ink"> · {{ phone }}</span>
+        }
+      </p>
+    </div>
+    <button
+      type="button"
+      class="rounded-xl px-3 py-2 text-sm font-extrabold text-oja-muted transition hover:bg-oja-ink/[0.05] hover:text-oja-ink"
+      (click)="logout()"
+    >
+      Log out
+    </button>
+  </header>
+
+  <section class="mb-6 grid gap-3 sm:grid-cols-3">
+    <a
+      routerLink="/cart"
+      class="rounded-2xl bg-white/95 px-4 py-4 no-underline shadow-[0_1px_0_rgba(18,20,26,0.04)] transition hover:bg-white"
+    >
+      <p class="m-0 text-xs font-extrabold uppercase tracking-wider text-oja-muted">Cart</p>
+      <p class="mb-0 mt-2 font-display text-3xl tracking-tighter text-oja-ink">{{ cart.count || 0 }}</p>
+      <p class="m-0 text-sm font-semibold text-oja-muted">₦{{ (cart.total ?? cart.subtotal) | number }} ready</p>
+    </a>
+    <a
+      routerLink="/orders"
+      class="rounded-2xl bg-white/95 px-4 py-4 no-underline shadow-[0_1px_0_rgba(18,20,26,0.04)] transition hover:bg-white"
+    >
+      <p class="m-0 text-xs font-extrabold uppercase tracking-wider text-oja-muted">Open orders</p>
+      <p class="mb-0 mt-2 font-display text-3xl tracking-tighter text-oja-ink">{{ openOrders }}</p>
+      <p class="m-0 text-sm font-semibold text-oja-muted">Pickup & pay</p>
+    </a>
+    <a
+      routerLink="/market"
+      class="rounded-2xl bg-gradient-to-br from-oja to-oja-deep px-4 py-4 text-white no-underline shadow-[0_8px_20px_rgba(255,106,0,0.28)] transition hover:brightness-105"
+    >
+      <p class="m-0 text-xs font-extrabold uppercase tracking-wider text-white/80">Campus</p>
+      <p class="mb-0 mt-2 font-display text-3xl tracking-tighter">Browse</p>
+      <p class="m-0 text-sm font-semibold text-white/85">Find stalls & snacks</p>
+    </a>
+  </section>
+
+  <section class="grid gap-3">
+    <div class="flex items-center justify-between gap-3">
+      <h2 class="m-0 font-display text-2xl tracking-tight">Recent orders</h2>
+      <a class="font-extrabold text-oja-deep" routerLink="/orders">See all</a>
+    </div>
+
+    @if (loading) {
+      <p class="font-semibold text-oja-muted">Loading your orders…</p>
+    } @else if (!orders.length) {
+      <div class="rounded-2xl bg-white/95 px-4 py-7 font-semibold text-oja-muted">
+        No orders yet.
+        <a class="ml-1 font-extrabold text-oja-deep" routerLink="/market">Start shopping</a>
+      </div>
+    } @else {
+      <div class="grid gap-2">
+        @for (order of orders.slice(0, 5); track order.documentId) {
+          <article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/95 px-4 py-3.5">
+            <div class="min-w-0">
+              <strong class="block truncate">{{ order.code || order.documentId }}</strong>
+              <p class="m-0 text-sm font-semibold text-oja-muted">
+                {{ order.createdAt | date: 'mediumDate' }}
+                @if (order.shop?.name) {
+                  · {{ order.shop?.name }}
+                }
+              </p>
+            </div>
+            <div class="flex items-center gap-3">
+              <p-tag [value]="order.status || '—'" [severity]="statusSeverity(order.status)" />
+              <b class="tabular-nums">₦{{ order.amount | number }}</b>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <p class="mt-8 text-sm font-semibold text-oja-muted">
+    Selling on campus?
+    <a class="font-extrabold text-oja-deep" routerLink="/login">Open stall desk</a>
+  </p>
+</main>
+
+<app-site-footer />

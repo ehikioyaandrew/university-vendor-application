@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
-import { Cart } from '../../core/models';
+import { Cart, CartLine } from '../../core/models';
 import { SessionService } from '../../core/session.service';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
@@ -38,6 +38,41 @@ export class CartComponent {
     this.api.cart(token).subscribe({
       next: (response) => (this.cart = response.data),
       error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load cart.'),
+    });
+  }
+
+  stockCap(row: CartLine): number | null {
+    const stock = row.product?.stock;
+    if (stock == null) return null;
+    return Math.max(0, Number(stock));
+  }
+
+  canIncrease(row: CartLine) {
+    const cap = this.stockCap(row);
+    if (cap == null) return true;
+    return row.quantity < cap;
+  }
+
+  bump(row: CartLine, delta: number) {
+    const token = this.session.token();
+    const productId = row.product?.documentId;
+    if (!token || !productId || this.busy) return;
+    const next = Math.max(1, Number(row.quantity) + delta);
+    const cap = this.stockCap(row);
+    if (cap != null && next > cap) {
+      this.notify.warn(`Only ${cap} left for ${row.product?.name || 'this item'}.`);
+      return;
+    }
+    this.busy = true;
+    this.api.cartUpsert(token, { product: productId, quantity: next }).subscribe({
+      next: (response) => {
+        this.busy = false;
+        this.cart = response.data;
+      },
+      error: (err) => {
+        this.busy = false;
+        this.notify.fail(err?.error?.error?.message || 'Could not update quantity.');
+      },
     });
   }
 
