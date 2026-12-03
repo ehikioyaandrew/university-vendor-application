@@ -69,14 +69,22 @@
       <ng-template pTemplate="header">
         <tr>
           <th>Name</th>
-          <th>Slug</th>
+          <th>Location</th>
+          <th>Coords</th>
           <th class="acts-col">Actions</th>
         </tr>
       </ng-template>
       <ng-template pTemplate="body" let-row>
         <tr>
           <td class="name">{{ row.name }}</td>
-          <td class="slug">{{ row.slug }}</td>
+          <td>{{ row.location || '—' }}</td>
+          <td class="slug">
+            @if (row.latitude != null && row.longitude != null) {
+              {{ row.latitude }}, {{ row.longitude }}
+            } @else {
+              —
+            }
+          </td>
           <td class="acts">
             <p-button label="Edit" [text]="true" (onClick)="openEditCampus(row)" />
             <p-button label="Delete" severity="danger" [text]="true" (onClick)="askRemoveCampus(row)" />
@@ -85,7 +93,7 @@
       </ng-template>
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="3" class="empty">No campuses yet. Add one so sellers can pick a school.</td>
+          <td colspan="4" class="empty">No campuses yet. Add one so sellers can pick a school.</td>
         </tr>
       </ng-template>
     </p-table>
@@ -98,14 +106,14 @@
   [modal]="true"
   [draggable]="false"
   [resizable]="false"
-  [style]="{ width: 'min(420px, 92vw)' }"
+  [style]="{ width: 'min(480px, 92vw)' }"
   (onHide)="closeEditor()"
 >
   <p class="dialog-lead">
     @if (editorKind === 'category') {
       Shown as a filter chip on the campus market.
     } @else {
-      Sellers pick this when they open a stall.
+      Sellers pick this when they open a stall. Exact location pins the campus on Oja.
     }
   </p>
   <app-field [label]="editorKind === 'category' ? 'Category name' : 'Campus name'">
@@ -116,13 +124,43 @@
       (keydown.enter)="saveEditor()"
     />
   </app-field>
+  @if (editorKind === 'campus') {
+    <app-field label="Exact location">
+      <input
+        pInputText
+        [(ngModel)]="editorLocation"
+        placeholder="Ilishan-Remo, Ogun State"
+        (keydown.enter)="saveEditor()"
+      />
+    </app-field>
+    <div class="coord-row">
+      <app-field label="Latitude">
+        <input
+          pInputText
+          [(ngModel)]="editorLatitude"
+          inputmode="decimal"
+          placeholder="6.8890"
+          (keydown.enter)="saveEditor()"
+        />
+      </app-field>
+      <app-field label="Longitude">
+        <input
+          pInputText
+          [(ngModel)]="editorLongitude"
+          inputmode="decimal"
+          placeholder="3.7103"
+          (keydown.enter)="saveEditor()"
+        />
+      </app-field>
+    </div>
+  }
   <div class="dialog-actions">
     <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="closeEditor()" />
     <p-button
       [label]="editorId ? 'Save changes' : editorKind === 'category' ? 'Add category' : 'Add campus'"
       icon="pi pi-check"
       [loading]="busy"
-      [disabled]="!editorName.trim()"
+      [disabled]="editorKind === 'campus' ? !campusEditorReady : !editorName.trim()"
       (onClick)="saveEditor()"
     />
   </div>

@@ -2,10 +2,34 @@ import type { Core } from '@strapi/strapi';
 import { initRealtime } from './realtime/socket';
 
 const universities = [
-  { name: 'University of Ibadan', slug: 'university-of-ibadan' },
-  { name: 'UNILAG', slug: 'unilag' },
-  { name: 'Babcock', slug: 'babcock' },
-  { name: 'UNIPORT', slug: 'uniport' },
+  {
+    name: 'University of Ibadan',
+    slug: 'university-of-ibadan',
+    location: 'Ibadan, Oyo State',
+    latitude: 7.4443,
+    longitude: 3.8995,
+  },
+  {
+    name: 'UNILAG',
+    slug: 'unilag',
+    location: 'Akoka, Lagos',
+    latitude: 6.5158,
+    longitude: 3.3898,
+  },
+  {
+    name: 'Babcock',
+    slug: 'babcock',
+    location: 'Ilishan-Remo, Ogun State',
+    latitude: 6.889,
+    longitude: 3.7103,
+  },
+  {
+    name: 'UNIPORT',
+    slug: 'uniport',
+    location: 'Choba, Port Harcourt',
+    latitude: 4.9077,
+    longitude: 6.9203,
+  },
 ];
 
 const categories = [
@@ -65,6 +89,9 @@ const customerActions = [
   'api::university.university.findOne',
   'api::category.category.find',
   'api::category.category.findOne',
+  'plugin::upload.content-api.upload',
+  'plugin::upload.content-api.find',
+  'plugin::upload.content-api.findOne',
 ];
 
 const sellerActions = [
@@ -226,11 +253,42 @@ export default {
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     initRealtime(strapi);
 
-    const existing = await strapi.documents('api::university.university').findMany();
+    const existing = await strapi.documents('api::university.university').findMany({ limit: 200 });
     if (existing.length === 0) {
       for (const university of universities) {
         await strapi.documents('api::university.university').create({
           data: university,
+        });
+      }
+    } else {
+      // Backfill exact location on seeded campuses that predate the fields.
+      for (const university of universities) {
+        const hit = existing.find((row) => {
+          const slug = String(row.slug || '').toLowerCase();
+          const name = String(row.name || '').toLowerCase();
+          return (
+            slug === university.slug ||
+            name === university.name.toLowerCase() ||
+            slug.includes(university.slug) ||
+            name.includes(university.name.toLowerCase())
+          );
+        });
+        if (!hit?.documentId) continue;
+        const row = hit as typeof hit & {
+          location?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+        };
+        const missingLocation = !String(row.location || '').trim();
+        const missingCoords = row.latitude == null || row.longitude == null;
+        if (!missingLocation && !missingCoords) continue;
+        await strapi.documents('api::university.university').update({
+          documentId: hit.documentId,
+          data: {
+            location: university.location,
+            latitude: university.latitude,
+            longitude: university.longitude,
+          } as any,
         });
       }
     }

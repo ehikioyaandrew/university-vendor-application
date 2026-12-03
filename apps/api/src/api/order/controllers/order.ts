@@ -136,12 +136,23 @@ async function cartPayload(strapi: Core.Strapi, rows: any[]) {
 
 const orderPopulate = {
   receipt: true,
+  buyerAvatar: true,
   product: true,
   shop: true,
-  customer: true,
+  customer: { populate: { avatar: true } },
   address: true,
   items: { populate: { product: true } },
-};
+} as any;
+
+async function buyerAvatarId(strapi: any, userId: number | string) {
+  const row = await strapi.db.query('plugin::users-permissions.user').findOne({
+    where: { id: userId },
+    populate: ['avatar'],
+  });
+  const avatar = row?.avatar;
+  if (!avatar) return null;
+  return avatar.id || null;
+}
 
 export default factories.createCoreController('api::order.order', ({ strapi }) => ({
   async create(ctx) {
@@ -281,6 +292,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         };
       });
 
+      const avatarId = await buyerAvatarId(strapi, user.id);
       const order = await strapi.documents('api::order.order').create({
         data: {
           code: orderCode(),
@@ -294,6 +306,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           shop: shopId,
           product: lines[0].productId,
           customer: user.documentId,
+          ...(avatarId ? { buyerAvatar: avatarId } : {}),
           ...(body.address ? { address: body.address } : {}),
         },
       });
@@ -472,6 +485,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           };
         });
 
+        const avatarId = await buyerAvatarId(strapi, user.id);
         const order = await strapi.documents('api::order.order').create({
           data: {
             code: orderCode(),
@@ -485,6 +499,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
             shop: shopId,
             product: lines[0].productId,
             customer: user.documentId,
+            ...(avatarId ? { buyerAvatar: avatarId } : {}),
             ...(body.address ? { address: body.address } : {}),
           },
         });
@@ -672,10 +687,10 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     const user = ctx.state.user;
     if (!user) return ctx.unauthorized();
     const shop = await ownedShop(strapi, user);
-    const order = await strapi.documents('api::order.order').findOne({
+    const order = (await strapi.documents('api::order.order').findOne({
       documentId: ctx.params.id,
       populate: orderPopulate,
-    });
+    })) as any;
     const ownsShop = Boolean(shop && order?.shop?.documentId === shop.documentId);
     const ownsOrder = order?.customer?.id === user.id;
     if (!order || (!ownsShop && !ownsOrder)) {

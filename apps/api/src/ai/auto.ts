@@ -473,7 +473,14 @@ export async function resolveHomepageShelf(strapi: Core.Strapi) {
         opensAt: shop!.opensAt,
         cover: shop!.cover,
         university: shop!.university
-          ? { documentId: shop!.university.documentId, name: shop!.university.name, slug: shop!.university.slug }
+          ? {
+              documentId: shop!.university.documentId,
+              name: shop!.university.name,
+              slug: shop!.university.slug,
+              location: (shop!.university as { location?: string | null }).location ?? null,
+              latitude: (shop!.university as { latitude?: number | null }).latitude ?? null,
+              longitude: (shop!.university as { longitude?: number | null }).longitude ?? null,
+            }
           : null,
         productCount: Array.isArray(shop!.products) ? shop!.products.length : 0,
       }));
@@ -522,7 +529,14 @@ async function resolveHomepageFromJob(strapi: Core.Strapi, job: any) {
       opensAt: shop!.opensAt,
       cover: shop!.cover,
       university: shop!.university
-        ? { documentId: shop!.university.documentId, name: shop!.university.name, slug: shop!.university.slug }
+        ? {
+            documentId: shop!.university.documentId,
+            name: shop!.university.name,
+            slug: shop!.university.slug,
+            location: (shop!.university as { location?: string | null }).location ?? null,
+            latitude: (shop!.university as { latitude?: number | null }).latitude ?? null,
+            longitude: (shop!.university as { longitude?: number | null }).longitude ?? null,
+          }
         : null,
       productCount: Array.isArray(shop!.products) ? shop!.products.length : 0,
     }));

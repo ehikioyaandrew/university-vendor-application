@@ -1,17 +1,29 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { AuthUser, SocialStatus } from '../../core/models';
 import { SessionService } from '../../core/session.service';
-import { PhoneStageComponent } from '../../shell/phone-stage/phone-stage.component';
+import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
+import { FieldComponent } from '../../ui/field/field.component';
 
 @Component({
   selector: 'app-buyer-login',
-  imports: [PhoneStageComponent, FormsModule, RouterLink, PasswordModule, MessageModule],
+  imports: [
+    AuthStageComponent,
+    FormsModule,
+    RouterLink,
+    FieldComponent,
+    ButtonModule,
+    InputTextModule,
+    PasswordModule,
+    MessageModule,
+  ],
   templateUrl: './buyer-login.component.html',
 })
 export class BuyerLoginComponent {
@@ -23,6 +35,7 @@ export class BuyerLoginComponent {
 
   mode: 'login' | 'register' = 'login';
   name = '';
+  email = '';
   phone = '';
   password = '';
   error = '';
@@ -52,15 +65,21 @@ export class BuyerLoginComponent {
   toggleMode() {
     this.mode = this.mode === 'login' ? 'register' : 'login';
     this.error = '';
+    if (this.mode === 'register') {
+      this.name = '';
+      this.email = '';
+      this.phone = '';
+      this.password = '';
+    }
   }
 
   startSocial(provider: 'google' | 'facebook') {
     if (provider === 'google' && !this.providers.google) {
-      this.notify.warn('Google sign-in needs GOOGLE_CLIENT_ID / SECRET on the API. Phone login works now.');
+      this.notify.warn('Google sign-in is not configured yet. Use email for now.');
       return;
     }
     if (provider === 'facebook' && !this.providers.facebook) {
-      this.notify.warn('Facebook sign-in needs FACEBOOK_APP_ID / SECRET on the API. Phone login works now.');
+      this.notify.warn('Facebook sign-in is not configured yet. Use email for now.');
       return;
     }
     this.socialBusy = true;
@@ -71,7 +90,8 @@ export class BuyerLoginComponent {
     const phone = this.phone.trim();
     const password = this.password;
     if (!phone || !password) {
-      this.error = 'Phone and password are required.';
+      this.error =
+        this.mode === 'login' ? 'Phone or email, and password are required.' : 'Phone and password are required.';
       return;
     }
     this.busy = true;
@@ -79,31 +99,38 @@ export class BuyerLoginComponent {
 
     if (this.mode === 'register') {
       const name = this.name.trim();
+      const email = this.email.trim();
       if (name.length < 2) {
         this.busy = false;
         this.error = 'Add your name to create a student account.';
         return;
       }
-      this.api.registerBuyer({ phone, password, name }).subscribe({
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        this.busy = false;
+        this.error = 'Add a real email address.';
+        return;
+      }
+      this.api.registerBuyer({ phone, password, name, email }).subscribe({
         next: (auth) => this.finish(auth.jwt, auth.user),
-        error: () => {
-          this.api.loginBuyer({ phone, password }).subscribe({
-            next: (auth) => this.finish(auth.jwt, auth.user),
-            error: () => {
-              this.busy = false;
-              this.error = 'Could not create that account. Try another phone, or log in if you already shop on Oja.';
-            },
-          });
+        error: (err) => {
+          this.busy = false;
+          this.error =
+            err?.error?.error?.message ||
+            'Could not create that account. Try another email or phone, or log in if you already shop on Oja.';
         },
       });
       return;
     }
 
-    this.api.loginBuyer({ phone, password }).subscribe({
+    const payload = phone.includes('@')
+      ? { email: phone, password }
+      : { phone, password };
+
+    this.api.loginBuyer(payload).subscribe({
       next: (auth) => this.finish(auth.jwt, auth.user),
-      error: () => {
+      error: (err) => {
         this.busy = false;
-        this.error = 'That phone and password did not match a student account.';
+        this.error = err?.error?.error?.message || 'That phone/email and password did not match a student account.';
       },
     });
   }

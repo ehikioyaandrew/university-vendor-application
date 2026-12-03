@@ -228,7 +228,17 @@ export class ApiService {
     });
   }
 
-  adminSaveUniversity(token: string, input: { documentId?: string; name: string; slug?: string }) {
+  adminSaveUniversity(
+    token: string,
+    input: {
+      documentId?: string;
+      name: string;
+      slug?: string;
+      location: string;
+      latitude: number;
+      longitude: number;
+    },
+  ) {
     return this.http.post<{ data: University }>(
       `${this.base}/api/admin/universities`,
       { data: input },
@@ -431,14 +441,14 @@ export class ApiService {
     );
   }
 
-  registerBuyer(input: { phone: string; password: string; name: string }) {
+  registerBuyer(input: { phone: string; password: string; name: string; email: string }) {
     return this.http.post<AuthResponse>(`${this.base}/api/auth/buyer/register`, input);
   }
 
-  loginBuyer(input: { phone: string; password: string }) {
-    const digits = input.phone.replace(/\D/g, '');
-    return this.http.post<AuthResponse>(`${this.base}/api/auth/local`, {
-      identifier: `${digits}@buyers.oja.local`,
+  loginBuyer(input: { phone?: string; email?: string; password: string }) {
+    return this.http.post<AuthResponse>(`${this.base}/api/auth/buyer/login`, {
+      phone: input.phone,
+      email: input.email,
       password: input.password,
     });
   }
@@ -460,7 +470,7 @@ export class ApiService {
 
   updateBuyerProfile(
     token: string,
-    input: { displayName?: string; name?: string; phone?: string; university?: string },
+    input: { displayName?: string; name?: string; phone?: string; university?: string; avatar?: number },
   ) {
     return this.http.put<{ data: AuthUser }>(
       `${this.base}/api/auth/buyer/profile`,

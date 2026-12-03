@@ -1,5 +1,16 @@
 // Plugin factories are untyped in the users-permissions package.
 // @ts-nocheck
+function publicAvatar(avatar) {
+  if (!avatar) return null;
+  return {
+    id: avatar.id,
+    documentId: avatar.documentId,
+    url: avatar.url,
+    alternativeText: avatar.alternativeText || null,
+    name: avatar.name,
+  };
+}
+
 function publicUser(user, university = null) {
   return {
     id: user.id,
@@ -9,11 +20,15 @@ function publicUser(user, university = null) {
     displayName: user.displayName || null,
     provider: user.provider || 'local',
     profileComplete: !!user.profileComplete,
+    avatar: publicAvatar(user.avatar),
     university: university
       ? {
           documentId: university.documentId,
           name: university.name,
           slug: university.slug,
+          location: university.location ?? null,
+          latitude: university.latitude ?? null,
+          longitude: university.longitude ?? null,
         }
       : null,
     role: user.role
@@ -27,7 +42,7 @@ function publicUser(user, university = null) {
 async function loadUniversity(strapi, userId) {
   const row = await strapi.db.query('plugin::users-permissions.user').findOne({
     where: { id: userId },
-    populate: ['university', 'role'],
+    populate: ['university', 'role', 'avatar'],
   });
   return row;
 }
@@ -42,14 +57,23 @@ export default (plugin) => {
       const body = ctx.request.body ?? {};
       const digits = String(body.phone ?? '').replace(/\D/g, '');
       const name = String(body.name ?? '').trim();
+      const email = String(body.email ?? '').trim().toLowerCase();
       const password = String(body.password ?? '');
       if (digits.length < 10 || name.length < 2 || password.length < 6) {
-        return ctx.badRequest('Phone, name, and a password of at least 6 characters are required');
+        return ctx.badRequest('Name, phone, and a password of at least 6 characters are required');
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return ctx.badRequest('A real email address is required');
+      }
+      if (email.endsWith('@oja.local') || email.endsWith('@buyers.oja.local') || email.endsWith('@sellers.oja.local')) {
+        return ctx.badRequest('Use your own email address');
       }
 
-      const email = `${digits}@buyers.oja.local`;
-      const taken = await strapi.db.query('plugin::users-permissions.user').findOne({ where: { email } });
-      if (taken) return ctx.badRequest('That phone already has a buyer account');
+      const emailTaken = await strapi.db.query('plugin::users-permissions.user').findOne({ where: { email } });
+      if (emailTaken) return ctx.badRequest('That email already has an account');
+
+      const phoneTaken = await strapi.db.query('plugin::users-permissions.user').findOne({ where: { phone: digits } });
+      if (phoneTaken) return ctx.badRequest('That phone already has a buyer account');
 
       const role = await strapi.db.query('plugin::users-permissions.role').findOne({ where: { type: 'customer' } });
       if (!role) return ctx.internalServerError('Buyer role is not ready');
@@ -68,7 +92,56 @@ export default (plugin) => {
       const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: user.id });
       ctx.body = {
         jwt,
-        user: publicUser({ ...user, phone: digits, displayName: name, profileComplete: false, role }),
+        user: publicUser({ ...user, phone: digits, displayName: name, email, profileComplete: false, role }),
+      };
+    };
+
+    auth.buyerLogin = async (ctx) => {
+      const body = ctx.request.body ?? {};
+      const password = String(body.password ?? '');
+      const raw = String(body.phone ?? body.email ?? body.identifier ?? '').trim();
+      if (!raw || password.length < 1) {
+        return ctx.badRequest('Phone or email, and password are required');
+      }
+
+      const digits = raw.replace(/\D/g, '');
+      const emailGuess = raw.includes('@') ? raw.toLowerCase() : '';
+      let row = null;
+      if (emailGuess) {
+        row = await strapi.db.query('plugin::users-permissions.user').findOne({
+          where: { email: emailGuess },
+          populate: ['role', 'university', 'avatar'],
+        });
+      } else if (digits.length >= 10) {
+        row = await strapi.db.query('plugin::users-permissions.user').findOne({
+          where: { phone: digits },
+          populate: ['role', 'university', 'avatar'],
+        });
+        // Legacy synthetic buyer emails from before real-email signup.
+        if (!row) {
+          row = await strapi.db.query('plugin::users-permissions.user').findOne({
+            where: { email: `${digits}@buyers.oja.local` },
+            populate: ['role', 'university', 'avatar'],
+          });
+        }
+      }
+      if (!row?.password) return ctx.badRequest('Invalid phone/email or password');
+
+      const valid = await strapi
+        .plugin('users-permissions')
+        .service('user')
+        .validatePassword(password, row.password);
+      if (!valid) return ctx.badRequest('Invalid phone/email or password');
+
+      const roleType = row.role?.type;
+      if (roleType && roleType !== 'customer') {
+        return ctx.badRequest('That account is not a student desk. Use the seller door.');
+      }
+
+      const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: row.id });
+      ctx.body = {
+        jwt,
+        user: publicUser(row, row.university),
       };
     };
 
@@ -100,10 +173,12 @@ export default (plugin) => {
       const displayName = String(body.displayName ?? body.name ?? '').trim();
       const phoneRaw = body.phone != null ? String(body.phone).replace(/\D/g, '') : null;
       const universityId = String(body.university || body.universityId || '').trim();
+      const avatarId = body.avatar != null && body.avatar !== '' ? Number(body.avatar) : null;
 
       const patch = {};
       if (displayName.length >= 2) patch.displayName = displayName;
       if (phoneRaw && phoneRaw.length >= 10) patch.phone = phoneRaw;
+      if (Number.isFinite(avatarId) && avatarId > 0) patch.avatar = avatarId;
 
       let university = null;
       if (universityId) {
@@ -120,7 +195,8 @@ export default (plugin) => {
       const nextName = patch.displayName || current.displayName || '';
       const nextPhone = patch.phone || current.phone || '';
       const nextUni = university || current.university;
-      const complete = nextName.length >= 2 && nextPhone.length >= 10 && !!nextUni;
+      const nextAvatar = patch.avatar || current.avatar;
+      const complete = nextName.length >= 2 && nextPhone.length >= 10 && !!nextUni && !!nextAvatar;
       patch.profileComplete = complete;
 
       await strapi.db.query('plugin::users-permissions.user').update({
@@ -178,6 +254,12 @@ export default (plugin) => {
       method: 'POST',
       path: '/auth/buyer/register',
       handler: 'auth.buyerRegister',
+      config: { prefix: '', auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/auth/buyer/login',
+      handler: 'auth.buyerLogin',
       config: { prefix: '', auth: false },
     },
     {

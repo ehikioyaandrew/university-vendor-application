@@ -1,12 +1,14 @@
 <app-auth-stage>
-  <form class="grid gap-3 rounded-[18px] bg-white p-6 shadow-[0_18px_50px_rgba(14,16,22,0.08)]" (ngSubmit)="submit()">
-    <p class="m-0 justify-self-start rounded-full bg-oja-soft px-2.5 py-1.5 text-[13px] font-extrabold text-oja-ink">
-      New stall
-    </p>
-    <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">Open your shop.</h1>
-    <p class="m-0 font-semibold text-oja-muted">
-      Pick a stall plan, create your account, then pay with Squad. Oja still reviews the stall before students can buy.
-    </p>
+  <form class="oja-auth-card" (ngSubmit)="submit()">
+    <div class="oja-auth-lead">
+      <p class="m-0 justify-self-start rounded-full bg-oja-soft px-3 py-1.5 text-[13px] font-extrabold text-oja-ink">
+        New stall
+      </p>
+      <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">Open your shop.</h1>
+      <p class="m-0 font-semibold leading-relaxed text-oja-muted">
+        Pick a stall plan, create your account, then pay with Squad. Oja still reviews the stall before students can buy.
+      </p>
+    </div>
     <app-field label="University">
       <p-select
         name="university"

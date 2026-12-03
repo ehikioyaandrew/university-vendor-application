@@ -59,6 +59,12 @@
       "default": "seller"
     },
     "buyerEmail": { "type": "email" },
+    "buyerAvatar": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
     "customer": {
       "type": "relation",
       "relation": "manyToOne",

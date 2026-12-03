@@ -1,15 +1,17 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { ButtonModule } from 'primeng/button';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { University } from '../../core/models';
+import { MediaAsset, assetUrl } from '../../core/media';
 import { SessionService } from '../../core/session.service';
-import { PhoneStageComponent } from '../../shell/phone-stage/phone-stage.component';
+import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
 
 @Component({
   selector: 'app-onboarding',
-  imports: [PhoneStageComponent, FormsModule],
+  imports: [AuthStageComponent, FormsModule, ButtonModule],
   templateUrl: './onboarding.component.html',
 })
 export class OnboardingComponent {
@@ -25,7 +27,10 @@ export class OnboardingComponent {
   universityId = '';
   name = '';
   phone = '';
+  avatar: MediaAsset | null = null;
+  avatarId: number | null = null;
   busy = false;
+  uploading = false;
 
   get progress() {
     return Array.from({ length: this.totalSteps }, (_, i) => i + 1 <= this.step);
@@ -33,6 +38,10 @@ export class OnboardingComponent {
 
   get campusName() {
     return this.campuses.find((row) => row.documentId === this.universityId)?.name || 'Selected campus';
+  }
+
+  get avatarPreview() {
+    return assetUrl(this.avatar);
   }
 
   constructor() {
@@ -44,6 +53,8 @@ export class OnboardingComponent {
     const user = this.session.user();
     this.name = user?.displayName || '';
     this.phone = user?.phone || '';
+    this.avatar = user?.avatar || null;
+    this.avatarId = user?.avatar?.id ?? null;
     this.universityId = user?.university?.documentId || this.session.campusId() || '';
 
     this.api.universities().subscribe({
@@ -56,6 +67,8 @@ export class OnboardingComponent {
         this.session.save(token, response.data);
         this.name = response.data.displayName || this.name;
         this.phone = response.data.phone || this.phone;
+        this.avatar = response.data.avatar || this.avatar;
+        this.avatarId = response.data.avatar?.id ?? this.avatarId;
         this.universityId = response.data.university?.documentId || this.universityId;
         if (response.data.profileComplete) {
           void this.router.navigateByUrl(this.nextUrl());
@@ -84,6 +97,33 @@ export class OnboardingComponent {
     this.step = 2;
   }
 
+  onAvatarPicked(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.notify.fail('Pick a photo image.');
+      return;
+    }
+    const token = this.session.token();
+    if (!token) return;
+    this.uploading = true;
+    this.api.upload(token, file).subscribe({
+      next: (files) => {
+        const uploaded = files?.[0] || null;
+        this.avatar = uploaded;
+        this.avatarId = uploaded?.id ?? null;
+        this.uploading = false;
+        if (!uploaded?.id) this.notify.fail('Could not upload that photo.');
+      },
+      error: (err) => {
+        this.uploading = false;
+        this.notify.fail(err?.error?.error?.message || 'Could not upload that photo.');
+      },
+    });
+  }
+
   continueFromDetails() {
     const name = this.name.trim();
     const phone = this.phone.trim();
@@ -95,18 +135,23 @@ export class OnboardingComponent {
       this.notify.fail('Add a Nigerian phone so stalls can reach you at pickup.');
       return;
     }
+    if (!this.avatarId) {
+      this.notify.fail('Add a profile photo so stall owners can recognize you at pickup.');
+      return;
+    }
     this.step = 3;
   }
 
   finish() {
     const token = this.session.token();
-    if (!token) return;
+    if (!token || !this.avatarId) return;
     this.busy = true;
     this.api
       .updateBuyerProfile(token, {
         displayName: this.name.trim(),
         phone: this.phone.trim(),
         university: this.universityId,
+        avatar: this.avatarId,
       })
       .subscribe({
         next: (response) => {

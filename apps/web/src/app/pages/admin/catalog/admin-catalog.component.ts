@@ -42,6 +42,9 @@ export class AdminCatalogComponent {
   editorKind: CatalogKind = 'category';
   editorId = '';
   editorName = '';
+  editorLocation = '';
+  editorLatitude = '';
+  editorLongitude = '';
 
   confirmOpen = false;
   confirmKind: CatalogKind = 'category';
@@ -80,6 +83,9 @@ export class AdminCatalogComponent {
     this.editorKind = kind;
     this.editorId = '';
     this.editorName = '';
+    this.editorLocation = '';
+    this.editorLatitude = '';
+    this.editorLongitude = '';
     this.editorOpen = true;
   }
 
@@ -87,6 +93,9 @@ export class AdminCatalogComponent {
     this.editorKind = 'category';
     this.editorId = row.documentId;
     this.editorName = row.name;
+    this.editorLocation = '';
+    this.editorLatitude = '';
+    this.editorLongitude = '';
     this.editorOpen = true;
   }
 
@@ -94,6 +103,9 @@ export class AdminCatalogComponent {
     this.editorKind = 'campus';
     this.editorId = row.documentId;
     this.editorName = row.name;
+    this.editorLocation = row.location || '';
+    this.editorLatitude = row.latitude == null || row.latitude === '' ? '' : String(row.latitude);
+    this.editorLongitude = row.longitude == null || row.longitude === '' ? '' : String(row.longitude);
     this.editorOpen = true;
   }
 
@@ -101,6 +113,16 @@ export class AdminCatalogComponent {
     this.editorOpen = false;
     this.editorId = '';
     this.editorName = '';
+    this.editorLocation = '';
+    this.editorLatitude = '';
+    this.editorLongitude = '';
+  }
+
+  get campusEditorReady() {
+    if (!this.editorName.trim() || !this.editorLocation.trim()) return false;
+    const latitude = Number(this.editorLatitude);
+    const longitude = Number(this.editorLongitude);
+    return Number.isFinite(latitude) && Number.isFinite(longitude);
   }
 
   saveEditor() {
@@ -130,9 +152,18 @@ export class AdminCatalogComponent {
       return;
     }
 
+    if (!this.campusEditorReady) {
+      this.busy = false;
+      this.notify.fail('Add the exact campus location and coordinates.');
+      return;
+    }
+
     this.api
       .adminSaveUniversity(token, {
         name,
+        location: this.editorLocation.trim(),
+        latitude: Number(this.editorLatitude),
+        longitude: Number(this.editorLongitude),
         ...(this.editorId ? { documentId: this.editorId } : {}),
       })
       .subscribe({

@@ -55,6 +55,12 @@
     "phone": { "type": "string" },
     "displayName": { "type": "string" },
     "profileComplete": { "type": "boolean", "default": false },
+    "avatar": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
     "university": {
       "type": "relation",
       "relation": "manyToOne",

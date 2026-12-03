@@ -1,6 +1,9 @@
 @if (loading.active()) {
-  <div class="api-loading" aria-hidden="true">
-    <div class="api-loading-bar"></div>
+  <div class="api-loading" aria-live="polite" aria-busy="true">
+    <div class="api-loading-scrim" aria-hidden="true"></div>
+    <div class="api-loading-card">
+      <app-oja-loader label="Fetching stalls…" />
+    </div>
   </div>
 }
 <p-toast position="top-right" />

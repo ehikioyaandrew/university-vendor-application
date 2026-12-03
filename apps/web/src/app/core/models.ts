@@ -4,6 +4,10 @@ export interface University {
   documentId: string;
   name: string;
   slug: string;
+  /** Human-readable exact place, e.g. Ilishan-Remo, Ogun State. */
+  location?: string | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
 }
 
 export interface Shop {
@@ -367,6 +371,7 @@ export interface Order {
   platformFee?: number | null;
   feePaidBy?: 'seller' | 'buyer' | null;
   buyerEmail?: string | null;
+  buyerAvatar?: MediaAsset | null;
   paidAt?: string | null;
   createdAt?: string;
   fulfillment?: 'pickup' | 'delivery';
@@ -465,7 +470,8 @@ export interface AuthUser {
   displayName?: string | null;
   provider?: string | null;
   profileComplete?: boolean;
-  university?: Pick<University, 'documentId' | 'name' | 'slug'> | null;
+  avatar?: MediaAsset | null;
+  university?: Pick<University, 'documentId' | 'name' | 'slug' | 'location' | 'latitude' | 'longitude'> | null;
   role?: { type?: string; name?: string } | string;
 }
 

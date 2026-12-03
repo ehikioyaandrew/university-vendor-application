@@ -62,16 +62,41 @@
             </p>
           } @else {
             <p class="m-0 font-semibold text-oja-muted">
-              Creates a buyer account with your phone if you are new. Pay with Squad online, or cash/transfer at the stall.
+              Creates a buyer account with your email and phone if you are new. Pay with Squad online, or cash/transfer at the stall.
             </p>
             <app-field label="Your name">
-              <input pInputText name="name" [(ngModel)]="name" required />
+              <input pInputText name="oja_item_name" [(ngModel)]="name" autocomplete="off" required />
+            </app-field>
+            <app-field label="Email">
+              <input
+                pInputText
+                name="oja_item_email"
+                type="email"
+                [(ngModel)]="accountEmail"
+                autocomplete="off"
+                required
+                placeholder="you@school.edu"
+              />
             </app-field>
             <app-field label="Phone">
-              <input pInputText name="phone" [(ngModel)]="phone" required inputmode="tel" />
+              <input
+                pInputText
+                name="oja_item_phone"
+                [(ngModel)]="phone"
+                required
+                inputmode="tel"
+                autocomplete="off"
+              />
             </app-field>
             <app-field label="Password">
-              <p-password name="password" [(ngModel)]="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
+              <p-password
+                name="oja_item_password"
+                [(ngModel)]="password"
+                [feedback]="false"
+                [toggleMask]="true"
+                [fluid]="true"
+                autocomplete="new-password"
+              />
             </app-field>
           }
 

@@ -959,6 +959,7 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
         },
         number
       >;
+    buyerAvatar: Schema.Attribute.Media<'images'>;
     buyerEmail: Schema.Attribute.Email;
     buyerName: Schema.Attribute.String & Schema.Attribute.Required;
     code: Schema.Attribute.String;
@@ -1300,6 +1301,9 @@ export interface ApiUniversityUniversity extends Struct.CollectionTypeSchema {
       'api::university.university'
     > &
       Schema.Attribute.Private;
+    latitude: Schema.Attribute.Decimal;
+    location: Schema.Attribute.String;
+    longitude: Schema.Attribute.Decimal;
     name: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.Unique;
@@ -1777,6 +1781,7 @@ export interface PluginUsersPermissionsUser
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    avatar: Schema.Attribute.Media<'images'>;
     displayName: Schema.Attribute.String;
     email: Schema.Attribute.Email &
       Schema.Attribute.Required &
@@ -1795,6 +1800,7 @@ export interface PluginUsersPermissionsUser
         minLength: 6;
       }>;
     phone: Schema.Attribute.String;
+    profileComplete: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     provider: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
     resetPasswordToken: Schema.Attribute.String & Schema.Attribute.Private;
@@ -1802,6 +1808,7 @@ export interface PluginUsersPermissionsUser
       'manyToOne',
       'plugin::users-permissions.role'
     >;
+    university: Schema.Attribute.Relation<'manyToOne', 'api::university.university'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;

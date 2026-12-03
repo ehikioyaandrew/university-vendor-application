@@ -2,56 +2,102 @@
   class="grid min-h-screen bg-[radial-gradient(900px_480px_at_10%_-10%,rgba(255,92,20,0.14),transparent_50%),linear-gradient(180deg,#f2f3f7,#e7ebf1)] md:grid-cols-[1.05fr_0.95fr]"
 >
   <aside
-    class="relative min-h-[280px] overflow-hidden px-6 pb-4.5 pt-7 text-white bg-[radial-gradient(circle_at_18%_18%,rgba(255,140,80,0.55)_0,transparent_34%),radial-gradient(circle_at_88%_0%,rgba(255,92,20,0.28)_0,transparent_30%),linear-gradient(155deg,#ff5c14_0%,#c2410c_38%,#12141a_100%)]"
+    class="relative flex min-h-[320px] flex-col overflow-hidden px-7 pb-8 pt-8 text-white sm:px-9 sm:pb-10 sm:pt-10 bg-[radial-gradient(circle_at_18%_18%,rgba(255,140,80,0.55)_0,transparent_34%),radial-gradient(circle_at_88%_0%,rgba(255,92,20,0.28)_0,transparent_30%),linear-gradient(155deg,#ff5c14_0%,#c2410c_38%,#12141a_100%)]"
     aria-hidden="true"
   >
     <div
       class="absolute -right-10 bottom-10 h-[280px] w-[280px] animate-[oja-pulse_4.5s_ease-in-out_infinite] rounded-full bg-white/15 motion-reduce:animate-none"
     ></div>
+
     <p
-      class="relative z-[1] m-0 inline-flex items-center gap-2 rounded-full bg-white/15 px-2.5 py-1.5 text-[13px] font-extrabold"
+      class="relative z-[1] m-0 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-extrabold"
     >
       <span
         class="h-2 w-2 animate-[oja-ping_1.6s_ease-out_infinite] rounded-full bg-[#b6f3c6] motion-reduce:animate-none"
       ></span>
       Campus is live
     </p>
-    <h2 class="relative z-[1] mb-2 mt-4.5 max-w-[460px] text-[clamp(40px,5vw,68px)] leading-[0.92] tracking-tighter">
+
+    <div class="relative z-[1] mt-5 overflow-hidden">
+      <p class="mb-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/70">Universities</p>
+
+      @if (campusChips.length === 1) {
+        <div class="overflow-hidden py-0.5">
+          <div
+            class="flex w-full animate-[oja-crawl_28s_linear_infinite] justify-end motion-reduce:animate-none"
+          >
+            <span
+              class="inline-flex shrink-0 items-center rounded-full border border-white/35 bg-white/20 px-4 py-2 text-sm font-extrabold tracking-tight text-white shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+            >
+              {{ campusChips[0].label }}
+            </span>
+          </div>
+        </div>
+      } @else {
+        <div
+          class="overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]"
+        >
+          <div
+            class="flex w-max animate-[oja-slide_22s_linear_infinite] items-center motion-reduce:animate-none"
+          >
+            @for (campus of loop(campusChips); track $index) {
+              <span
+                class="mx-3 inline-flex shrink-0 items-center rounded-full border border-white/35 bg-white/20 px-4 py-2 text-sm font-extrabold tracking-tight text-white"
+              >
+                {{ campus.label }}
+              </span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <h2 class="relative z-[1] mb-4 mt-6 max-w-[460px] text-[clamp(40px,5vw,68px)] leading-[0.95] tracking-tighter">
       Every stall.<br />One status link.
     </h2>
-    <p class="relative z-[1] m-0 max-w-[380px] font-semibold">{{ line }}</p>
-    <div class="relative z-[1] mt-5.5 grid max-w-[460px] grid-cols-2 gap-3">
+    <p class="relative z-[1] m-0 max-w-[400px] text-[15px] font-semibold leading-relaxed text-white/90">
+      {{ line }}
+    </p>
+
+    <div class="relative z-[1] mt-8 grid max-w-[480px] grid-cols-1 gap-4 sm:grid-cols-2">
       @for (item of tickets; track item.documentId; let i = $index) {
         <article
-          class="grid animate-[oja-float_5.5s_ease-in-out_infinite] gap-0.5 rounded-2xl border border-white/20 bg-white/15 p-3.5 motion-reduce:animate-none"
+          class="grid animate-[oja-float_5.5s_ease-in-out_infinite] gap-1.5 rounded-2xl border border-white/20 bg-white/15 px-4 py-4 motion-reduce:animate-none"
           [style.animation-delay]="(-1.2 * i) + 's'"
         >
-          <span class="text-xs font-extrabold">₦{{ item.price | number }}</span>
-          <strong class="text-base">{{ item.name }}</strong>
-          <em class="text-xs not-italic opacity-80">{{ item.shop?.university?.name || item.shop?.spot || item.shop?.name }}</em>
+          <span class="text-xs font-extrabold tracking-wide text-white/85">₦{{ item.price | number }}</span>
+          <strong class="text-[17px] leading-snug">{{ item.name }}</strong>
+          <em class="text-xs not-italic leading-snug text-white/75">
+            {{ item.shop?.university?.name || item.shop?.spot || item.shop?.name }}
+          </em>
         </article>
       }
     </div>
-    @if (loop.length) {
+
+    <div
+      class="relative z-[1] mt-auto overflow-hidden pt-10 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]"
+    >
+      <p class="mb-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/70">Categories</p>
       <div
-        class="relative z-[1] mt-5.5 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]"
+        class="flex w-max animate-[oja-slide_22s_linear_infinite] items-center motion-reduce:animate-none"
       >
-        <div
-          class="flex w-max animate-[oja-slide_16s_linear_infinite] gap-5.5 font-extrabold tracking-tighter motion-reduce:animate-none"
-        >
-          @for (name of loop; track $index) {
-            <span>{{ name }}</span>
-          }
-        </div>
+        @for (name of loop(categoryNames); track $index) {
+          <span
+            class="mx-3 inline-flex shrink-0 items-center rounded-full border border-white/35 bg-white/20 px-4 py-2 text-sm font-extrabold tracking-tight text-white"
+          >
+            {{ name }}
+          </span>
+        }
       </div>
-    }
-  </aside>
-  <section class="grid content-center px-4.5 pb-10 pt-5.5">
-    <div class="mx-auto mb-4 flex w-[min(440px,100%)] items-center justify-between">
-      <a class="font-sans text-[28px] font-extrabold tracking-tighter text-oja" routerLink="/">Oja</a>
-      <a class="font-extrabold text-oja-deep" routerLink="/market">Browse the market</a>
     </div>
-    <div class="mx-auto w-[min(440px,100%)] animate-[oja-rise_0.55s_ease_both] motion-reduce:animate-none">
+  </aside>
+
+  <section class="grid content-center px-5 pb-12 pt-8 sm:px-8 md:px-10">
+    <div class="mx-auto mb-6 flex w-[min(460px,100%)] items-center justify-between gap-4">
+      <a class="font-sans text-[28px] font-extrabold tracking-tighter text-oja" routerLink="/">Oja</a>
+      <a class="shrink-0 font-extrabold text-oja-deep" routerLink="/market">Browse the market</a>
+    </div>
+    <div class="mx-auto w-[min(460px,100%)] animate-[oja-rise_0.55s_ease_both] motion-reduce:animate-none">
       <ng-content />
     </div>
   </section>

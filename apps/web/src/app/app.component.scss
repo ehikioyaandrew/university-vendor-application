@@ -2,23 +2,48 @@
 
 .api-loading {
   position: fixed;
-  inset: 0 0 auto;
+  inset: 0;
   z-index: 1200;
-  height: 3px;
-  pointer-events: none;
-  overflow: hidden;
-  background: transparent;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  animation: oja-rise 0.22s ease both;
 }
 
-.api-loading-bar {
-  height: 100%;
-  width: 40%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, var(--orange), var(--orange-deep), transparent);
-  animation: api-loading-slide 0.9s ease-in-out infinite;
+.api-loading-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(56, 120, 255, 0.28), transparent 42%),
+    rgba(12, 28, 64, 0.55);
+  backdrop-filter: blur(6px);
 }
 
-@keyframes api-loading-slide {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(320%); }
+.api-loading-card {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 168px;
+  padding: 18px 22px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 24px 60px rgba(8, 20, 48, 0.28),
+    0 0 0 1px rgba(56, 120, 255, 0.08);
+}
+
+.api-loading-card ::ng-deep .oja-loader-stage {
+  --oja-loader-size: 112px;
+}
+
+.api-loading-card ::ng-deep .oja-loader-label {
+  color: #1f2a44;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .api-loading {
+    animation: none;
+  }
 }

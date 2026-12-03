@@ -52,6 +52,42 @@ button, input, select, textarea { font-family: inherit; }
   letter-spacing: -0.01em;
 }
 
+/* Auth doors — shared breathing room (Tailwind utilities + PrimeNG inputs). */
+.oja-auth-card {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.75rem 1.5rem;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgba(14, 16, 22, 0.08);
+}
+
+@media (min-width: 640px) {
+  .oja-auth-card {
+    gap: 1.35rem;
+    padding: 2.25rem 2rem;
+  }
+}
+
+.oja-auth-card .oja-auth-lead {
+  display: grid;
+  gap: 0.65rem;
+  margin-bottom: 0.25rem;
+}
+
+.oja-auth-card .p-inputtext,
+.oja-auth-card .p-password-input,
+.oja-auth-card .p-select,
+.oja-auth-card .p-password input {
+  min-height: 2.85rem;
+  padding-block: 0.7rem;
+  padding-inline: 0.9rem;
+}
+
+.oja-auth-card .p-button {
+  margin-top: 0.15rem;
+}
+
 @keyframes stall-arrive {
   from {
     opacity: 0;
@@ -101,6 +137,16 @@ button, input, select, textarea { font-family: inherit; }
   }
   to {
     transform: translateX(-50%);
+  }
+}
+
+/* One chip: enter from the right, exit left (right → left). */
+@keyframes oja-crawl {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(-100%);
   }
 }
 

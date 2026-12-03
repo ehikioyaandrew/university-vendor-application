@@ -528,11 +528,22 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     const body = ctx.request.body?.data ?? {};
     const name = String(body.name ?? '').trim();
     if (name.length < 2) return ctx.badRequest('University name is required');
+    const location = String(body.location ?? '').trim();
+    if (location.length < 2) return ctx.badRequest('Exact campus location is required');
+    const latitude = Number(body.latitude);
+    const longitude = Number(body.longitude);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+      return ctx.badRequest('Latitude must be a number between -90 and 90');
+    }
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      return ctx.badRequest('Longitude must be a number between -180 and 180');
+    }
     const slug = slugify(String(body.slug || name));
+    const data = { name, slug, location, latitude, longitude };
     if (body.documentId) {
       const updated = await strapi.documents('api::university.university').update({
         documentId: body.documentId,
-        data: { name, slug },
+        data,
       });
       emitSitePulse('admin:campus');
       emitAdminPulse('admin:campus');
@@ -540,7 +551,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       return;
     }
     const created = await strapi.documents('api::university.university').create({
-      data: { name, slug },
+      data,
     });
     emitSitePulse('admin:campus');
     emitAdminPulse('admin:campus');

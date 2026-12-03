@@ -42,6 +42,9 @@ function publicStallTeaser(shop: Record<string, any>) {
           documentId: shop.university.documentId,
           name: shop.university.name,
           slug: shop.university.slug,
+          location: shop.university.location ?? null,
+          latitude: shop.university.latitude ?? null,
+          longitude: shop.university.longitude ?? null,
         }
       : null,
   };

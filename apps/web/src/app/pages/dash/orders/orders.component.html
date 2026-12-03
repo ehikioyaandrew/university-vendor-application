@@ -51,7 +51,13 @@
           [class.on]="selected?.documentId === order.documentId"
           (click)="select(order)"
         >
-          <span class="av" [style.background]="swatch(order.buyerName)">{{ initial(order.buyerName) }}</span>
+          <span class="av" [style.background]="swatch(order.buyerName)">
+            @if (order.buyerAvatar; as photo) {
+              <app-photo [file]="photo" [alt]="order.buyerName" />
+            } @else {
+              {{ initial(order.buyerName) }}
+            }
+          </span>
           <span class="copy">
             <strong>{{ order.buyerName }}</strong>
             <small>{{ itemName(order) }} · ₦{{ order.amount | number }}</small>
@@ -65,7 +71,13 @@
     @if (selected; as order) {
       <aside class="detail" [attr.data-id]="order.documentId">
         <div class="detail-head">
-          <span class="av lg" [style.background]="swatch(order.buyerName)">{{ initial(order.buyerName) }}</span>
+          <span class="av lg" [style.background]="swatch(order.buyerName)">
+            @if (order.buyerAvatar; as photo) {
+              <app-photo [file]="photo" [alt]="order.buyerName" />
+            } @else {
+              {{ initial(order.buyerName) }}
+            }
+          </span>
           <div>
             <p class="meta">Buyer</p>
             <h2>{{ order.buyerName }}</h2>

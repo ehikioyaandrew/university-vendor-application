@@ -42,6 +42,7 @@ export class ItemComponent {
   order: Order | null = null;
 
   name = '';
+  accountEmail = '';
   phone = '';
   password = '';
   email = '';
@@ -109,14 +110,19 @@ export class ItemComponent {
     }
 
     const name = this.name.trim();
+    const accountEmail = this.accountEmail.trim();
     const phone = this.phone.trim();
     const password = this.password;
-    if (!name || !phone || !password) {
-      this.notify.fail('Name, phone, and password are required.');
+    if (!name || !accountEmail || !phone || !password) {
+      this.notify.fail('Name, email, phone, and password are required.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(accountEmail)) {
+      this.notify.fail('Add a real email address.');
       return;
     }
     this.busy = true;
-    this.api.registerBuyer({ phone, password, name }).subscribe({
+    this.api.registerBuyer({ phone, password, name, email: accountEmail }).subscribe({
       next: (auth) => {
         this.session.save(auth.jwt, auth.user);
         then(auth.jwt);
@@ -129,7 +135,7 @@ export class ItemComponent {
           },
           error: () => {
             this.busy = false;
-            this.notify.fail('Could not sign you in. Check phone/password, or use a new phone to register.');
+            this.notify.fail('Could not sign you in. Check phone/password, or register with a new email.');
           },
         });
       },

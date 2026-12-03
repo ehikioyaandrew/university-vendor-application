@@ -49,7 +49,7 @@ export class SessionService {
     if (!user || !this.isBuyer()) return false;
     if (user.profileComplete === false) return true;
     if (user.profileComplete === true) return false;
-    return !user.university?.documentId || !user.displayName || !user.phone;
+    return !user.university?.documentId || !user.displayName || !user.phone || !user.avatar;
   }
 
   campusId() {
