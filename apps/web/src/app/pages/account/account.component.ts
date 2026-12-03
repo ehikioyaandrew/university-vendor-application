@@ -1,27 +1,21 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { Cart, Order } from '../../core/models';
+import { assetUrl } from '../../core/media';
 import { SessionService } from '../../core/session.service';
+import { avatarInitials, avatarPaint } from '../../shell/avatar/avatar.component';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
 
 @Component({
   selector: 'app-account',
-  imports: [
-    HeaderComponent,
-    SiteFooterComponent,
-    RouterLink,
-    DecimalPipe,
-    DatePipe,
-    ButtonModule,
-    TagModule,
-  ],
+  imports: [HeaderComponent, SiteFooterComponent, RouterLink, DecimalPipe, DatePipe, TagModule],
   templateUrl: './account.component.html',
+  styleUrl: './account.component.scss',
 })
 export class AccountComponent {
   private readonly api = inject(ApiService);
@@ -32,6 +26,7 @@ export class AccountComponent {
   cart: Cart = { items: [], subtotal: 0, count: 0 };
   orders: Order[] = [];
   loading = true;
+  avatarBroken = false;
 
   get name() {
     const user = this.session.user();
@@ -39,13 +34,37 @@ export class AccountComponent {
   }
 
   get phone() {
-    return this.session.user()?.phone || this.session.user()?.username || '';
+    return this.session.user()?.phone || '';
+  }
+
+  get campus() {
+    return this.session.user()?.university?.name || '';
+  }
+
+  get avatarUrl() {
+    return assetUrl(this.session.user()?.avatar);
+  }
+
+  get showAvatar() {
+    return !!this.avatarUrl && !this.avatarBroken;
+  }
+
+  get initials() {
+    return avatarInitials(this.name);
+  }
+
+  get paint() {
+    return avatarPaint(this.name);
   }
 
   get openOrders() {
     return this.orders.filter(
       (o) => o.status === 'owed' || o.status === 'paid' || o.fulfillmentStatus === 'ready',
     ).length;
+  }
+
+  get recentOrders() {
+    return this.orders.slice(0, 5);
   }
 
   constructor() {
@@ -63,6 +82,15 @@ export class AccountComponent {
       void this.router.navigate(['/onboarding'], { queryParams: { next: '/account' } });
       return;
     }
+
+    this.api.buyerMe(token).subscribe({
+      next: (response) => {
+        this.session.save(token, response.data);
+        this.avatarBroken = false;
+      },
+      error: () => undefined,
+    });
+
     this.api.cart(token).subscribe({
       next: (response) => (this.cart = response.data),
       error: () => undefined,

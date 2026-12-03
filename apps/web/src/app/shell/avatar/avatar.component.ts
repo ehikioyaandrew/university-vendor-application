@@ -32,7 +32,9 @@ export function avatarPaint(name: string) {
 })
 export class AvatarComponent {
   @Input() name = 'Oja';
+  @Input() src: string | null = null;
   @Input() size: 'sm' | 'md' | 'lg' = 'md';
+  broken = false;
 
   get paint() {
     return avatarPaint(this.name);
@@ -40,5 +42,9 @@ export class AvatarComponent {
 
   get initials() {
     return avatarInitials(this.name);
+  }
+
+  get showPhoto() {
+    return !!this.src && !this.broken;
   }
 }

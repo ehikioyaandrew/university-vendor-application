@@ -1,11 +1,15 @@
-<div class="flex gap-2 overflow-x-auto px-0.5 pb-3.5 pt-1 [scrollbar-width:thin]" role="tablist" aria-label="Categories">
+<div
+  class="flex gap-2 overflow-x-auto px-0.5 pb-1 pt-0.5 [scrollbar-width:thin]"
+  role="tablist"
+  aria-label="Categories"
+>
   <button
     type="button"
-    class="h-10 shrink-0 cursor-pointer rounded-full border px-4 font-extrabold transition-[background,color,border-color] duration-200 motion-reduce:transition-none"
+    class="h-10 shrink-0 cursor-pointer rounded-full border px-4 font-extrabold transition-[background,color,border-color,box-shadow] duration-200 motion-reduce:transition-none"
     [class]="
       !selected
-        ? 'border-transparent bg-oja-ink text-[#ffd7b8] shadow-[0_10px_24px_rgba(18,20,26,0.18)]'
-        : 'border-oja-ink/10 bg-white/80 text-[#344054]'
+        ? 'border-transparent bg-oja text-white shadow-[0_10px_22px_rgba(255,92,20,0.28)]'
+        : 'border-oja-ink/10 bg-white text-[#344054] hover:border-oja/35 hover:text-oja-deep'
     "
     (click)="pick('')"
   >
@@ -14,11 +18,11 @@
   @for (category of categories; track category.documentId) {
     <button
       type="button"
-      class="h-10 shrink-0 cursor-pointer rounded-full border px-4 font-extrabold transition-[background,color,border-color] duration-200 motion-reduce:transition-none"
+      class="h-10 shrink-0 cursor-pointer rounded-full border px-4 font-extrabold transition-[background,color,border-color,box-shadow] duration-200 motion-reduce:transition-none"
       [class]="
         selected === category.documentId
-          ? 'border-transparent bg-oja-ink text-[#ffd7b8] shadow-[0_10px_24px_rgba(18,20,26,0.18)]'
-          : 'border-oja-ink/10 bg-white/80 text-[#344054]'
+          ? 'border-transparent bg-oja text-white shadow-[0_10px_22px_rgba(255,92,20,0.28)]'
+          : 'border-oja-ink/10 bg-white text-[#344054] hover:border-oja/35 hover:text-oja-deep'
       "
       (click)="pick(category.documentId)"
     >

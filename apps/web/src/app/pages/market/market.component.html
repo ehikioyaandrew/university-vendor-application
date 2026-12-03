@@ -1,93 +1,94 @@
 <app-header />
-<div class="mx-auto w-[min(1180px,calc(100%-2rem))] px-0 pb-10 pt-4.5">
+
+<main class="market-shell mx-auto w-[min(1180px,calc(100%-1.25rem))] pb-14 pt-4 sm:pt-5">
   <app-market-hero [products]="heroProducts" />
 
-  <div class="mt-4.5 mb-2.5 grid gap-2.5 rounded-[18px] bg-white/90 p-4 shadow-[0_18px_50px_rgba(14,16,22,0.08)]">
-    <form class="grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-xl bg-white px-3 py-1.5 shadow-[inset_0_0_0_1px_rgba(122,46,10,0.12)]" (ngSubmit)="applySearch()">
-      <i class="pi pi-search text-[#98a2b3]"></i>
+  <div class="market-trust" aria-label="How Oja works">
+    <span>Pickup at the stall<em>Collect at the spot on campus</em></span>
+    <span>Pay with Squad<em>Escrow until you pick up</em></span>
+    <span>Local stalls<em>{{ campusLabel }}</em></span>
+  </div>
+
+  <section class="market-filters grid gap-3 p-3.5 sm:p-4">
+    <form class="market-search" (ngSubmit)="applySearch()">
+      <i class="pi pi-search text-[#98a2b3]" aria-hidden="true"></i>
       <input
         pInputText
         name="q"
-        class="w-full border-0 shadow-none"
+        class="w-full border-0 bg-transparent px-0 py-2.5 text-sm font-semibold text-oja-ink shadow-none placeholder:text-oja-muted"
         [(ngModel)]="searchDraft"
-        placeholder="Search items, stalls, spots…"
+        placeholder="Search food, wigs, chargers, stalls…"
         aria-label="Search market"
       />
-      <button type="submit" class="cursor-pointer rounded-[10px] border-0 bg-oja px-3.5 py-2.5 font-extrabold text-white">
+      <button
+        type="submit"
+        class="cursor-pointer rounded-[10px] border-0 bg-oja px-3.5 py-2.5 text-sm font-extrabold text-white transition hover:bg-oja-deep"
+      >
         Search
       </button>
     </form>
-    <p class="m-0 font-bold text-oja-ink/80">
-      Browse {{ campusLabel }}
-      @if (categoryId) { · {{ title }} }
-      · shareable filters in the URL.
+
+    <app-category-chips
+      [categories]="categories"
+      [selected]="categoryId"
+      (selectedChange)="setCategory($event)"
+    />
+
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-[11px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">Campus</span>
+      <button
+        type="button"
+        class="h-8 cursor-pointer rounded-full border px-3 text-[13px] font-extrabold transition"
+        [class]="
+          !universityId
+            ? 'border-transparent bg-oja text-white'
+            : 'border-oja-ink/10 bg-white text-[#344054] hover:border-oja/35'
+        "
+        (click)="setCampus('')"
+      >
+        Every campus
+      </button>
+      @for (campus of universities; track campus.documentId) {
+        <button
+          type="button"
+          class="h-8 cursor-pointer rounded-full border px-3 text-[13px] font-extrabold transition"
+          [class]="
+            universityId === campus.documentId
+              ? 'border-transparent bg-oja text-white'
+              : 'border-oja-ink/10 bg-white text-[#344054] hover:border-oja/35'
+          "
+          (click)="setCampus(campus.documentId)"
+        >
+          {{ campus.name }}
+        </button>
+      }
       @if (query || categoryId || universityId) {
         <button
           type="button"
-          class="ml-2 cursor-pointer border-0 bg-transparent px-2.5 py-1 font-extrabold text-oja-deep underline"
+          class="ml-auto cursor-pointer border-0 bg-transparent px-1 py-1 text-[13px] font-extrabold text-oja-deep underline-offset-2 hover:underline"
           (click)="clearFilters()"
         >
-          Clear filters
+          Clear
         </button>
       }
-    </p>
-  </div>
-
-  <app-category-chips [categories]="categories" [selected]="categoryId" (selectedChange)="setCategory($event)" />
-
-  <div class="mb-4.5 mt-1 flex flex-wrap items-center gap-2">
-    <span class="mr-1 text-xs font-extrabold uppercase tracking-wider text-oja-muted">Campus</span>
-    <button
-      type="button"
-      class="h-9 cursor-pointer rounded-full border px-3.5 font-extrabold"
-      [class]="!universityId ? 'border-oja bg-oja-soft text-oja-deep' : 'border-[#e4e7ec] bg-white text-[#344054]'"
-      (click)="setCampus('')"
-    >
-      Every campus
-    </button>
-    @for (campus of universities; track campus.documentId) {
-      <button
-        type="button"
-        class="h-9 cursor-pointer rounded-full border px-3.5 font-extrabold"
-        [class]="
-          universityId === campus.documentId
-            ? 'border-oja bg-oja-soft text-oja-deep'
-            : 'border-[#e4e7ec] bg-white text-[#344054]'
-        "
-        (click)="setCampus(campus.documentId)"
-      >
-        {{ campus.name }}
-      </button>
-    }
-  </div>
+    </div>
+  </section>
 
   @if (incomingStalls.length) {
-    <div class="mb-3 mt-5.5 flex flex-wrap items-center justify-between gap-3 text-xl font-extrabold">
-      <span>Incoming stalls <em class="ml-2 text-[13px] font-bold not-italic text-oja-muted">{{ incomingStalls.length }}</em></span>
-      <span class="text-[13px] font-bold text-oja-muted">Almost on the shelf</span>
+    <div class="market-section-head">
+      <div>
+        <h2>Incoming stalls</h2>
+        <p>{{ incomingStalls.length }} almost on the shelf</p>
+      </div>
     </div>
-    <div class="mb-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3.5" aria-live="polite">
-      @for (shop of incomingStalls; track shop.documentId; let i = $index) {
-        <article
-          class="relative grid animate-[stall-arrive_0.7s_ease_both] grid-cols-[10px_minmax(0,1fr)] overflow-hidden rounded-2xl bg-[linear-gradient(135deg,rgba(255,106,0,0.08),transparent_42%),#fffaf5] shadow-[inset_0_0_0_1px_rgba(255,106,0,0.18)] motion-reduce:animate-none"
-          [style.animation-delay]="i * 90 + 'ms'"
-        >
-          <div class="relative bg-gradient-to-b from-[#ff8a3d] via-oja to-[#c2410c]" aria-hidden="true">
-            <span
-              class="absolute left-1/2 top-[18%] h-2 w-2 -translate-x-1/2 animate-[pulse-rise_2.2s_ease-in-out_infinite] rounded-full bg-white motion-reduce:animate-none"
-            ></span>
-            <span
-              class="absolute left-1/2 top-[58%] h-2 w-2 -translate-x-1/2 animate-[pulse-rise_2.2s_ease-in-out_infinite] rounded-full bg-white [animation-delay:1.1s] motion-reduce:animate-none"
-            ></span>
-          </div>
-          <div class="grid min-w-0 gap-1.5 px-4 pb-4 pt-3.5">
-            <span
-              class="w-fit animate-[badge-breathe_2.4s_ease-in-out_infinite] text-[11px] font-extrabold uppercase tracking-wider text-[#9a3412] motion-reduce:animate-none"
-            >
-              Coming live
-            </span>
-            <strong class="font-display text-lg tracking-tight">{{ shop.name }}</strong>
-            <p class="m-0 text-[13px] font-bold text-oja-muted">
+    <div class="market-stall-rail" aria-live="polite">
+      @for (shop of incomingStalls; track shop.documentId) {
+        <article class="market-incoming">
+          <div class="market-incoming__rail" aria-hidden="true"></div>
+          <div class="grid min-w-0 gap-1 px-3.5 py-3.5">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#9a3412]">Coming live</span>
+            <strong class="text-[0.98rem] font-extrabold tracking-tight text-oja-ink">{{ shop.name }}</strong>
+            <p class="m-0 text-[12px] font-bold text-oja-muted">
               {{ shop.university?.name || 'Campus' }} · {{ shop.spot || 'Spot TBA' }}
             </p>
             @if (shop.opensAt) {
@@ -98,8 +99,6 @@
                 audience="campus"
                 [compact]="true"
               />
-            } @else {
-              <p class="m-0 mt-1 font-bold text-[#9a3412]">Oja is clearing this stall for campus.</p>
             }
           </div>
         </article>
@@ -108,30 +107,33 @@
   }
 
   @if (liveStalls.length) {
-    <div class="mb-3 mt-5.5 flex flex-wrap items-center justify-between gap-3 text-xl font-extrabold">
-      <span>Open stalls <em class="ml-2 text-[13px] font-bold not-italic text-oja-muted">{{ liveStalls.length }}</em></span>
-      <span class="text-[13px] font-bold text-oja-muted">{{ campusLabel }}</span>
+    <div class="market-section-head">
+      <div>
+        <h2>Open stalls</h2>
+        <p>{{ liveStalls.length }} live · swipe to browse</p>
+      </div>
     </div>
-    <div class="mb-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3.5">
+    <div class="market-stall-rail">
       @for (shop of liveStalls; track shop.documentId) {
-        <a
-          class="grid gap-1 rounded-2xl bg-white p-4 shadow-[inset_0_0_0_1px_#eaecf0]"
-          [routerLink]="['/shops', shop.documentId]"
-        >
-          <strong class="font-display text-lg tracking-tight">{{ shop.name }}</strong>
-          <p class="m-0 text-[13px] font-bold text-oja-muted">{{ shop.university?.name || 'Campus' }} · {{ shop.spot }}</p>
+        <a class="market-stall" [routerLink]="['/shops', shop.documentId]">
+          <strong>{{ shop.name }}</strong>
+          <p>{{ shop.university?.name || 'Campus' }} · {{ shop.spot }}</p>
+          <span class="live">Open now</span>
         </a>
       }
     </div>
   }
 
   @if (opening.length) {
-    <div class="mb-3 mt-5.5 flex items-baseline justify-between text-xl font-extrabold">
-      Opening soon <span>{{ opening.length }}</span>
+    <div class="market-section-head">
+      <div>
+        <h2>Opening soon</h2>
+        <p>{{ opening.length }} warming up</p>
+      </div>
     </div>
-    <div class="mb-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3.5">
+    <div class="market-stall-rail">
       @for (shop of opening; track shop.documentId) {
-        <a class="block overflow-hidden rounded-2xl bg-white" [routerLink]="['/shops', shop.documentId]">
+        <a class="market-stall" [routerLink]="['/shops', shop.documentId]">
           <app-countdown
             [opensAt]="shop.opensAt ?? ''"
             [startedAt]="shop.createdAt ?? ''"
@@ -139,26 +141,17 @@
             audience="campus"
             [compact]="true"
           />
-          <p class="m-0 px-4 pb-3.5 text-[13px] font-bold text-oja-muted">{{ shop.university?.name }} · {{ shop.spot }}</p>
+          <p>{{ shop.university?.name }} · {{ shop.spot }}</p>
         </a>
       }
     </div>
   }
 
-  @if (picks.length) {
-    <div class="mb-3 mt-5.5 flex flex-wrap items-center justify-between gap-3 text-xl font-extrabold">
-      <span>Campus picks</span>
-      <span class="text-[13px] font-bold text-oja-muted">From live stalls</span>
+  <div class="market-toolbar">
+    <div>
+      <h2>{{ title }}</h2>
+      <p>{{ shown.length }} items · {{ campusLabel }}</p>
     </div>
-    <div class="mb-2 grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-4 gap-y-5.5">
-      @for (item of picks; track item.documentId) {
-        <app-product-card [product]="item" />
-      }
-    </div>
-  }
-
-  <div class="mb-3 mt-5.5 flex flex-wrap items-center justify-between gap-3 text-xl font-extrabold">
-    <span>{{ title }} <em class="ml-2 text-[13px] font-bold not-italic text-oja-muted">{{ shown.length }} items</em></span>
     <p-select
       [options]="sortOptions"
       optionLabel="label"
@@ -168,19 +161,34 @@
       placeholder="Sort"
     />
   </div>
+
   @if (loading) {
-    <p class="font-semibold text-oja-muted">Loading campus shelves…</p>
+    <p class="rounded-[14px] bg-white px-4 py-8 text-center font-semibold text-oja-muted shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)]">
+      Loading campus shelves…
+    </p>
   } @else {
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-4 gap-y-5.5">
+    <div class="market-shelf">
       @for (item of shown; track item.documentId) {
-        <app-product-card [product]="item" />
+        <app-product-card
+          [product]="item"
+          [showActions]="true"
+          [saved]="isSaved(item)"
+          [cartBusy]="cartBusyId === item.documentId"
+          (addToCart)="addToCart($event)"
+          (toggleSaved)="toggleSaved($event)"
+        />
       } @empty {
-        <p class="col-span-full font-semibold text-oja-muted">
-          Nothing in this filter yet. Try another campus, category, or search.
-        </p>
+        <div
+          class="col-span-full rounded-[18px] border border-dashed border-oja-ink/15 bg-white px-5 py-10 text-center"
+        >
+          <p class="m-0 font-display text-2xl tracking-tight text-oja-ink">Nothing in this filter yet</p>
+          <p class="mx-auto mt-2 mb-0 max-w-[36ch] font-semibold text-oja-muted">
+            Try another campus, category, or search.
+          </p>
+        </div>
       }
     </div>
   }
-</div>
+</main>
 
 <app-site-footer />

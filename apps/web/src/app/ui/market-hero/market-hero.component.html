@@ -1,10 +1,10 @@
 @if (slides.length) {
   <div
-    class="relative overflow-hidden bg-oja-ink"
+    class="market-hero relative overflow-hidden"
     [class]="
       mode === 'landing'
-        ? 'absolute inset-0 h-full min-h-full w-full'
-        : 'min-h-[min(420px,58vw)] rounded-[28px] shadow-[0_18px_50px_rgba(14,16,22,0.08)]'
+        ? 'absolute inset-0 h-full min-h-full w-full bg-oja-ink'
+        : 'min-h-[min(260px,42vw)] rounded-[22px] bg-[linear-gradient(145deg,#ff7a2f,#e0480c_55%,#b45309)] shadow-[0_18px_40px_rgba(180,58,8,0.18)]'
     "
   >
     @for (slide of slides; track slide.product.documentId; let i = $index) {
@@ -12,27 +12,39 @@
         class="absolute inset-0 transition-opacity duration-[550ms] ease-out motion-reduce:transition-none"
         [class]="i === index ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'"
       >
-        <app-photo
-          class="block h-full w-full [&_img]:h-full [&_img]:w-full [&_img]:object-cover [&_.avatar-fill]:h-full [&_.avatar-fill]:w-full [&_.hero-photo]:h-full [&_.hero-photo]:min-h-full [&_.hero-photo]:rounded-none"
-          kind="hero-photo"
-          [file]="slide.product.image"
-          [alt]="slide.product.name"
-        />
+        @if (slide.imageUrl) {
+          <app-photo
+            class="block h-full w-full [&_img]:h-full [&_img]:w-full [&_img]:object-cover [&_.avatar-fill]:h-full [&_.avatar-fill]:w-full [&_.hero-photo]:h-full [&_.hero-photo]:min-h-full [&_.hero-photo]:rounded-none"
+            kind="hero-photo"
+            [file]="slide.product.image"
+            [alt]="slide.product.name"
+          />
+        }
         @if (mode !== 'landing') {
           <div
-            class="absolute inset-0 flex flex-col justify-end gap-2 bg-gradient-to-b from-transparent from-[28%] to-black/80 p-[clamp(22px,4vw,36px)] text-white"
+            class="absolute inset-0 flex flex-col justify-end gap-1.5 p-[clamp(18px,3.5vw,28px)] text-white"
+            [class]="
+              slide.imageUrl
+                ? 'bg-[linear-gradient(180deg,rgba(90,28,4,0.05)_0%,rgba(90,28,4,0.22)_40%,rgba(72,22,4,0.78)_100%)]'
+                : 'bg-[linear-gradient(180deg,rgba(255,255,255,0.08)_0%,rgba(72,22,4,0.18)_45%,rgba(72,22,4,0.45)_100%)]'
+            "
           >
-            <h2 class="m-0 max-w-[16ch] font-display text-[clamp(30px,4.5vw,48px)] leading-[0.98] tracking-tighter">
+            <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/70">
+              Campus market
+            </p>
+            <h2 class="m-0 max-w-[18ch] font-display text-[clamp(26px,3.8vw,40px)] leading-[0.98] tracking-tighter">
               {{ slide.line }}
             </h2>
-            <p class="m-0 font-bold">{{ slide.product.name }} · ₦{{ slide.product.price | number }}</p>
+            <p class="m-0 font-bold text-white/95">
+              {{ slide.product.name }} · ₦{{ slide.product.price | number }}
+            </p>
             @if (slide.product.shop) {
-              <p class="m-0 text-sm font-bold opacity-90">
+              <p class="m-0 text-sm font-bold text-white/80">
                 {{ slide.product.shop.name }} · {{ slide.product.shop.spot }}
               </p>
             }
             <a
-              class="mt-2 self-start rounded-full bg-white px-4.5 py-3 font-extrabold text-oja-ink"
+              class="mt-1.5 inline-flex self-start rounded-lg bg-white px-3.5 py-2.5 text-[13px] font-extrabold text-oja-deep shadow-[0_10px_22px_rgba(40,12,4,0.22)] transition hover:bg-[#fff7f1]"
               [routerLink]="['/items', slide.product.documentId]"
               >{{ slide.cta }}</a
             >
@@ -51,8 +63,8 @@
         @for (slide of slides; track slide.product.documentId; let i = $index) {
           <button
             type="button"
-            class="h-2.5 cursor-pointer rounded-full border-0 p-0"
-            [class]="i === index ? 'w-7 bg-oja' : 'w-2.5 bg-white/35'"
+            class="h-2.5 cursor-pointer rounded-full border-0 p-0 transition-[width,background] duration-200"
+            [class]="i === index ? 'w-7 bg-white' : 'w-2.5 bg-white/40'"
             (click)="pick(i)"
             [attr.aria-label]="'Slide ' + (i + 1)"
           ></button>
@@ -68,5 +80,17 @@
       class="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,12,18,0.55)_0%,rgba(10,12,18,0.25)_48%,rgba(10,12,18,0.4)_100%),linear-gradient(180deg,rgba(10,12,18,0.15)_0%,rgba(10,12,18,0.45)_100%)]"
       aria-hidden="true"
     ></div>
+  </div>
+} @else {
+  <div
+    class="relative flex min-h-[min(220px,40vw)] flex-col justify-end overflow-hidden rounded-[22px] bg-[linear-gradient(145deg,#ff7a2f,#e0480c_55%,#b45309)] p-[clamp(18px,3.5vw,28px)] text-white shadow-[0_18px_40px_rgba(180,58,8,0.18)]"
+  >
+    <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/70">Campus market</p>
+    <h2 class="m-0 max-w-[16ch] font-display text-[clamp(26px,3.8vw,40px)] leading-[0.98] tracking-tighter">
+      Fresh on campus today.
+    </h2>
+    <p class="mt-1.5 m-0 max-w-[36ch] text-sm font-semibold text-white/85">
+      Browse stalls near you — pickup at the spot, pay your way.
+    </p>
   </div>
 }

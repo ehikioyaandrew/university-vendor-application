@@ -2,10 +2,15 @@
   class="avatar"
   [class.sm]="size === 'sm'"
   [class.lg]="size === 'lg'"
-  [style.background]="paint.bg"
+  [class.has-photo]="showPhoto"
+  [style.background]="showPhoto ? 'transparent' : paint.bg"
   [style.color]="paint.fg"
   role="img"
   [attr.aria-label]="name"
 >
-  <span>{{ initials }}</span>
+  @if (showPhoto) {
+    <img class="avatar-photo" [src]="src!" [alt]="name" decoding="async" (error)="broken = true" />
+  } @else {
+    <span>{{ initials }}</span>
+  }
 </div>

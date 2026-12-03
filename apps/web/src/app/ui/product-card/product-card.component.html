@@ -7,7 +7,7 @@
           [alt]="product.name"
           loading="lazy"
           decoding="async"
-          sizes="(max-width: 640px) 45vw, 240px"
+          sizes="(max-width: 640px) 45vw, 220px"
         />
       } @else {
         <div class="fallback" [style.background]="swatch">
@@ -37,27 +37,42 @@
   </a>
 
   <div class="body">
-    <div class="meta">
-      @if (showShop && product.shop?.name) {
-        <span>{{ product.shop?.name }}</span>
-      } @else if (product.category?.name) {
-        <span>{{ product.category?.name }}</span>
-      } @else {
-        <span>Oja</span>
-      }
+    <a class="price" [routerLink]="['/items', product.documentId]">
+      ₦{{ product.price | number }}
       @if (product.unit) {
-        <span>{{ product.unit }}</span>
+        <span class="unit">/ {{ product.unit }}</span>
       }
-    </div>
+    </a>
 
     <a class="title" [routerLink]="['/items', product.documentId]">{{ product.name }}</a>
 
-    <div class="price-row">
-      <strong class="price">₦{{ product.price | number }}</strong>
-      @if (product.stock != null && product.stock > 0 && product.stock <= (product.lowStockAt || 3)) {
-        <span class="stock-warn">Only {{ product.stock }} left</span>
-      }
-    </div>
+    @if (showShop && product.shop?.name) {
+      <p class="stall">
+        <span class="stall-name">{{ product.shop?.name }}</span>
+        @if (product.shop?.spot) {
+          <span class="dot" aria-hidden="true">·</span>
+          <span>{{ product.shop?.spot }}</span>
+        }
+      </p>
+    } @else if (product.category?.name) {
+      <p class="stall">{{ product.category?.name }}</p>
+    }
+
+    @if (!isSoldOut) {
+      <p class="promise">
+        @if (product.shop?.spot) {
+          Pickup at {{ product.shop?.spot }}
+        } @else {
+          Pickup at the stall
+        }
+      </p>
+    } @else {
+      <p class="promise muted">Not available right now</p>
+    }
+
+    @if (product.stock != null && product.stock > 0 && product.stock <= (product.lowStockAt || 3)) {
+      <p class="stock-warn">Only {{ product.stock }} left</p>
+    }
 
     @if (showActions) {
       <div class="action-row">
@@ -70,7 +85,6 @@
           <i class="pi pi-shopping-cart"></i>
           {{ isSoldOut ? 'Sold out' : cartBusy ? 'Adding…' : 'Add to cart' }}
         </button>
-        <a class="detail-link" [routerLink]="['/items', product.documentId]">Details</a>
       </div>
     }
   </div>

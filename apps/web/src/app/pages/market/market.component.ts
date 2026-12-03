@@ -4,8 +4,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { ApiService } from '../../core/api.service';
+import { NotifyService } from '../../core/notify.service';
 import { Category, Product, Shop, University } from '../../core/models';
 import { RealtimeService } from '../../core/realtime.service';
+import { SavedService } from '../../core/saved.service';
+import { SessionService } from '../../core/session.service';
 import { shopIsOpen } from '../../core/shop-open';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
@@ -31,12 +34,16 @@ type SortId = 'featured' | 'price-asc' | 'price-desc' | 'name';
     ProductCardComponent,
   ],
   templateUrl: './market.component.html',
+  styleUrl: './market.component.scss',
 })
 export class MarketComponent {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly realtime = inject(RealtimeService);
+  private readonly session = inject(SessionService);
+  private readonly notify = inject(NotifyService);
+  private readonly saved = inject(SavedService);
 
   products: Product[] = [];
   shops: Shop[] = [];
@@ -49,6 +56,7 @@ export class MarketComponent {
   searchDraft = '';
   sort: SortId = 'featured';
   loading = true;
+  cartBusyId = '';
   private catalogKey = '';
   sortOptions = [
     { label: 'Featured', value: 'featured' as const },
@@ -125,10 +133,6 @@ export class MarketComponent {
     }
   }
 
-  get picks() {
-    return this.shown.slice(0, 4);
-  }
-
   get heroProducts() {
     return this.filtered.length ? this.filtered : this.products;
   }
@@ -161,6 +165,35 @@ export class MarketComponent {
   clearFilters() {
     this.searchDraft = '';
     this.router.navigate(['/market'], { queryParams: {} });
+  }
+
+  isSaved(product: Product) {
+    return this.saved.has(product.documentId);
+  }
+
+  toggleSaved(product: Product) {
+    const nowSaved = this.saved.toggle(product.documentId);
+    this.notify.ok(nowSaved ? 'Saved for later.' : 'Removed from saved.');
+  }
+
+  addToCart(product: Product) {
+    const token = this.session.token();
+    if (!token) {
+      this.notify.info('Sign in to add items to your cart.');
+      void this.router.navigate(['/buy'], { queryParams: { next: '/market' } });
+      return;
+    }
+    this.cartBusyId = product.documentId;
+    this.api.cartUpsert(token, { product: product.documentId, quantity: 1 }).subscribe({
+      next: () => {
+        this.cartBusyId = '';
+        this.notify.ok(`${product.name} added to cart.`);
+      },
+      error: (err) => {
+        this.cartBusyId = '';
+        this.notify.fail(err?.error?.error?.message || 'Could not add to cart.');
+      },
+    });
   }
 
   private patchQuery(patch: Record<string, string | null>) {

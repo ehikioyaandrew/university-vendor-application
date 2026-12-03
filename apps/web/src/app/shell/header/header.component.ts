@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { InputTextModule } from 'primeng/inputtext';
+import { assetUrl } from '../../core/media';
 import { SessionService } from '../../core/session.service';
 import { AvatarComponent } from '../avatar/avatar.component';
 
@@ -18,6 +19,10 @@ export class HeaderComponent {
   get name() {
     const user = this.session.user();
     return user?.displayName || user?.username || 'Oja';
+  }
+
+  get avatarSrc() {
+    return assetUrl(this.session.user()?.avatar);
   }
 
   get deskLink() {

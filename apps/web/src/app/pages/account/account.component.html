@@ -1,71 +1,143 @@
 <app-header />
-<main class="mx-auto w-[min(960px,calc(100%-2rem))] px-0 pb-14 pt-6">
-  <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <div>
-      <p class="mb-1 text-xs font-extrabold uppercase tracking-wider text-oja-deep">Student desk</p>
-      <h1 class="m-0 font-display text-[clamp(32px,5vw,48px)] tracking-tighter">Hi, {{ name }}</h1>
-      <p class="m-0 font-semibold text-oja-muted">
-        Cart, pickup orders, and Squad pay — not the seller stall desk.
-        @if (phone) {
-          <span class="text-oja-ink"> · {{ phone }}</span>
-        }
-      </p>
-    </div>
-    <button
-      type="button"
-      class="rounded-xl px-3 py-2 text-sm font-extrabold text-oja-muted transition hover:bg-oja-ink/[0.05] hover:text-oja-ink"
-      (click)="logout()"
-    >
-      Log out
-    </button>
-  </header>
 
-  <section class="mb-6 grid gap-3 sm:grid-cols-3">
-    <a
-      routerLink="/cart"
-      class="rounded-2xl bg-white/95 px-4 py-4 no-underline shadow-[0_1px_0_rgba(18,20,26,0.04)] transition hover:bg-white"
-    >
-      <p class="m-0 text-xs font-extrabold uppercase tracking-wider text-oja-muted">Cart</p>
-      <p class="mb-0 mt-2 font-display text-3xl tracking-tighter text-oja-ink">{{ cart.count || 0 }}</p>
-      <p class="m-0 text-sm font-semibold text-oja-muted">₦{{ (cart.total ?? cart.subtotal) | number }} ready</p>
-    </a>
-    <a
-      routerLink="/orders"
-      class="rounded-2xl bg-white/95 px-4 py-4 no-underline shadow-[0_1px_0_rgba(18,20,26,0.04)] transition hover:bg-white"
-    >
-      <p class="m-0 text-xs font-extrabold uppercase tracking-wider text-oja-muted">Open orders</p>
-      <p class="mb-0 mt-2 font-display text-3xl tracking-tighter text-oja-ink">{{ openOrders }}</p>
-      <p class="m-0 text-sm font-semibold text-oja-muted">Pickup & pay</p>
-    </a>
-    <a
-      routerLink="/market"
-      class="rounded-2xl bg-gradient-to-br from-oja to-oja-deep px-4 py-4 text-white no-underline shadow-[0_8px_20px_rgba(255,106,0,0.28)] transition hover:brightness-105"
-    >
-      <p class="m-0 text-xs font-extrabold uppercase tracking-wider text-white/80">Campus</p>
-      <p class="mb-0 mt-2 font-display text-3xl tracking-tighter">Browse</p>
-      <p class="m-0 text-sm font-semibold text-white/85">Find stalls & snacks</p>
-    </a>
+<main class="desk-shell mx-auto w-[min(1040px,calc(100%-1.5rem))] pb-16 pt-6 sm:pt-8">
+  <section class="desk-hero mb-6 px-5 pb-5 pt-6 sm:px-7 sm:pb-6 sm:pt-7">
+    <div class="relative z-[1] flex flex-wrap items-start gap-5 sm:gap-6">
+      <div
+        class="desk-portrait"
+        [style.background]="showAvatar ? '#1a120c' : paint.bg"
+        [style.color]="paint.fg"
+      >
+        @if (showAvatar) {
+          <img
+            [src]="avatarUrl!"
+            [alt]="name"
+            width="112"
+            height="112"
+            decoding="async"
+            fetchpriority="high"
+            (error)="avatarBroken = true"
+          />
+        } @else {
+          <div class="desk-portrait__fallback">{{ initials }}</div>
+        }
+      </div>
+
+      <div class="min-w-0 flex-1 self-center">
+        <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/70">
+          Student desk
+        </p>
+        <h1
+          class="mb-2 mt-1.5 font-display text-[clamp(34px,5vw,52px)] leading-[0.92] tracking-tighter text-white"
+        >
+          Hi, {{ name }}
+        </h1>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-white/85">
+          @if (campus) {
+            <span>{{ campus }}</span>
+          }
+          @if (campus && phone) {
+            <span class="text-white/40" aria-hidden="true">·</span>
+          }
+          @if (phone) {
+            <span class="tabular-nums">{{ phone }}</span>
+          }
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="ml-auto rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-sm font-extrabold text-white backdrop-blur-sm transition hover:bg-white/18"
+        (click)="logout()"
+      >
+        Log out
+      </button>
+    </div>
+
+    <div class="desk-rail relative z-[1] mt-7 grid gap-2.5 sm:grid-cols-3">
+      <a
+        routerLink="/cart"
+        class="rounded-2xl bg-white/[0.14] px-4 py-4 text-white no-underline backdrop-blur-md ring-1 ring-white/20 hover:bg-white/[0.2]"
+      >
+        <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/65">Cart</p>
+        <p class="mb-1 mt-2 font-display text-[36px] leading-none tracking-tighter">
+          {{ cart.count || 0 }}
+        </p>
+        <p class="m-0 text-sm font-semibold text-white/80">
+          @if (cart.count) {
+            ₦{{ (cart.total ?? cart.subtotal) | number }} ready
+          } @else {
+            Empty for now
+          }
+        </p>
+      </a>
+
+      <a
+        routerLink="/orders"
+        class="rounded-2xl bg-white/[0.14] px-4 py-4 text-white no-underline backdrop-blur-md ring-1 ring-white/20 hover:bg-white/[0.2]"
+      >
+        <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/65">
+          Open orders
+        </p>
+        <p class="mb-1 mt-2 font-display text-[36px] leading-none tracking-tighter">
+          {{ openOrders }}
+        </p>
+        <p class="m-0 text-sm font-semibold text-white/80">Pickup &amp; Squad pay</p>
+      </a>
+
+      <a
+        routerLink="/market"
+        class="desk-browse rounded-2xl bg-white px-4 py-4 text-oja-ink no-underline shadow-[0_14px_28px_rgba(90,28,4,0.22)] ring-1 ring-white/60 hover:bg-[#fff7f1]"
+      >
+        <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-oja-muted">
+          Campus market
+        </p>
+        <p class="mb-1 mt-2 font-display text-[36px] leading-none tracking-tighter text-oja-deep">
+          Browse
+        </p>
+        <p class="m-0 text-sm font-semibold text-oja-ink/70">Find stalls near you →</p>
+      </a>
+    </div>
   </section>
 
-  <section class="grid gap-3">
-    <div class="flex items-center justify-between gap-3">
-      <h2 class="m-0 font-display text-2xl tracking-tight">Recent orders</h2>
-      <a class="font-extrabold text-oja-deep" routerLink="/orders">See all</a>
+  <section class="desk-activity">
+    <div class="mb-4 flex items-end justify-between gap-3">
+      <div>
+        <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-oja-muted">Activity</p>
+        <h2 class="m-0 font-display text-[30px] tracking-tight text-oja-ink">Recent orders</h2>
+      </div>
+      <a class="shrink-0 text-sm font-extrabold text-oja-deep" routerLink="/orders">See all</a>
     </div>
 
     @if (loading) {
-      <p class="font-semibold text-oja-muted">Loading your orders…</p>
+      <div
+        class="rounded-[24px] border border-oja-ink/[0.06] bg-white px-5 py-10 text-center font-semibold text-oja-muted shadow-[0_18px_40px_rgba(18,20,26,0.04)]"
+      >
+        Loading your orders…
+      </div>
     } @else if (!orders.length) {
-      <div class="rounded-2xl bg-white/95 px-4 py-7 font-semibold text-oja-muted">
-        No orders yet.
-        <a class="ml-1 font-extrabold text-oja-deep" routerLink="/market">Start shopping</a>
+      <div
+        class="desk-empty grid justify-items-start gap-3 rounded-[28px] border border-oja-ink/[0.06] px-6 py-10 shadow-[0_18px_40px_rgba(18,20,26,0.04)] sm:px-8"
+      >
+        <p class="m-0 font-display text-[28px] tracking-tight text-oja-ink">No orders yet</p>
+        <p class="m-0 max-w-[40ch] text-[15px] font-semibold leading-relaxed text-oja-muted">
+          When you buy from a stall, pickup status and Squad pay show up here.
+        </p>
+        <a
+          routerLink="/market"
+          class="mt-2 inline-flex rounded-xl bg-oja px-4 py-2.5 text-sm font-extrabold text-white no-underline shadow-[0_10px_24px_rgba(255,92,20,0.28)] transition hover:bg-oja-deep"
+        >
+          Start shopping
+        </a>
       </div>
     } @else {
-      <div class="grid gap-2">
-        @for (order of orders.slice(0, 5); track order.documentId) {
-          <article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/95 px-4 py-3.5">
+      <div class="grid gap-2.5">
+        @for (order of recentOrders; track order.documentId) {
+          <article
+            class="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-oja-ink/[0.06] bg-white px-4 py-3.5 shadow-[0_10px_28px_rgba(18,20,26,0.04)] transition hover:-translate-y-0.5"
+          >
             <div class="min-w-0">
-              <strong class="block truncate">{{ order.code || order.documentId }}</strong>
+              <strong class="block truncate text-oja-ink">{{ order.code || order.documentId }}</strong>
               <p class="m-0 text-sm font-semibold text-oja-muted">
                 {{ order.createdAt | date: 'mediumDate' }}
                 @if (order.shop?.name) {
@@ -75,7 +147,7 @@
             </div>
             <div class="flex items-center gap-3">
               <p-tag [value]="order.status || '—'" [severity]="statusSeverity(order.status)" />
-              <b class="tabular-nums">₦{{ order.amount | number }}</b>
+              <b class="tabular-nums text-oja-ink">₦{{ order.amount | number }}</b>
             </div>
           </article>
         }
@@ -83,7 +155,7 @@
     }
   </section>
 
-  <p class="mt-8 text-sm font-semibold text-oja-muted">
+  <p class="mt-10 text-center text-sm font-semibold text-oja-muted">
     Selling on campus?
     <a class="font-extrabold text-oja-deep" routerLink="/login">Open stall desk</a>
   </p>
