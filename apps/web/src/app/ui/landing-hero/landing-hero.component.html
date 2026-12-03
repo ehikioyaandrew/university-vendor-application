@@ -51,18 +51,23 @@
     <div class="mt-1.5 flex flex-wrap gap-2.5">
       <button
         type="button"
-        class="inline-flex items-center gap-2 rounded-xl bg-oja px-5 py-3 text-sm font-extrabold text-white shadow-[0_12px_28px_rgba(255,106,0,0.35)] transition hover:bg-oja-deep"
+        class="inline-flex items-center gap-2 rounded-xl bg-oja px-5 py-3 text-sm font-extrabold text-white transition hover:bg-oja-deep"
         (click)="go(slide)"
       >
         <i class="pi pi-shop"></i>
         {{ slide?.ctaLabel || 'Browse the market' }}
       </button>
       <a
-        routerLink="/signup"
-        class="inline-flex items-center gap-2 rounded-xl border border-white/35 bg-white/5 px-5 py-3 text-sm font-extrabold text-white backdrop-blur-sm transition hover:bg-white/12"
+        routerLink="/buy"
+        class="inline-flex items-center gap-2 rounded-xl border border-white/35 bg-white/10 px-5 py-3 text-sm font-extrabold text-white backdrop-blur-sm transition hover:bg-white/16"
       >
-        <i class="pi pi-plus"></i>
-        Open your stall
+        Student log in
+      </a>
+      <a
+        routerLink="/signup"
+        class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-transparent px-5 py-3 text-sm font-extrabold text-white/90 transition hover:bg-white/10"
+      >
+        Open a stall
       </a>
     </div>
 

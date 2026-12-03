@@ -4,14 +4,54 @@
   <app-landing-hero [slides]="heroSlides" />
 </section>
 
-<div class="mx-auto w-[min(1180px,calc(100%-2rem))] px-0 pb-16 pt-10">
+<div class="mx-auto w-[min(1180px,calc(100%-2rem))] px-0 pb-16 pt-8">
+  <section class="mb-10 grid gap-3 sm:grid-cols-3" aria-label="Who Oja is for">
+    <a
+      routerLink="/buy"
+      class="group rounded-[22px] bg-white px-5 py-5 no-underline shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)] transition hover:shadow-[inset_0_0_0_1px_rgba(255,92,20,0.35)]"
+    >
+      <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.12em] text-oja">Students</p>
+      <h2 class="mb-1 mt-2 font-display text-2xl tracking-tight text-oja-ink">Shop &amp; pickup</h2>
+      <p class="m-0 text-sm font-semibold text-oja-muted">Cart, Squad pay, collect at the stall.</p>
+      <span class="mt-3 inline-flex text-sm font-extrabold text-oja-deep group-hover:underline">Student door →</span>
+    </a>
+    <a
+      routerLink="/signup"
+      class="group rounded-[22px] bg-white px-5 py-5 no-underline shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)] transition hover:shadow-[inset_0_0_0_1px_rgba(255,92,20,0.35)]"
+    >
+      <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.12em] text-oja">Stall owners</p>
+      <h2 class="mb-1 mt-2 font-display text-2xl tracking-tight text-oja-ink">Run your shelf</h2>
+      <p class="m-0 text-sm font-semibold text-oja-muted">Stock, orders, sales book — keep list price.</p>
+      <span class="mt-3 inline-flex text-sm font-extrabold text-oja-deep group-hover:underline">Open a stall →</span>
+    </a>
+    <a
+      routerLink="/market"
+      class="group rounded-[22px] bg-oja-ink px-5 py-5 text-white no-underline transition hover:brightness-110"
+    >
+      <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#ffb38a]">Campus market</p>
+      <h2 class="mb-1 mt-2 font-display text-2xl tracking-tight text-white">Browse live</h2>
+      <p class="m-0 text-sm font-semibold text-white/70">Food, wigs, chargers — what’s open now.</p>
+      <span class="mt-3 inline-flex text-sm font-extrabold text-[#ffb38a] group-hover:underline">Enter market →</span>
+    </a>
+  </section>
+
+  <section
+    class="mb-12 flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-white px-4 py-3.5 shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)]"
+    aria-label="Why trust Oja"
+  >
+    <p class="m-0 text-sm font-extrabold text-oja-ink">Pay at Squad · Pickup at the spot · Stall keeps the listed price</p>
+    <p class="m-0 text-xs font-bold uppercase tracking-wider text-oja-muted">Live campus stalls — not a waitlist</p>
+  </section>
+
   <section class="mb-12" aria-label="Featured campus stalls">
-    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
         <p class="mb-1 text-xs font-extrabold uppercase tracking-[0.1em] text-oja-deep">Picked by {{ curator }}</p>
-        <h2 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tight text-oja-ink">Stalls on campus</h2>
+        <h2 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tight text-oja-ink">
+          Stalls on <span class="text-oja">campus</span>
+        </h2>
         <p class="mt-1 m-0 max-w-[42ch] font-semibold text-oja-muted">
-          Up to four live stalls. {{ curator }} rechecks the market so this shelf stays current.
+          Up to four live stalls. {{ curator }} rechecks so this shelf stays honest.
         </p>
       </div>
       <button type="button" class="cursor-pointer border-0 bg-transparent font-extrabold text-oja-deep" (click)="browse()">
@@ -36,13 +76,13 @@
       >
         @for (stall of stalls; track stall.documentId) {
           <a
-            class="group grid w-full overflow-hidden rounded-[22px] bg-white text-inherit shadow-[0_14px_40px_rgba(14,16,22,0.08)] transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            class="group grid w-full overflow-hidden rounded-[22px] bg-white text-inherit shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)] transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             [routerLink]="['/shops', stall.documentId]"
           >
             <div class="relative aspect-[5/4] w-full overflow-hidden bg-[#e7e3dc]">
               <app-photo class="absolute inset-0" kind="cover" [file]="stall.cover" [alt]="stall.name" />
               <span
-                class="absolute left-3 top-3 z-[1] inline-flex max-w-[70%] items-center truncate rounded-md bg-white/95 px-3 py-1.5 text-[12px] font-extrabold tracking-wide text-oja-ink shadow-sm"
+                class="absolute left-3 top-3 z-[1] inline-flex max-w-[70%] items-center truncate rounded-md bg-white/95 px-3 py-1.5 text-[12px] font-extrabold tracking-wide text-oja-ink"
               >
                 {{ stall.university?.name || 'Campus' }}
               </span>
@@ -63,7 +103,7 @@
       <div class="grid gap-2 rounded-[22px] bg-white px-7 py-10 shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)]">
         <p class="m-0 font-display text-xl tracking-tight text-oja-ink">No live stalls pinned yet.</p>
         <p class="m-0 font-semibold text-oja-muted">
-          When stalls go live, {{ curator }} will put up to four here — one stall sits centered.
+          When stalls go live, {{ curator }} will put up to four here.
         </p>
         <div class="mt-2 flex flex-wrap gap-2">
           <p-button label="Browse the market" icon="pi pi-shop" (onClick)="browse()" />
@@ -81,29 +121,28 @@
 
   @if (reviews.length) {
     <section class="mb-12" aria-label="Student reviews">
-      <div class="mb-4">
+      <div class="mb-5">
         <p class="mb-1 text-xs font-extrabold uppercase tracking-[0.1em] text-oja-deep">From students</p>
-        <h2 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tight text-oja-ink">What buyers say</h2>
+        <h2 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tight text-oja-ink">
+          What buyers <span class="text-oja">say</span>
+        </h2>
         <p class="mt-1 m-0 max-w-[46ch] font-semibold text-oja-muted">
-          Real pickup notes {{ curator }} keeps on the shelf after each check.
+          Real pickup notes {{ curator }} keeps after each check.
         </p>
       </div>
       <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
         @for (row of reviews; track row.documentId) {
-          <article
-            class="grid gap-2.5 rounded-[22px] bg-white p-5 shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)]"
-          >
+          <article class="grid gap-2.5 rounded-[22px] bg-white p-5 shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)]">
             <div class="flex items-center justify-between gap-2">
               <span class="text-sm font-extrabold tracking-wide text-oja" [attr.aria-label]="row.stars + ' stars'">
                 {{ stars(row.stars) }}
               </span>
-              <span class="text-[11px] font-extrabold uppercase tracking-wider text-oja-muted">{{ row.author || 'Student' }}</span>
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-oja-muted">{{
+                row.author || 'Student'
+              }}</span>
             </div>
             <p class="m-0 font-semibold leading-relaxed text-oja-ink">“{{ row.comment }}”</p>
-            <a
-              class="text-[13px] font-extrabold text-oja-deep"
-              [routerLink]="['/shops', row.shopId]"
-            >
+            <a class="text-[13px] font-extrabold text-oja-deep" [routerLink]="['/shops', row.shopId]">
               {{ row.shopName }}
               @if (row.campus) {
                 <span class="font-bold text-oja-muted"> · {{ row.campus }}</span>
@@ -118,7 +157,9 @@
   <div class="mb-3.5 flex items-end justify-between gap-3">
     <div>
       <p class="mb-1 text-xs font-extrabold uppercase tracking-[0.1em] text-oja-deep">On campus now</p>
-      <h2 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tight text-oja-ink">Fresh from the stalls</h2>
+      <h2 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tight text-oja-ink">
+        Fresh from the <span class="text-oja">stalls</span>
+      </h2>
     </div>
     <button type="button" class="cursor-pointer border-0 bg-transparent font-extrabold text-oja-deep" (click)="browse()">
       See all
@@ -136,7 +177,7 @@
       >
         <p class="m-0 font-display text-xl tracking-tight text-oja-ink">No items listed yet.</p>
         <p class="m-0 font-semibold text-oja-muted">
-          Your live stall can still show above. Add items from the seller desk to fill this grid.
+          Add items from the seller desk to fill this grid.
         </p>
         <div class="mt-2 flex flex-wrap gap-2">
           <p-button label="Browse the market" icon="pi pi-shop" (onClick)="browse()" />
@@ -153,15 +194,15 @@
   </div>
 
   <section
-    class="mt-12 grid items-center gap-5 rounded-[28px] bg-[linear-gradient(145deg,#161822_0%,#12141a_45%,#1c1f29_100%)] p-7 text-white shadow-[0_18px_50px_rgba(14,16,22,0.18)] md:grid-cols-[1fr_1.1fr] md:p-9"
+    class="mt-12 grid items-center gap-5 rounded-[28px] bg-[linear-gradient(145deg,#161822_0%,#12141a_45%,#1c1f29_100%)] p-7 text-white md:grid-cols-[1fr_1.1fr] md:p-9"
   >
     <div class="grid max-w-xl gap-2.5">
-      <p class="m-0 text-xs font-extrabold uppercase tracking-[0.1em] text-[#ffb38a]">For sellers</p>
+      <p class="m-0 text-xs font-extrabold uppercase tracking-[0.1em] text-[#ffb38a]">For stall owners</p>
       <h2 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tight text-white">
-        Run a stall without the spreadsheet chaos.
+        Run a stall without the spreadsheet <span class="text-oja">chaos</span>.
       </h2>
       <p class="m-0 font-semibold text-white/70">
-        Open shop, get approved, sell cash or Squad, and keep the book on your phone.
+        Open shop, get live, sell cash or Squad, and keep the book on your phone.
       </p>
       <p-button label="Start selling" (onClick)="open('/signup')" />
     </div>
@@ -173,7 +214,7 @@
       </li>
       <li class="grid gap-1 rounded-2xl bg-white/[0.07] p-4 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
         <span class="text-xs font-extrabold tracking-wider text-[#ffb38a]">02</span>
-        <strong class="font-display text-xl tracking-tight text-white">Pay & get live</strong>
+        <strong class="font-display text-xl tracking-tight text-white">Pay &amp; get live</strong>
         <p class="m-0 font-semibold text-white/65">Squad can auto-approve; cash waits for Oja.</p>
       </li>
       <li class="grid gap-1 rounded-2xl bg-white/[0.07] p-4 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">

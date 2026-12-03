@@ -162,8 +162,8 @@ export class LandingComponent {
     return [
       {
         documentId: 'local-1',
-        title: 'Campus stalls. One market.',
-        subtitle: 'Food, fashion, gadgets and more from student vendors — collect on campus.',
+        title: 'Campus stalls. One cart.',
+        subtitle: 'Order from live stalls, pay with Squad, pick up at the spot — not another waitlist.',
         imageUrl: '/hero/market-fruit.jpg',
         ctaLabel: 'Browse the market',
         ctaHref: '/market',
@@ -171,8 +171,8 @@ export class LandingComponent {
       },
       {
         documentId: 'local-2',
-        title: 'Grill smoke & campus heat.',
-        subtitle: 'Find the stall with the line — then skip the guesswork.',
+        title: 'Skip the group-chat hunt.',
+        subtitle: 'Clear prices, real stock, pickup when ready — food to chargers on one shelf.',
         imageUrl: '/hero/street-grill.jpg',
         ctaLabel: 'See stalls',
         ctaHref: '/market',
@@ -180,16 +180,16 @@ export class LandingComponent {
       },
       {
         documentId: 'local-3',
-        title: 'Meet at the spot.',
-        subtitle: 'Pickup near the gate, hostel, or senate — sellers set the place.',
+        title: 'Stalls keep the list price.',
+        subtitle: 'Small checkout fee for students. Sellers see what they listed — run the desk.',
         imageUrl: '/hero/campus-crowd.jpg',
-        ctaLabel: 'Open your stall',
+        ctaLabel: 'Open a stall',
         ctaHref: '/signup',
         active: true,
       },
       {
         documentId: 'local-4',
-        title: 'Fresh from the aisle.',
+        title: 'Collect at the stall.',
         subtitle: 'Drinks, chops, wigs, chargers — whatever your campus is selling today.',
         imageUrl: '/hero/fresh-produce.jpg',
         ctaLabel: 'Shop now',

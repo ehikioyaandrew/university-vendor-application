@@ -34,9 +34,8 @@ body {
   font-family: var(--sans);
   color: var(--ink);
   background:
-    radial-gradient(1200px 600px at 12% -10%, rgba(255, 92, 20, 0.16), transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, rgba(18, 20, 26, 0.08), transparent 45%),
-    linear-gradient(180deg, #f3f4f7 0%, var(--page) 42%, var(--page-deep) 100%);
+    radial-gradient(900px 420px at 8% -8%, rgba(255, 92, 20, 0.1), transparent 55%),
+    linear-gradient(180deg, #f7f6f3 0%, #f3f4f7 48%, var(--page) 100%);
   background-attachment: fixed;
 }
 
