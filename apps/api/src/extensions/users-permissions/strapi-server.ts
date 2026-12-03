@@ -272,13 +272,14 @@ export default (plugin) => {
       method: 'GET',
       path: '/auth/buyer/me',
       handler: 'auth.buyerProfile',
-      config: { prefix: '' },
+      // auth: {} = any logged-in JWT (no extra role permission checkbox).
+      config: { prefix: '', auth: {} },
     },
     {
       method: 'PUT',
       path: '/auth/buyer/profile',
       handler: 'auth.updateBuyerProfile',
-      config: { prefix: '' },
+      config: { prefix: '', auth: {} },
     },
   );
 

@@ -2,16 +2,18 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { SelectModule } from 'primeng/select';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { University } from '../../core/models';
 import { MediaAsset, assetUrl } from '../../core/media';
 import { SessionService } from '../../core/session.service';
 import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
+import { FieldComponent } from '../../ui/field/field.component';
 
 @Component({
   selector: 'app-onboarding',
-  imports: [AuthStageComponent, FormsModule, ButtonModule],
+  imports: [AuthStageComponent, FormsModule, ButtonModule, SelectModule, FieldComponent],
   templateUrl: './onboarding.component.html',
 })
 export class OnboardingComponent {

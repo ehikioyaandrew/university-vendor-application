@@ -41,7 +41,9 @@ export class ApiService {
   private readonly base = environment.apiUrl;
 
   universities() {
-    return this.http.get<ListResponse<University>>(`${this.base}/api/universities`);
+    return this.http.get<ListResponse<University>>(
+      `${this.base}/api/universities?pagination[pageSize]=200&sort=name:asc`,
+    );
   }
 
   categories() {

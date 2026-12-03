@@ -16,8 +16,12 @@
         optionLabel="name"
         optionValue="documentId"
         [(ngModel)]="university"
-        placeholder="Choose a campus"
+        placeholder="Search or pick a campus"
+        [filter]="true"
+        filterBy="name,location"
+        filterPlaceholder="Type a university…"
         [fluid]="true"
+        [showClear]="true"
       />
     </app-field>
     <app-field label="Your name">

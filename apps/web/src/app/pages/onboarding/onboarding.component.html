@@ -45,23 +45,32 @@
 
     @if (step === 1) {
       <section class="grid gap-3">
-        <label class="grid gap-1.5 text-sm font-extrabold">
-          Campus
-          <select
-            class="h-11 rounded-xl border border-oja-ink/10 bg-white px-3 text-base font-semibold outline-none"
-            [(ngModel)]="universityId"
+        <app-field label="Campus">
+          <p-select
             name="university"
-          >
-            <option value="" disabled>Select campus</option>
-            @for (campus of campuses; track campus.documentId) {
-              <option [value]="campus.documentId">{{ campus.name }}</option>
-            }
-          </select>
-        </label>
+            [options]="campuses"
+            optionLabel="name"
+            optionValue="documentId"
+            [(ngModel)]="universityId"
+            placeholder="Search or pick a campus"
+            [filter]="true"
+            filterBy="name,location"
+            filterPlaceholder="Type a university…"
+            [fluid]="true"
+            [showClear]="true"
+          />
+        </app-field>
         <p class="m-0 rounded-xl bg-oja-ink px-3.5 py-3 text-sm font-semibold text-white/90">
           We open your campus market first. You can still browse other campuses later.
         </p>
-        <p-button label="Continue" [fluid]="true" (onClick)="continueFromCampus()" />
+        <div class="oja-auth-actions">
+          <p-button
+            label="Continue"
+            [fluid]="true"
+            styleClass="oja-auth-primary"
+            (onClick)="continueFromCampus()"
+          />
+        </div>
       </section>
     }
 
@@ -105,35 +114,63 @@
             placeholder="080…"
           />
         </label>
-        <div class="flex gap-2">
-          <p-button label="Back" severity="secondary" [outlined]="true" (onClick)="step = 1" />
-          <p-button label="Continue" [fluid]="true" [loading]="uploading" (onClick)="continueFromDetails()" />
+        <div class="oja-auth-actions">
+          <p-button
+            label="Continue"
+            [fluid]="true"
+            [loading]="uploading"
+            styleClass="oja-auth-primary"
+            (onClick)="continueFromDetails()"
+          />
+          <button type="button" class="oja-auth-back" (click)="step = 1">Back to campus</button>
         </div>
       </section>
     }
 
     @if (step === 3) {
-      <section class="grid gap-3">
-        <div class="rounded-xl border border-oja-ink/8 bg-[#f7f6f3] px-4 py-3.5">
-          <div class="mb-3 flex items-center gap-3">
-            <div class="grid h-14 w-14 place-items-center overflow-hidden rounded-full bg-oja-soft text-lg font-extrabold text-oja-deep">
+      <section class="grid gap-4">
+        <div
+          class="grid grid-cols-1 gap-4 overflow-hidden rounded-2xl border border-oja-ink/8 bg-[#f7f6f3] sm:grid-cols-[132px_1fr]"
+        >
+          <div
+            class="grid min-h-[160px] place-items-center bg-[linear-gradient(160deg,#ff5c14_0%,#c2410c_55%,#1a1c22_100%)] p-5 sm:min-h-full"
+          >
+            <div
+              class="grid h-[104px] w-[104px] place-items-center overflow-hidden rounded-full border-[3px] border-white/85 bg-oja-soft text-3xl font-extrabold text-oja-deep shadow-[0_12px_28px_rgba(0,0,0,0.22)]"
+            >
               @if (avatarPreview) {
-                <img [src]="avatarPreview" alt="" class="h-full w-full object-cover" />
+                <img [src]="avatarPreview" [alt]="name" class="h-full w-full object-cover" />
               } @else {
                 <span>{{ name.trim().slice(0, 1) || '?' }}</span>
               }
             </div>
+          </div>
+
+          <div class="grid content-center gap-3.5 px-4 py-4 sm:px-5 sm:py-5">
             <div>
-              <p class="m-0 text-xs font-extrabold uppercase tracking-wider text-oja-muted">You</p>
-              <p class="mb-0 mt-1 font-extrabold">{{ name }} · {{ phone }}</p>
+              <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">Name</p>
+              <p class="mb-0 mt-1 text-[17px] font-extrabold tracking-tight text-oja-ink">{{ name }}</p>
+            </div>
+            <div>
+              <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">Phone</p>
+              <p class="mb-0 mt-1 text-[17px] font-extrabold tracking-tight text-oja-ink">{{ phone }}</p>
+            </div>
+            <div>
+              <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">Campus</p>
+              <p class="mb-0 mt-1 text-[17px] font-extrabold tracking-tight text-oja-ink">{{ campusName }}</p>
             </div>
           </div>
-          <p class="m-0 text-xs font-extrabold uppercase tracking-wider text-oja-muted">Campus</p>
-          <p class="mb-0 mt-1 font-extrabold">{{ campusName }}</p>
         </div>
-        <div class="flex gap-2">
-          <p-button label="Back" severity="secondary" [outlined]="true" (onClick)="step = 2" />
-          <p-button label="Open my desk" [fluid]="true" [loading]="busy" (onClick)="finish()" />
+
+        <div class="oja-auth-actions">
+          <p-button
+            label="Open my desk"
+            [fluid]="true"
+            [loading]="busy"
+            styleClass="oja-auth-primary"
+            (onClick)="finish()"
+          />
+          <button type="button" class="oja-auth-back" (click)="step = 2">Back to details</button>
         </div>
       </section>
     }

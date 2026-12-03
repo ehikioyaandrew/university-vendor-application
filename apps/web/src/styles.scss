@@ -88,6 +88,40 @@ button, input, select, textarea { font-family: inherit; }
   margin-top: 0.15rem;
 }
 
+.oja-auth-actions {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+}
+
+.oja-auth-card .p-button.oja-auth-primary,
+.oja-auth-card .oja-auth-primary.p-button {
+  min-height: 3.15rem;
+  border-radius: 14px !important;
+  font-size: 0.98rem !important;
+  box-shadow: 0 10px 24px rgba(255, 92, 20, 0.28);
+}
+
+.oja-auth-back {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: #667085;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  padding: 0.35rem 0.5rem;
+  justify-self: center;
+  transition: color 0.15s ease;
+}
+
+.oja-auth-back:hover {
+  color: #12141a;
+}
+
 @keyframes stall-arrive {
   from {
     opacity: 0;
