@@ -12,8 +12,10 @@ import {
   AuditLogRow,
   SupportTicket,
   AuthResponse,
+  AuthUser,
   Cart,
   Category,
+  SocialStatus,
   HomepageSlide,
   FeeLedger,
   HomepageShelf,
@@ -437,6 +439,32 @@ export class ApiService {
       identifier: `${digits}@buyers.oja.local`,
       password: input.password,
     });
+  }
+
+  socialStatus() {
+    return this.http.get<{ data: SocialStatus }>(`${this.base}/api/auth/social-status`);
+  }
+
+  socialConnectUrl(provider: 'google' | 'facebook', next = '/account') {
+    const redirect = encodeURIComponent(`${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`);
+    return `${this.base}/api/connect/${provider}?redirect=${redirect}`;
+  }
+
+  buyerMe(token: string) {
+    return this.http.get<{ data: AuthUser }>(`${this.base}/api/auth/buyer/me`, {
+      headers: this.auth(token),
+    });
+  }
+
+  updateBuyerProfile(
+    token: string,
+    input: { displayName?: string; name?: string; phone?: string; university?: string },
+  ) {
+    return this.http.put<{ data: AuthUser }>(
+      `${this.base}/api/auth/buyer/profile`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
   }
 
   saveAddress(token: string, input: { label: string; line: string; area?: string; phone: string }) {

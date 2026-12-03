@@ -1,0 +1,29 @@
+<div class="min-h-screen bg-[#f7f6f3] text-oja-ink">
+  <div
+    class="mx-auto flex min-h-screen w-full max-w-[430px] flex-col border-x border-oja-ink/[0.04] bg-white shadow-[0_0_0_1px_rgba(18,20,26,0.02)]"
+  >
+    <header class="flex items-center justify-between px-5 pb-2 pt-5">
+      <a routerLink="/" class="font-sans text-[22px] font-extrabold tracking-tight text-oja">Oja</a>
+      @if (showSignOut) {
+        <button
+          type="button"
+          class="border-0 bg-transparent p-0 text-sm font-extrabold text-oja-muted"
+          (click)="signedOut.emit()"
+        >
+          Sign out
+        </button>
+      } @else {
+        <a routerLink="/market" class="text-sm font-extrabold text-oja-deep">Browse</a>
+      }
+    </header>
+    <div class="flex flex-1 flex-col px-5 pb-10 pt-2">
+      <ng-content />
+    </div>
+    <p class="px-5 pb-6 text-center text-[11px] font-semibold leading-relaxed text-oja-muted lg:hidden">
+      Stall shopping is built for your phone — one column, quick pickup.
+    </p>
+    <p class="hidden px-5 pb-6 text-center text-[11px] font-semibold leading-relaxed text-oja-muted lg:block">
+      Best on your phone. Resize below ~760px or open this link on mobile for the full Stall feel.
+    </p>
+  </div>
+</div>

@@ -53,6 +53,12 @@
       "configurable": false
     },
     "phone": { "type": "string" },
-    "displayName": { "type": "string" }
+    "displayName": { "type": "string" },
+    "profileComplete": { "type": "boolean", "default": false },
+    "university": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::university.university"
+    }
   }
 }

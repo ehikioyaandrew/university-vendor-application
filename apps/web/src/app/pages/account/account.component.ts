@@ -59,6 +59,10 @@ export class AccountComponent {
       void this.router.navigateByUrl('/dashboard');
       return;
     }
+    if (this.session.needsProfile()) {
+      void this.router.navigate(['/onboarding'], { queryParams: { next: '/account' } });
+      return;
+    }
     this.api.cart(token).subscribe({
       next: (response) => (this.cart = response.data),
       error: () => undefined,

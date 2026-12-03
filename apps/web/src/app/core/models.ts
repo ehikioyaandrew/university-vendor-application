@@ -420,9 +420,18 @@ export interface AuthUser {
   id: number;
   username: string;
   email: string;
-  phone?: string;
-  displayName?: string;
+  phone?: string | null;
+  displayName?: string | null;
+  provider?: string | null;
+  profileComplete?: boolean;
+  university?: Pick<University, 'documentId' | 'name' | 'slug'> | null;
   role?: { type?: string; name?: string } | string;
+}
+
+export interface SocialStatus {
+  google: boolean;
+  facebook: boolean;
+  connectBase: string;
 }
 
 export interface AuthResponse {

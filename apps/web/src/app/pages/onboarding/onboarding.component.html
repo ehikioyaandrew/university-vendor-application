@@ -1,0 +1,138 @@
+<app-phone-stage [showSignOut]="true" (signedOut)="signOut()">
+  <div class="flex flex-1 flex-col gap-5 pt-2">
+    <div class="grid gap-2">
+      <div class="flex gap-1.5" aria-label="Onboarding progress">
+        @for (done of progress; track $index) {
+          <span
+            class="h-1.5 flex-1 rounded-full"
+            [style.background]="done ? 'var(--orange)' : 'rgba(18,20,26,0.1)'"
+          ></span>
+        }
+      </div>
+      <h1 class="m-0 font-display text-[clamp(32px,8vw,40px)] leading-[1.05] tracking-tighter">
+        @if (step === 1) {
+          Let's finish your <span class="text-oja">profile</span>.
+        } @else if (step === 2) {
+          How should stalls <span class="text-oja">reach you</span>?
+        } @else {
+          You're ready to <span class="text-oja">shop</span>.
+        }
+      </h1>
+      <p class="m-0 font-semibold text-oja-muted">
+        @if (step === 1) {
+          A few steps and your student desk knows which campus market to open.
+        } @else if (step === 2) {
+          Name and phone go on pickup orders — no more retyping at checkout.
+        } @else {
+          Browse stalls, cart items, and pay with Squad when you're ready.
+        }
+      </p>
+    </div>
+
+    @if (step === 1) {
+      <section class="grid gap-4">
+        <h2 class="m-0 font-display text-[26px] tracking-tight">
+          Where you <span class="font-extrabold text-oja">shop</span>?
+        </h2>
+        <label class="grid gap-1.5 text-sm font-extrabold">
+          Campus
+          <select
+            class="h-12 rounded-2xl border border-oja-ink/10 bg-white px-3.5 text-base font-semibold outline-none ring-oja/30 focus:ring-2"
+            [(ngModel)]="universityId"
+            name="university"
+          >
+            <option value="" disabled>Select campus</option>
+            @for (campus of campuses; track campus.documentId) {
+              <option [value]="campus.documentId">{{ campus.name }}</option>
+            }
+          </select>
+        </label>
+        <div class="rounded-2xl bg-oja-ink px-4 py-3.5 text-sm font-semibold leading-relaxed text-white/90">
+          <p class="m-0 text-[11px] font-extrabold uppercase tracking-wider text-oja">Your campus</p>
+          <p class="mb-0 mt-1.5">
+            We use this to open the right stall market first. You can still browse other campuses later.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="inline-flex h-12 items-center justify-center rounded-2xl bg-oja px-4 text-sm font-extrabold text-white hover:bg-oja-deep"
+          (click)="continueFromCampus()"
+        >
+          Continue
+        </button>
+      </section>
+    }
+
+    @if (step === 2) {
+      <section class="grid gap-3">
+        <label class="grid gap-1.5 text-sm font-extrabold">
+          Display name
+          <input
+            class="h-12 rounded-2xl border border-oja-ink/10 px-3.5 text-base font-semibold outline-none ring-oja/30 focus:ring-2"
+            name="name"
+            [(ngModel)]="name"
+            autocomplete="name"
+            placeholder="What should the stall call you?"
+          />
+        </label>
+        <label class="grid gap-1.5 text-sm font-extrabold">
+          Phone for pickup
+          <input
+            class="h-12 rounded-2xl border border-oja-ink/10 px-3.5 text-base font-semibold outline-none ring-oja/30 focus:ring-2"
+            name="phone"
+            [(ngModel)]="phone"
+            inputmode="tel"
+            autocomplete="tel"
+            placeholder="080…"
+          />
+        </label>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="inline-flex h-12 flex-1 items-center justify-center rounded-2xl border border-oja-ink/10 bg-white px-4 text-sm font-extrabold"
+            (click)="step = 1"
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-12 flex-[1.4] items-center justify-center rounded-2xl bg-oja px-4 text-sm font-extrabold text-white hover:bg-oja-deep"
+            (click)="continueFromDetails()"
+          >
+            Continue
+          </button>
+        </div>
+      </section>
+    }
+
+    @if (step === 3) {
+      <section class="grid gap-3">
+        <div class="rounded-2xl border border-oja-ink/8 bg-[#f7f6f3] px-4 py-4">
+          <p class="m-0 text-xs font-extrabold uppercase tracking-wider text-oja-muted">Campus</p>
+          <p class="mb-3 mt-1 font-extrabold">
+            {{ campusName }}
+          </p>
+          <p class="m-0 text-xs font-extrabold uppercase tracking-wider text-oja-muted">You</p>
+          <p class="mb-0 mt-1 font-extrabold">{{ name }} · {{ phone }}</p>
+        </div>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="inline-flex h-12 flex-1 items-center justify-center rounded-2xl border border-oja-ink/10 bg-white px-4 text-sm font-extrabold"
+            (click)="step = 2"
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-12 flex-[1.4] items-center justify-center rounded-2xl bg-oja px-4 text-sm font-extrabold text-white hover:bg-oja-deep disabled:opacity-50"
+            [disabled]="busy"
+            (click)="finish()"
+          >
+            Open my desk
+          </button>
+        </div>
+      </section>
+    }
+  </div>
+</app-phone-stage>

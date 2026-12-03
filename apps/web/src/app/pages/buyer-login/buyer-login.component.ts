@@ -1,28 +1,17 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
+import { AuthUser, SocialStatus } from '../../core/models';
 import { SessionService } from '../../core/session.service';
-import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
-import { FieldComponent } from '../../ui/field/field.component';
+import { PhoneStageComponent } from '../../shell/phone-stage/phone-stage.component';
 
 @Component({
   selector: 'app-buyer-login',
-  imports: [
-    AuthStageComponent,
-    FormsModule,
-    RouterLink,
-    FieldComponent,
-    ButtonModule,
-    InputTextModule,
-    PasswordModule,
-    MessageModule,
-  ],
+  imports: [PhoneStageComponent, FormsModule, RouterLink, PasswordModule, MessageModule],
   templateUrl: './buyer-login.component.html',
 })
 export class BuyerLoginComponent {
@@ -38,21 +27,44 @@ export class BuyerLoginComponent {
   password = '';
   error = '';
   busy = false;
+  socialBusy = false;
+  providers: SocialStatus = { google: false, facebook: false, connectBase: '/api/connect' };
 
   constructor() {
     if (this.route.snapshot.queryParamMap.get('register') === '1') {
       this.mode = 'register';
     }
+    if (this.session.token() && this.session.isBuyer()) {
+      void this.router.navigateByUrl(this.session.needsProfile() ? '/onboarding' : this.nextUrl());
+      return;
+    }
+    this.api.socialStatus().subscribe({
+      next: (response) => (this.providers = response.data),
+      error: () => undefined,
+    });
   }
 
   private nextUrl() {
-    const raw = this.route.snapshot.queryParamMap.get('next') || '/orders';
-    return raw.startsWith('/') ? raw : '/orders';
+    const raw = this.route.snapshot.queryParamMap.get('next') || '/account';
+    return raw.startsWith('/') ? raw : '/account';
   }
 
   toggleMode() {
     this.mode = this.mode === 'login' ? 'register' : 'login';
     this.error = '';
+  }
+
+  startSocial(provider: 'google' | 'facebook') {
+    if (provider === 'google' && !this.providers.google) {
+      this.notify.warn('Google sign-in needs GOOGLE_CLIENT_ID / SECRET on the API. Phone login works now.');
+      return;
+    }
+    if (provider === 'facebook' && !this.providers.facebook) {
+      this.notify.warn('Facebook sign-in needs FACEBOOK_APP_ID / SECRET on the API. Phone login works now.');
+      return;
+    }
+    this.socialBusy = true;
+    window.location.href = this.api.socialConnectUrl(provider, this.nextUrl());
   }
 
   submit() {
@@ -96,10 +108,28 @@ export class BuyerLoginComponent {
     });
   }
 
-  private finish(jwt: string, user: Parameters<SessionService['save']>[1]) {
-    this.session.save(jwt, user);
-    this.busy = false;
-    this.notify.ok(this.mode === 'register' ? 'Welcome to Oja.' : 'Signed in.');
-    void this.router.navigateByUrl(this.nextUrl());
+  private finish(jwt: string, user: AuthUser) {
+    this.session.save(jwt, { ...user, profileComplete: user.profileComplete ?? false });
+    this.api.buyerMe(jwt).subscribe({
+      next: (response) => {
+        this.session.save(jwt, response.data);
+        this.busy = false;
+        this.notify.ok(this.mode === 'register' ? 'Welcome — finish your campus profile.' : 'Signed in.');
+        void this.router.navigateByUrl(
+          this.session.needsProfile()
+            ? `/onboarding?next=${encodeURIComponent(this.nextUrl())}`
+            : this.nextUrl(),
+        );
+      },
+      error: () => {
+        this.busy = false;
+        this.notify.ok(this.mode === 'register' ? 'Welcome — finish your campus profile.' : 'Signed in.');
+        void this.router.navigateByUrl(
+          this.session.needsProfile()
+            ? `/onboarding?next=${encodeURIComponent(this.nextUrl())}`
+            : this.nextUrl(),
+        );
+      },
+    });
   }
 }

@@ -32,7 +32,9 @@ export class SessionService {
     const role = typeof user.role === 'object' ? user.role?.type : undefined;
     if (role === 'customer') return true;
     if (role === 'authenticated' || role === 'oja_admin') return false;
-    return String(user.email || '').includes('@buyers.oja.local');
+    if (String(user.email || '').includes('@buyers.oja.local')) return true;
+    // Social students land without the synthetic buyer email.
+    return user.provider === 'google' || user.provider === 'facebook';
   }
 
   isSeller() {
@@ -40,5 +42,21 @@ export class SessionService {
     if (!user || this.isBuyer()) return false;
     const role = typeof user.role === 'object' ? user.role?.type : undefined;
     return role === 'authenticated' || role === 'oja_admin' || !!this.token();
+  }
+
+  needsProfile() {
+    const user = this.user();
+    if (!user || !this.isBuyer()) return false;
+    if (user.profileComplete === false) return true;
+    if (user.profileComplete === true) return false;
+    return !user.university?.documentId || !user.displayName || !user.phone;
+  }
+
+  campusId() {
+    return this.user()?.university?.documentId || localStorage.getItem('oja.campus') || null;
+  }
+
+  rememberCampus(id: string | null | undefined) {
+    if (id) localStorage.setItem('oja.campus', id);
   }
 }

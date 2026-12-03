@@ -278,6 +278,46 @@ export default {
     await allow(strapi, 'customer', customerActions);
     await allow(strapi, 'oja_admin', ojaAdminActions);
 
+    // Social login (Google / Facebook) — enabled only when secrets exist.
+    try {
+      const web = String(process.env.WEB_URL || '').replace(/\/$/, '');
+      const api = String(process.env.PUBLIC_URL || '').replace(/\/$/, '');
+      const googleOn = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+      const facebookOn = !!(process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_APP_SECRET);
+      if (api && (googleOn || facebookOn)) {
+        const grant = (await strapi
+          .store({ type: 'plugin', name: 'users-permissions', key: 'grant' })
+          .get()) as Record<string, unknown> | null;
+        const next = {
+          ...(grant || {}),
+          google: {
+            enabled: googleOn,
+            icon: 'google',
+            key: process.env.GOOGLE_CLIENT_ID || '',
+            secret: process.env.GOOGLE_CLIENT_SECRET || '',
+            callback: `${api}/api/connect/google/callback`,
+            scope: ['email', 'profile'],
+            redirectUri: web ? `${web}/auth/callback` : undefined,
+          },
+          facebook: {
+            enabled: facebookOn,
+            icon: 'facebook',
+            key: process.env.FACEBOOK_APP_ID || '',
+            secret: process.env.FACEBOOK_APP_SECRET || '',
+            callback: `${api}/api/connect/facebook/callback`,
+            scope: ['email'],
+            redirectUri: web ? `${web}/auth/callback` : undefined,
+          },
+        };
+        await strapi.store({ type: 'plugin', name: 'users-permissions', key: 'grant' }).set({ value: next });
+        strapi.log.info(
+          `Social auth: google=${googleOn ? 'on' : 'off'} facebook=${facebookOn ? 'on' : 'off'}`,
+        );
+      }
+    } catch (err) {
+      strapi.log.warn(`Social auth grant bootstrap skipped: ${(err as Error)?.message || err}`);
+    }
+
     // Backfill shops created before status existed so the market can list them.
     const legacyShops = await strapi.documents('api::shop.shop').findMany({
       filters: { status: { $null: true } },
