@@ -13,6 +13,7 @@ import {
   validSquadSignature,
   verifyPayment,
 } from '../../ops/squad';
+import { creditSquadSale } from '../../wallet-entry/ledger';
 
 const FULFILLMENT = ['placed', 'accepted', 'preparing', 'ready', 'collected', 'cancelled'] as const;
 type FulfillmentStatus = (typeof FULFILLMENT)[number];
@@ -50,6 +51,23 @@ async function markOrderSquadPaid(
       feePaidBy,
     },
   });
+  const sellerNet =
+    feePaidBy === 'buyer'
+      ? Math.max(0, Math.round(Number(order.amount) || 0))
+      : Math.max(0, Math.round(Number(order.amount) || 0) - Math.round(Number(platformFee) || 0));
+  if (order.shopId && sellerNet > 0) {
+    try {
+      await creditSquadSale(strapi, {
+        shopDocumentId: order.shopId,
+        orderDocumentId: order.documentId,
+        sellerNet,
+        orderCode: order.code,
+        squadRef: ref,
+      });
+    } catch (err) {
+      strapi.log.warn(`Wallet credit failed for ${order.documentId}: ${(err as Error)?.message || err}`);
+    }
+  }
   if (order.shopId) {
     const label = order.code || order.documentId.slice(0, 8);
     await notifyShop(strapi, {

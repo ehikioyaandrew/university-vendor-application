@@ -1,0 +1,192 @@
+:host {
+  display: block;
+}
+
+.wallet {
+  display: grid;
+  gap: 18px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--orange-deep);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(30px, 4vw, 42px);
+  letter-spacing: -0.05em;
+}
+
+.lede,
+.muted {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.link {
+  font-weight: 800;
+  color: var(--orange-deep);
+}
+
+.metrics {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.metric {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.06);
+}
+
+.metric span {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.metric strong {
+  font-family: var(--display);
+  font-size: 28px;
+  letter-spacing: -0.04em;
+}
+
+.metric p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.metric.hero {
+  background: linear-gradient(145deg, #161822, #12141a);
+  color: #fff;
+  box-shadow: none;
+}
+
+.metric.hero span,
+.metric.hero p {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.metric.hero strong {
+  color: #fff;
+}
+
+.metric.reserve strong {
+  color: var(--orange-deep);
+}
+
+.panel {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.06);
+}
+
+.panel.soft {
+  background: var(--orange-soft);
+  box-shadow: none;
+}
+
+.panel h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+.form-row label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.form-row .grow {
+  flex: 1 1 220px;
+}
+
+:host ::ng-deep .amount-input,
+.form-row input {
+  width: 100%;
+  min-width: 140px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(18, 20, 26, 0.1);
+  padding: 0 12px;
+  font-weight: 700;
+}
+
+.ledger {
+  display: grid;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(18, 20, 26, 0.06);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.aside {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aside b {
+  font-variant-numeric: tabular-nums;
+}
+
+.credit {
+  color: #0f766e;
+}
+
+.debit {
+  color: #b42318;
+}

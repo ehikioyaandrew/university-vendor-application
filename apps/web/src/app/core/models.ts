@@ -304,6 +304,47 @@ export interface Cart {
   stallOrders?: number;
 }
 
+export interface WalletEntryRow {
+  documentId: string;
+  direction: 'credit' | 'debit';
+  reason: 'squad_sale' | 'plan_charge' | 'payout' | 'adjustment' | 'ai_pack';
+  amount: number;
+  status: 'posted' | 'pending' | 'cancelled';
+  ref?: string | null;
+  note?: string | null;
+  createdAt?: string;
+  orderCode?: string | null;
+}
+
+export interface StallWallet {
+  balance: number;
+  available: number;
+  reservedForPlan: number;
+  pendingPayouts: number;
+  credits: number;
+  bankReady: boolean;
+  bankName?: string | null;
+  accountName?: string | null;
+  accountNumber?: string | null;
+  subscriptionPlan?: string | null;
+  subscriptionStatus?: string | null;
+  entries: WalletEntryRow[];
+}
+
+export interface AdminPayoutRequest {
+  documentId: string;
+  amount: number;
+  note?: string | null;
+  createdAt?: string;
+  shop?: {
+    documentId: string;
+    name: string;
+    bankName?: string | null;
+    accountName?: string | null;
+    accountNumber?: string | null;
+  } | null;
+}
+
 export interface Address {
   documentId: string;
   label: string;

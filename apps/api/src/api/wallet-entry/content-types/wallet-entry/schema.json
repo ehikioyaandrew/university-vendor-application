@@ -1,0 +1,41 @@
+{
+  "kind": "collectionType",
+  "collectionName": "wallet_entries",
+  "info": {
+    "singularName": "wallet-entry",
+    "pluralName": "wallet-entries",
+    "displayName": "Wallet Entry"
+  },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "direction": {
+      "type": "enumeration",
+      "enum": ["credit", "debit"],
+      "required": true
+    },
+    "reason": {
+      "type": "enumeration",
+      "enum": ["squad_sale", "plan_charge", "payout", "adjustment", "ai_pack"],
+      "required": true
+    },
+    "amount": { "type": "integer", "required": true, "min": 1 },
+    "status": {
+      "type": "enumeration",
+      "enum": ["posted", "pending", "cancelled"],
+      "required": true,
+      "default": "posted"
+    },
+    "ref": { "type": "string" },
+    "note": { "type": "text" },
+    "shop": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::shop.shop"
+    },
+    "order": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::order.order"
+    }
+  }
+}

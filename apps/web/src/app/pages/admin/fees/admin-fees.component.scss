@@ -112,3 +112,46 @@ h1 {
 @media (max-width: 720px) {
   .metrics { grid-template-columns: 1fr; }
 }
+
+.payouts {
+  margin-top: 28px;
+  display: grid;
+  gap: 10px;
+}
+
+.payouts h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
+
+.payout-list {
+  display: grid;
+  gap: 10px;
+}
+
+.payout-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.06);
+}
+
+.payout-row p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.payout-row .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

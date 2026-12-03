@@ -639,6 +639,54 @@ export interface ApiCartItemCartItem extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiWalletEntryWalletEntry extends Struct.CollectionTypeSchema {
+  collectionName: 'wallet_entries';
+  info: {
+    displayName: 'Wallet Entry';
+    pluralName: 'wallet-entries';
+    singularName: 'wallet-entry';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amount: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    direction: Schema.Attribute.Enumeration<['credit', 'debit']> &
+      Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::wallet-entry.wallet-entry'
+    > &
+      Schema.Attribute.Private;
+    note: Schema.Attribute.Text;
+    order: Schema.Attribute.Relation<'manyToOne', 'api::order.order'>;
+    publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.Enumeration<
+      ['squad_sale', 'plan_charge', 'payout', 'adjustment', 'ai_pack']
+    > &
+      Schema.Attribute.Required;
+    ref: Schema.Attribute.String;
+    shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
+    status: Schema.Attribute.Enumeration<['posted', 'pending', 'cancelled']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'posted'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiCategoryCategory extends Struct.CollectionTypeSchema {
   collectionName: 'categories';
   info: {
@@ -1793,6 +1841,7 @@ declare module '@strapi/strapi' {
       'api::sms-template.sms-template': ApiSmsTemplateSmsTemplate;
       'api::support-ticket.support-ticket': ApiSupportTicketSupportTicket;
       'api::university.university': ApiUniversityUniversity;
+      'api::wallet-entry.wallet-entry': ApiWalletEntryWalletEntry;
       'plugin::content-releases.release': PluginContentReleasesRelease;
       'plugin::content-releases.release-action': PluginContentReleasesReleaseAction;
       'plugin::i18n.locale': PluginI18NLocale;

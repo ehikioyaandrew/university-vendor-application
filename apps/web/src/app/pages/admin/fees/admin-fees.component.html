@@ -91,3 +91,44 @@
     </p-table>
   </p-card>
 }
+
+<section class="payouts">
+  <h2>Vendor payout requests</h2>
+  <p class="muted">Mark paid after you transfer to the stall bank. Cancelling unlocks the wallet again.</p>
+  @if (!payouts.length) {
+    <p class="muted">No pending withdraw requests.</p>
+  } @else {
+    <div class="payout-list">
+      @for (row of payouts; track row.documentId) {
+        <article class="payout-row">
+          <div>
+            <strong>{{ row.shop?.name || 'Stall' }} · ₦{{ row.amount | number }}</strong>
+            <p>
+              {{ row.shop?.bankName || '—' }} · {{ row.shop?.accountName || '—' }} ·
+              {{ row.shop?.accountNumber || '—' }}
+              @if (row.createdAt) {
+                · {{ row.createdAt | date: 'medium' }}
+              }
+            </p>
+          </div>
+          <div class="actions">
+            <p-button
+              label="Mark paid"
+              size="small"
+              [loading]="payoutBusy === row.documentId"
+              (onClick)="settle(row.documentId, 'paid')"
+            />
+            <p-button
+              label="Cancel"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              [loading]="payoutBusy === row.documentId"
+              (onClick)="settle(row.documentId, 'cancelled')"
+            />
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>

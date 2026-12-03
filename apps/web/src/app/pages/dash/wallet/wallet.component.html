@@ -1,0 +1,134 @@
+<div class="wallet">
+  <header class="head">
+    <div>
+      <p class="eyebrow">Stall money</p>
+      <h1>Wallet</h1>
+      <p class="lede">
+        Squad settlements land here. Plan renew keeps a reserve so you don’t empty the till.
+      </p>
+    </div>
+    <a class="link" routerLink="/dashboard/settings">Bank &amp; plan settings</a>
+  </header>
+
+  @if (error) {
+    <p-message severity="error" [text]="error" />
+  }
+
+  @if (!wallet) {
+    <p class="muted">Opening your wallet…</p>
+  } @else {
+    <div class="metrics">
+      <article class="metric hero">
+        <span>Available to withdraw</span>
+        <strong>₦{{ wallet.available | number }}</strong>
+        <p>After plan reserve + pending payouts</p>
+      </article>
+      <article class="metric">
+        <span>Wallet balance</span>
+        <strong>₦{{ wallet.balance | number }}</strong>
+        <p>Credits minus posted debits</p>
+      </article>
+      <article class="metric reserve">
+        <span>Reserved for plan</span>
+        <strong>₦{{ wallet.reservedForPlan | number }}</strong>
+        <p>
+          @if (wallet.reservedForPlan > 0) {
+            Next {{ wallet.subscriptionPlan || 'monthly' }} renewal stays parked
+          } @else {
+            No paid plan reserve right now
+          }
+        </p>
+      </article>
+      <article class="metric">
+        <span>Pending payouts</span>
+        <strong>₦{{ wallet.pendingPayouts | number }}</strong>
+        <p>Waiting on Oja to send</p>
+      </article>
+    </div>
+
+    @if (!wallet.bankReady) {
+      <p-message
+        severity="warn"
+        text="Add bank name, account name, and account number in Settings before you can withdraw."
+      />
+    }
+
+    <section class="panel">
+      <h2>Request payout</h2>
+      <p class="muted">
+        Sends a request to Oja. Money goes to
+        {{ wallet.bankReady ? (wallet.bankName + ' · ' + wallet.accountNumber) : 'your stall bank account' }}.
+      </p>
+      <div class="form-row">
+        <label>
+          Amount (₦)
+          <p-inputNumber
+            [(ngModel)]="amount"
+            [min]="1000"
+            [max]="wallet.available"
+            [useGrouping]="true"
+            inputStyleClass="amount-input"
+          />
+        </label>
+        <label class="grow">
+          Note (optional)
+          <input pInputText [(ngModel)]="note" placeholder="e.g. Weekend settlement" />
+        </label>
+        <p-button
+          label="Request withdraw"
+          icon="pi pi-send"
+          [loading]="busy"
+          [disabled]="!wallet.bankReady || wallet.available < 1000"
+          (onClick)="withdraw()"
+        />
+      </div>
+    </section>
+
+    @if (wallet.reservedForPlan > 0 && wallet.balance >= wallet.reservedForPlan) {
+      <section class="panel soft">
+        <h2>Pay stall plan from wallet</h2>
+        <p class="muted">
+          Debit ₦{{ wallet.reservedForPlan | number }} for your
+          {{ wallet.subscriptionPlan || 'monthly' }} plan without opening Squad again.
+        </p>
+        <p-button
+          label="Pay plan from wallet"
+          icon="pi pi-check"
+          severity="secondary"
+          [outlined]="true"
+          [loading]="busy"
+          (onClick)="payPlan()"
+        />
+      </section>
+    }
+
+    <section class="panel">
+      <h2>Ledger</h2>
+      @if (!wallet.entries.length) {
+        <p class="muted">No wallet lines yet. Squad-paid orders will credit seller net here.</p>
+      } @else {
+        <div class="ledger">
+          @for (row of wallet.entries; track row.documentId) {
+            <article class="row">
+              <div>
+                <strong>{{ reasonLabel(row.reason) }}</strong>
+                <p>
+                  {{ row.note || row.orderCode || row.ref || '—' }}
+                  @if (row.createdAt) {
+                    · {{ row.createdAt | date: 'medium' }}
+                  }
+                </p>
+              </div>
+              <div class="aside">
+                <p-tag [value]="row.status" [severity]="statusTone(row.status)" />
+                <b [class.credit]="row.direction === 'credit'" [class.debit]="row.direction === 'debit'">
+                  {{ row.direction === 'credit' ? '+' : '−' }}₦{{ row.amount | number }}
+                </b>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>

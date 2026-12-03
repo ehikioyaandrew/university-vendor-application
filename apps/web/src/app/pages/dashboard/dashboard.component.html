@@ -43,7 +43,7 @@
           routerLinkActive="bg-[rgba(255,106,0,0.18)] text-[#ffd7b8] shadow-[inset_0_0_0_1px_rgba(255,106,0,0.35)]"
           [routerLinkActiveOptions]="{ exact: true }"
         >
-          <i class="pi pi-wallet w-[18px] text-center text-sm opacity-90"></i>
+          <i class="pi pi-chart-bar w-[18px] text-center text-sm opacity-90"></i>
           <span class="truncate">Sales</span>
         </a>
         <a
@@ -66,6 +66,14 @@
               {{ stall.openOrderCount }}
             </em>
           }
+        </a>
+        <a
+          class="grid min-h-11 w-full max-w-full grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-bold leading-snug text-[#c9ced8] transition-[background,color,box-shadow] duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none max-md:inline-flex max-md:w-auto max-md:min-w-max max-md:max-w-none max-md:whitespace-nowrap"
+          routerLink="/dashboard/wallet"
+          routerLinkActive="bg-[rgba(255,106,0,0.18)] text-[#ffd7b8] shadow-[inset_0_0_0_1px_rgba(255,106,0,0.35)]"
+        >
+          <i class="pi pi-wallet w-[18px] text-center text-sm opacity-90"></i>
+          <span class="truncate">Wallet</span>
         </a>
         <a
           class="grid min-h-11 w-full max-w-full grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-bold leading-snug text-[#c9ced8] transition-[background,color,box-shadow] duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none max-md:inline-flex max-md:w-auto max-md:min-w-max max-md:max-w-none max-md:whitespace-nowrap"

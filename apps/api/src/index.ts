@@ -80,6 +80,9 @@ const sellerActions = [
   'api::shop.shop.paySubscription',
   'api::shop.shop.verifySubscription',
   'api::shop.shop.uploadMedia',
+  'api::wallet-entry.wallet-entry.mine',
+  'api::wallet-entry.wallet-entry.requestWithdraw',
+  'api::wallet-entry.wallet-entry.payPlanFromWallet',
   'api::ai-job.ai-job.draftListing',
   'api::ai-job.ai-job.submitFeedback',
   'api::product.product.create',
@@ -118,6 +121,8 @@ const sellerActions = [
 const ojaAdminActions = [
   'api::ops.ops.overview',
   'api::ops.ops.shopsMoney',
+  'api::wallet-entry.wallet-entry.adminPending',
+  'api::wallet-entry.wallet-entry.adminSettle',
   'api::ops.ops.setShopStatus',
   'api::ops.ops.setSubscription',
   'api::ops.ops.sendReminder',

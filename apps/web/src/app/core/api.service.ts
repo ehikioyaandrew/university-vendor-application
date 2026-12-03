@@ -11,11 +11,13 @@ import {
   AiJob,
   AuditLogRow,
   SupportTicket,
+  AdminPayoutRequest,
   AuthResponse,
   AuthUser,
   Cart,
   Category,
   SocialStatus,
+  StallWallet,
   HomepageSlide,
   FeeLedger,
   HomepageShelf,
@@ -597,6 +599,42 @@ export class ApiService {
     return this.http.get<{ data: Shop | null }>(`${this.base}/api/shops/mine`, {
       headers: this.auth(token),
     });
+  }
+
+  stallWallet(token: string) {
+    return this.http.get<{ data: StallWallet }>(`${this.base}/api/shops/mine/wallet`, {
+      headers: this.auth(token),
+    });
+  }
+
+  requestWalletWithdraw(token: string, input: { amount: number; note?: string }) {
+    return this.http.post<{ data: StallWallet }>(
+      `${this.base}/api/shops/mine/wallet/withdraw`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  payPlanFromWallet(token: string, plan?: 'monthly' | 'yearly') {
+    return this.http.post<{ data: StallWallet; meta?: { amount?: number; plan?: string } }>(
+      `${this.base}/api/shops/mine/wallet/pay-plan`,
+      { data: plan ? { plan } : {} },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminWalletPayouts(token: string) {
+    return this.http.get<{ data: AdminPayoutRequest[] }>(`${this.base}/api/admin/wallet/payouts`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminSettleWalletPayout(token: string, id: string, decision: 'paid' | 'cancelled') {
+    return this.http.post(
+      `${this.base}/api/admin/wallet/payouts/${id}/settle`,
+      { data: { decision } },
+      { headers: this.auth(token) },
+    );
   }
 
   addProduct(

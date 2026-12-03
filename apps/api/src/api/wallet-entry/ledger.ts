@@ -1,0 +1,219 @@
+import type { Core } from '@strapi/strapi';
+import { amountForPlan, normalizePaidPlan, type PaidPlan } from '../shop/subscription';
+
+export type WalletReason = 'squad_sale' | 'plan_charge' | 'payout' | 'adjustment' | 'ai_pack';
+
+type ShopRow = {
+  documentId: string;
+  id?: number;
+  name?: string | null;
+  subscriptionPlan?: string | null;
+  subscriptionStatus?: string | null;
+  bankName?: string | null;
+  accountName?: string | null;
+  accountNumber?: string | null;
+};
+
+function money(n: unknown) {
+  return Math.max(0, Math.round(Number(n) || 0));
+}
+
+export async function listEntries(strapi: Core.Strapi, shopDocumentId: string, limit = 40) {
+  return strapi.documents('api::wallet-entry.wallet-entry').findMany({
+    filters: { shop: { documentId: shopDocumentId } },
+    sort: 'createdAt:desc',
+    limit,
+    populate: { order: true },
+  });
+}
+
+export async function walletTotals(strapi: Core.Strapi, shopDocumentId: string) {
+  const rows = await strapi.documents('api::wallet-entry.wallet-entry').findMany({
+    filters: { shop: { documentId: shopDocumentId } },
+    limit: 5000,
+  });
+  let credits = 0;
+  let debitsPosted = 0;
+  let pendingPayouts = 0;
+  for (const row of rows as any[]) {
+    const amount = money(row.amount);
+    if (row.status === 'cancelled') continue;
+    if (row.direction === 'credit' && row.status === 'posted') credits += amount;
+    if (row.direction === 'debit' && row.status === 'posted') debitsPosted += amount;
+    if (row.direction === 'debit' && row.reason === 'payout' && row.status === 'pending') {
+      pendingPayouts += amount;
+    }
+  }
+  const balance = Math.max(0, credits - debitsPosted - pendingPayouts);
+  return { credits, debitsPosted, pendingPayouts, balance, entryCount: rows.length };
+}
+
+export async function planReserveNaira(strapi: Core.Strapi, shop: ShopRow) {
+  const plan = shop.subscriptionPlan;
+  if (plan !== 'monthly' && plan !== 'yearly') return 0;
+  if (shop.subscriptionStatus === 'waived') return 0;
+  // Keep next plan amount parked so auto-renew / renew-soon stalls don't empty the till.
+  if (
+    shop.subscriptionStatus === 'active' ||
+    shop.subscriptionStatus === 'grace' ||
+    shop.subscriptionStatus === 'expired'
+  ) {
+    return amountForPlan(strapi, normalizePaidPlan(plan) as PaidPlan);
+  }
+  return 0;
+}
+
+export async function walletSummary(strapi: Core.Strapi, shop: ShopRow) {
+  const totals = await walletTotals(strapi, shop.documentId);
+  const reservedForPlan = await planReserveNaira(strapi, shop);
+  const available = Math.max(0, totals.balance - reservedForPlan);
+  const entries = await listEntries(strapi, shop.documentId, 30);
+  const bankReady = !!(shop.bankName && shop.accountName && shop.accountNumber);
+  return {
+    balance: totals.balance,
+    available,
+    reservedForPlan,
+    pendingPayouts: totals.pendingPayouts,
+    credits: totals.credits,
+    bankReady,
+    bankName: shop.bankName || null,
+    accountName: shop.accountName || null,
+    accountNumber: shop.accountNumber || null,
+    subscriptionPlan: shop.subscriptionPlan || null,
+    subscriptionStatus: shop.subscriptionStatus || null,
+    entries: entries.map((row: any) => ({
+      documentId: row.documentId,
+      direction: row.direction,
+      reason: row.reason,
+      amount: money(row.amount),
+      status: row.status,
+      ref: row.ref || null,
+      note: row.note || null,
+      createdAt: row.createdAt,
+      orderCode: row.order?.code || null,
+    })),
+  };
+}
+
+export async function creditSquadSale(
+  strapi: Core.Strapi,
+  input: {
+    shopDocumentId: string;
+    orderDocumentId: string;
+    sellerNet: number;
+    orderCode?: string | null;
+    squadRef?: string | null;
+  },
+) {
+  const net = money(input.sellerNet);
+  if (net <= 0 || !input.shopDocumentId) return null;
+
+  const existing = await strapi.documents('api::wallet-entry.wallet-entry').findMany({
+    filters: {
+      shop: { documentId: input.shopDocumentId },
+      reason: 'squad_sale',
+      ref: input.orderDocumentId,
+      status: 'posted',
+    },
+    limit: 1,
+  });
+  if (existing[0]) return existing[0];
+
+  return strapi.documents('api::wallet-entry.wallet-entry').create({
+    data: {
+      direction: 'credit',
+      reason: 'squad_sale',
+      amount: net,
+      status: 'posted',
+      ref: input.orderDocumentId,
+      note: `Squad sale${input.orderCode ? ` · ${input.orderCode}` : ''}${input.squadRef ? ` · ${input.squadRef}` : ''}`,
+      shop: input.shopDocumentId,
+      order: input.orderDocumentId,
+    },
+  });
+}
+
+export async function requestPayout(
+  strapi: Core.Strapi,
+  shop: ShopRow,
+  amountRaw: number,
+  note?: string,
+) {
+  const amount = money(amountRaw);
+  if (amount < 1000) throw new Error('Minimum withdraw is ₦1,000');
+  if (!shop.bankName || !shop.accountName || !shop.accountNumber) {
+    throw new Error('Add bank details in Settings before requesting a payout');
+  }
+
+  const summary = await walletSummary(strapi, shop);
+  if (amount > summary.available) {
+    throw new Error(
+      summary.reservedForPlan > 0
+        ? `Only ₦${summary.available.toLocaleString('en-NG')} available — ₦${summary.reservedForPlan.toLocaleString('en-NG')} stays reserved for your stall plan`
+        : `Only ₦${summary.available.toLocaleString('en-NG')} available to withdraw`,
+    );
+  }
+
+  return strapi.documents('api::wallet-entry.wallet-entry').create({
+    data: {
+      direction: 'debit',
+      reason: 'payout',
+      amount,
+      status: 'pending',
+      ref: `payout-${Date.now().toString(36)}`,
+      note:
+        note?.trim() ||
+        `Payout request → ${shop.bankName} · ${shop.accountName} · ${shop.accountNumber}`,
+      shop: shop.documentId,
+    },
+  });
+}
+
+/** Debit wallet for stall plan when paying from balance (optional path). */
+export async function chargePlanFromWallet(
+  strapi: Core.Strapi,
+  shop: ShopRow,
+  plan: PaidPlan,
+  amount: number,
+) {
+  const pay = money(amount);
+  if (pay <= 0) throw new Error('Invalid plan amount');
+  const totals = await walletTotals(strapi, shop.documentId);
+  if (pay > totals.balance) throw new Error('Wallet balance is too low for this plan');
+
+  return strapi.documents('api::wallet-entry.wallet-entry').create({
+    data: {
+      direction: 'debit',
+      reason: 'plan_charge',
+      amount: pay,
+      status: 'posted',
+      ref: `plan-${plan}-${Date.now().toString(36)}`,
+      note: `Stall ${plan} plan charged from wallet`,
+      shop: shop.documentId,
+    },
+  });
+}
+
+export async function settlePayout(
+  strapi: Core.Strapi,
+  entryDocumentId: string,
+  decision: 'paid' | 'cancelled',
+) {
+  const row = await strapi.documents('api::wallet-entry.wallet-entry').findOne({
+    documentId: entryDocumentId,
+    populate: { shop: true },
+  });
+  if (!row || row.reason !== 'payout' || row.status !== 'pending') {
+    throw new Error('Payout request not found or already settled');
+  }
+  return strapi.documents('api::wallet-entry.wallet-entry').update({
+    documentId: entryDocumentId,
+    data: {
+      status: decision === 'paid' ? 'posted' : 'cancelled',
+      note:
+        decision === 'paid'
+          ? `${row.note || 'Payout'} · marked paid by Oja`
+          : `${row.note || 'Payout'} · cancelled by Oja`,
+    },
+  });
+}
