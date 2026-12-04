@@ -75,6 +75,9 @@ async function markOrderSquadPaid(
       kind: 'new_order',
       title: 'Order paid',
       body: `${order.buyerName || 'Buyer'} paid ₦${Number(order.amount).toLocaleString('en-NG')} · ${label} — start preparing`,
+      buyerName: order.buyerName || 'Buyer',
+      amountNaira: Number(order.amount) || 0,
+      orderCode: label,
     });
   }
   emitOrderPulse({
@@ -353,6 +356,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         kind: 'new_order',
         title: 'New order',
         body: `${user.displayName || user.username} ordered ₦${amount.toLocaleString('en-NG')} · ${quantity} item(s) · ${order.code || 'new'}`,
+        buyerName: user.displayName || user.username || 'Buyer',
+        amountNaira: amount,
+        orderCode: order.code || 'new',
       });
       await autoOrderDeskJob(strapi, {
         shopId,
@@ -546,6 +552,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           kind: 'new_order',
           title: 'New order',
           body: `${user.displayName || user.username} ordered ₦${amount.toLocaleString('en-NG')} · ${quantity} item(s) · ${order.code || 'new'}`,
+          buyerName: user.displayName || user.username || 'Buyer',
+          amountNaira: amount,
+          orderCode: order.code || 'new',
         });
         await autoOrderDeskJob(strapi, {
           shopId,

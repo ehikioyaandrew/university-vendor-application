@@ -101,6 +101,22 @@
         placeholder="Meta permanent / system-user token"
       />
     </app-field>
+    <app-field label="New-order template name">
+      <input
+        pInputText
+        name="waOrderTpl"
+        [(ngModel)]="settings.whatsappOrderTemplate"
+        placeholder="oja_new_order"
+      />
+    </app-field>
+    <app-field label="Template language">
+      <input pInputText name="waLang" [(ngModel)]="settings.whatsappTemplateLanguage" placeholder="en" />
+    </app-field>
+    <p class="fee-note">
+      Meta must approve template <strong>oja_new_order</strong> (utility). Body must be exactly:
+      <code>{{ orderTemplateBody }}</code>
+      Then paid/new orders WhatsApp the stall owner’s phone automatically.
+    </p>
 
     <div class="hint">
       <p><strong>Squad webhook</strong>: <code>https://YOUR-API-HOST{{ settings.squadWebhookHint }}</code></p>
@@ -136,7 +152,7 @@
       label="Send test"
       icon="pi pi-send"
       [loading]="testingWa"
-      [disabled]="!settings?.whatsappEnabled"
+      [disabled]="!settings.whatsappEnabled"
       (onClick)="testWhatsApp()"
     />
   </div>

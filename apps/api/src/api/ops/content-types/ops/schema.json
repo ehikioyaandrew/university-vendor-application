@@ -31,6 +31,8 @@
     "whatsappPhoneNumberId": { "type": "string" },
     "whatsappAccessToken": { "type": "text", "private": true },
     "whatsappBusinessAccountId": { "type": "string" },
-    "whatsappVerifyToken": { "type": "string" }
+    "whatsappVerifyToken": { "type": "string" },
+    "whatsappOrderTemplate": { "type": "string", "default": "oja_new_order" },
+    "whatsappTemplateLanguage": { "type": "string", "default": "en" }
   }
 }

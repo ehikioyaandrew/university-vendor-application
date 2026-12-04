@@ -96,6 +96,8 @@ export interface SquadSettings {
   whatsappPhoneNumberId: string;
   whatsappBusinessAccountId: string;
   whatsappVerifyToken: string;
+  whatsappOrderTemplate: string;
+  whatsappTemplateLanguage: string;
   whatsappWebhookHint: string;
   hasWhatsappToken: boolean;
 }

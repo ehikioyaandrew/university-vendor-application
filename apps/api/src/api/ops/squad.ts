@@ -256,6 +256,8 @@ export function publicSettings(ops: {
   whatsappAccessToken?: string | null;
   whatsappBusinessAccountId?: string | null;
   whatsappVerifyToken?: string | null;
+  whatsappOrderTemplate?: string | null;
+  whatsappTemplateLanguage?: string | null;
 } | null) {
   return {
     squadEnabled: !!ops?.squadEnabled,
@@ -276,6 +278,8 @@ export function publicSettings(ops: {
     whatsappPhoneNumberId: ops?.whatsappPhoneNumberId || '',
     whatsappBusinessAccountId: ops?.whatsappBusinessAccountId || '',
     whatsappVerifyToken: ops?.whatsappVerifyToken || '',
+    whatsappOrderTemplate: ops?.whatsappOrderTemplate || 'oja_new_order',
+    whatsappTemplateLanguage: ops?.whatsappTemplateLanguage || 'en',
     whatsappWebhookHint: '/api/whatsapp/webhook',
     hasWhatsappToken: !!ops?.whatsappAccessToken,
   };

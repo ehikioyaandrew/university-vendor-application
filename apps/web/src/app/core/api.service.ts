@@ -289,6 +289,8 @@ export class ApiService {
       whatsappBusinessAccountId?: string;
       whatsappVerifyToken?: string;
       whatsappAccessToken?: string;
+      whatsappOrderTemplate?: string;
+      whatsappTemplateLanguage?: string;
     },
   ) {
     return this.http.put<{ data: SquadSettings }>(

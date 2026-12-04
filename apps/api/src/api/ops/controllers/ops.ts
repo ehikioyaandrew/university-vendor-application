@@ -454,6 +454,12 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (typeof body.whatsappAccessToken === 'string' && body.whatsappAccessToken.trim()) {
       data.whatsappAccessToken = body.whatsappAccessToken.trim();
     }
+    if (typeof body.whatsappOrderTemplate === 'string') {
+      data.whatsappOrderTemplate = body.whatsappOrderTemplate.trim() || 'oja_new_order';
+    }
+    if (typeof body.whatsappTemplateLanguage === 'string') {
+      data.whatsappTemplateLanguage = body.whatsappTemplateLanguage.trim() || 'en';
+    }
     data.squadWebhookHint = '/api/payments/squad/webhook';
 
     const updated = await strapi.documents('api::ops.ops').update({

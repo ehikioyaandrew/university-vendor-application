@@ -44,6 +44,8 @@ export class AdminSettingsComponent {
     { id: 'sandbox' as const, label: 'Sandbox' },
     { id: 'live' as const, label: 'Live' },
   ];
+  readonly orderTemplateBody =
+    'Hi {{1}}, new Oja order for {{2}}: {{3}} paid ₦{{4}}. Code {{5}}. Open Oja to prepare.';
 
   constructor() {
     this.load();
@@ -80,6 +82,8 @@ export class AdminSettingsComponent {
         whatsappPhoneNumberId: this.settings.whatsappPhoneNumberId,
         whatsappBusinessAccountId: this.settings.whatsappBusinessAccountId,
         whatsappVerifyToken: this.settings.whatsappVerifyToken,
+        whatsappOrderTemplate: this.settings.whatsappOrderTemplate,
+        whatsappTemplateLanguage: this.settings.whatsappTemplateLanguage,
         ...(this.secretKey.trim() ? { squadSecretKey: this.secretKey.trim() } : {}),
         ...(this.whatsappToken.trim() ? { whatsappAccessToken: this.whatsappToken.trim() } : {}),
       })
