@@ -1,46 +1,6 @@
 import type { Core } from '@strapi/strapi';
 import { initRealtime } from './realtime/socket';
 
-const universities = [
-  {
-    name: 'University of Ibadan',
-    slug: 'university-of-ibadan',
-    location: 'Ibadan, Oyo State',
-    latitude: 7.4443,
-    longitude: 3.8995,
-  },
-  {
-    name: 'University of Lagos',
-    slug: 'unilag',
-    location: 'Akoka, Lagos',
-    latitude: 6.5158,
-    longitude: 3.3898,
-  },
-  {
-    name: 'Babcock University',
-    slug: 'babcock',
-    location: 'Ilishan-Remo, Ogun State',
-    latitude: 6.889,
-    longitude: 3.7103,
-  },
-  {
-    name: 'University of Port Harcourt',
-    slug: 'uniport',
-    location: 'Choba, Port Harcourt',
-    latitude: 4.9077,
-    longitude: 6.9203,
-  },
-];
-
-const categories = [
-  { name: 'Food', slug: 'food' },
-  { name: 'Drinks', slug: 'drinks' },
-  { name: 'Fashion', slug: 'fashion' },
-  { name: 'Beauty', slug: 'beauty' },
-  { name: 'Gadgets', slug: 'gadgets' },
-  { name: 'Print', slug: 'print' },
-];
-
 const publicActions = [
   'api::university.university.find',
   'api::university.university.findOne',
@@ -253,53 +213,7 @@ export default {
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     initRealtime(strapi);
 
-    // Ensure seed campuses exist (create missing; backfill location when empty).
-    // Admin-added campuses like Elizade stay untouched.
-    const existing = await strapi.documents('api::university.university').findMany({ limit: 200 });
-    for (const university of universities) {
-      const hit = existing.find((row) => {
-        const slug = String(row.slug || '').toLowerCase();
-        const name = String(row.name || '').toLowerCase();
-        return (
-          slug === university.slug ||
-          name === university.name.toLowerCase() ||
-          slug.includes(university.slug) ||
-          name.includes(university.name.toLowerCase())
-        );
-      });
-      if (!hit?.documentId) {
-        await strapi.documents('api::university.university').create({
-          data: university,
-        });
-        continue;
-      }
-      const row = hit as typeof hit & {
-        location?: string | null;
-        latitude?: number | null;
-        longitude?: number | null;
-      };
-      const missingLocation = !String(row.location || '').trim();
-      const missingCoords = row.latitude == null || row.longitude == null;
-      if (!missingLocation && !missingCoords) continue;
-      await strapi.documents('api::university.university').update({
-        documentId: hit.documentId,
-        data: {
-          location: university.location,
-          latitude: university.latitude,
-          longitude: university.longitude,
-        } as any,
-      });
-    }
-
-    const listed = await strapi.documents('api::category.category').findMany({ limit: 200 });
-    for (const category of categories) {
-      const hit = listed.find(
-        (row) => row.slug === category.slug || row.name?.toLowerCase() === category.name.toLowerCase(),
-      );
-      if (!hit) {
-        await strapi.documents('api::category.category').create({ data: category });
-      }
-    }
+    // Campuses and categories are admin-managed only — no hardcoded seeds.
 
     const slideCount = await strapi.documents('api::homepage-slide.homepage-slide').findMany({ limit: 1 });
     if (slideCount.length === 0) {
