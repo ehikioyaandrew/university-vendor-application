@@ -310,9 +310,8 @@ export default {
     }
 
     // /ops (Angular) uses users-permissions admin@oja.local — NOT Strapi panel /admin.
-    // Avoid the literal "adminsecret": CloudFront/WAF on staging returns the SPA HTML for that body.
     const adminEmail = 'admin@oja.local';
-    const adminPassword = process.env.OJA_ADMIN_PASSWORD || 'oja-ops-unlock';
+    const adminPassword = process.env.OJA_ADMIN_PASSWORD || 'OjaRoom2026';
     const existingAdmin = await strapi.db.query('plugin::users-permissions.user').findOne({
       where: { email: adminEmail },
       populate: ['role'],
@@ -338,7 +337,7 @@ export default {
       if (ojaAdmin && existingAdmin.role?.id !== ojaAdmin.id) patch.role = ojaAdmin.id;
       await strapi.plugin('users-permissions').service('user').edit(existingAdmin.id, patch);
       strapi.log.info(
-        `Synced ops admin admin@oja.local password (${process.env.OJA_ADMIN_PASSWORD ? 'from OJA_ADMIN_PASSWORD' : 'default oja-ops-unlock'})`,
+        `Synced ops admin admin@oja.local password (${process.env.OJA_ADMIN_PASSWORD ? 'from OJA_ADMIN_PASSWORD' : 'default OjaRoom2026'})`,
       );
     }
   },
