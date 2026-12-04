@@ -1,7 +1,29 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import { MediaAsset } from './media';
+
+/** Nigeria phones → prefer 11 digits starting with 0. */
+function normalizeNgPhone(raw: string) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('0')) return digits;
+  if (digits.length === 13 && digits.startsWith('234')) return `0${digits.slice(3)}`;
+  if (digits.length === 10) return `0${digits}`;
+  return digits;
+}
+
+function sellerAuthIdentifiers(phone: string) {
+  const normalized = normalizeNgPhone(phone);
+  const bare = normalized.startsWith('0') ? normalized.slice(1) : normalized;
+  return [
+    `${normalized}@sellers.oja.local`,
+    `${bare}@sellers.oja.local`,
+    `oja${normalized}`,
+    `oja${bare}`,
+  ].filter((v, i, all) => v && all.indexOf(v) === i);
+}
 import {
   Address,
   AdminNotification,
@@ -47,7 +69,9 @@ export class ApiService {
   }
 
   categories() {
-    return this.http.get<ListResponse<Category>>(`${this.base}/api/categories`);
+    return this.http.get<ListResponse<Category>>(
+      `${this.base}/api/categories?populate[image]=true&sort=name:asc`,
+    );
   }
 
   products(opts?: { universityId?: string; categoryId?: string; q?: string }) {
@@ -62,9 +86,24 @@ export class ApiService {
   }
 
   product(documentId: string) {
-    return this.http.get<{ data: Product }>(
-      `${this.base}/api/products/${documentId}?populate[image]=true&populate[category]=true&populate[shop][populate]=university`,
-    );
+    const withGallery = new URLSearchParams();
+    withGallery.set('populate[image]', 'true');
+    withGallery.set('populate[gallery]', 'true');
+    withGallery.set('populate[category]', 'true');
+    withGallery.set('populate[shop][populate]', 'university');
+
+    const basic = new URLSearchParams();
+    basic.set('populate[image]', 'true');
+    basic.set('populate[category]', 'true');
+    basic.set('populate[shop][populate]', 'university');
+
+    return this.http
+      .get<{ data: Product }>(`${this.base}/api/products/${documentId}?${withGallery.toString()}`)
+      .pipe(
+        catchError(() =>
+          this.http.get<{ data: Product }>(`${this.base}/api/products/${documentId}?${basic.toString()}`),
+        ),
+      );
   }
 
   shops(opts?: { universityId?: string }) {
@@ -94,7 +133,7 @@ export class ApiService {
   }
 
   register(input: { phone: string; password: string; name: string }) {
-    const digits = input.phone.replace(/\D/g, '');
+    const digits = normalizeNgPhone(input.phone);
     return this.http.post<AuthResponse>(`${this.base}/api/auth/local/register`, {
       username: `oja${digits}`,
       email: `${digits}@sellers.oja.local`,
@@ -103,11 +142,39 @@ export class ApiService {
   }
 
   login(input: { phone: string; password: string }) {
-    const digits = input.phone.replace(/\D/g, '');
-    return this.http.post<AuthResponse>(`${this.base}/api/auth/local`, {
-      identifier: `${digits}@sellers.oja.local`,
-      password: input.password,
-    });
+    const phone = normalizeNgPhone(input.phone);
+    const password = input.password;
+    // Prefer dedicated seller login when API has it; fall back to Strapi local + phone variants.
+    return this.http
+      .post<AuthResponse>(`${this.base}/api/auth/seller/login`, { phone, password })
+      .pipe(
+        catchError((err) => {
+          const status = err?.status;
+          // Older API builds won't have /auth/seller/login yet.
+          if (status !== 404 && status !== 405) {
+            return throwError(() => err);
+          }
+          return this.loginSellerLocal(phone, password);
+        }),
+      );
+  }
+
+  private loginSellerLocal(phone: string, password: string): Observable<AuthResponse> {
+    const identifiers = sellerAuthIdentifiers(phone);
+    const attempt = (index: number): Observable<AuthResponse> => {
+      if (index >= identifiers.length) {
+        return throwError(() => ({
+          error: { error: { message: 'No seller account for that phone. Sign up as a stall first.' } },
+        }));
+      }
+      return this.http
+        .post<AuthResponse>(`${this.base}/api/auth/local`, {
+          identifier: identifiers[index],
+          password,
+        })
+        .pipe(catchError(() => attempt(index + 1)));
+    };
+    return attempt(0);
   }
 
   loginAdmin(input: { email: string; password: string }) {
@@ -212,7 +279,10 @@ export class ApiService {
     });
   }
 
-  adminSaveCategory(token: string, input: { documentId?: string; name: string; slug?: string }) {
+  adminSaveCategory(
+    token: string,
+    input: { documentId?: string; name: string; slug?: string; blurb?: string; image?: number },
+  ) {
     return this.http.post<{ data: Category }>(
       `${this.base}/api/admin/categories`,
       { data: input },
@@ -654,6 +724,7 @@ export class ApiService {
     input: {
       name: string;
       price: number;
+      compareAtPrice?: number | null;
       category: string;
       description?: string;
       unit?: string;
@@ -661,6 +732,7 @@ export class ApiService {
       stock?: number | null;
       lowStockAt?: number | null;
       image?: number;
+      gallery?: number[];
     },
   ) {
     return this.http.post(`${this.base}/api/products`, { data: input }, { headers: this.auth(token) });
@@ -672,6 +744,7 @@ export class ApiService {
     input: {
       name?: string;
       price?: number;
+      compareAtPrice?: number | null;
       category?: string;
       description?: string;
       unit?: string;
@@ -680,6 +753,7 @@ export class ApiService {
       stock?: number | null;
       lowStockAt?: number | null;
       image?: number;
+      gallery?: number[];
     },
   ) {
     return this.http.put(`${this.base}/api/products/${productId}`, { data: input }, { headers: this.auth(token) });

@@ -104,6 +104,22 @@ async function cartRows(strapi: Core.Strapi, userId: number) {
   });
 }
 
+/** Drop cart lines for products already ordered (Buy now must not leave them in cart). */
+async function removeOrderedFromCart(strapi: Core.Strapi, userId: number, productIds: string[]) {
+  const ids = [...new Set(productIds.map((id) => String(id || '').trim()).filter(Boolean))];
+  if (!ids.length) return;
+  const rows = await strapi.documents('api::cart-item.cart-item').findMany({
+    filters: {
+      customer: { id: userId },
+      product: { documentId: { $in: ids } },
+    },
+    limit: 100,
+  });
+  for (const row of rows) {
+    await strapi.documents('api::cart-item.cart-item').delete({ documentId: row.documentId });
+  }
+}
+
 async function cartPayload(strapi: Core.Strapi, rows: any[]) {
   const items = rows.map((row) => ({
     documentId: row.documentId,
@@ -137,11 +153,11 @@ async function cartPayload(strapi: Core.Strapi, rows: any[]) {
 const orderPopulate = {
   receipt: true,
   buyerAvatar: true,
-  product: true,
+  product: { populate: { image: true } },
   shop: true,
   customer: { populate: { avatar: true } },
   address: true,
-  items: { populate: { product: true } },
+  items: { populate: { product: { populate: { image: true } } } },
 } as any;
 
 async function buyerAvatarId(strapi: any, userId: number | string) {
@@ -324,6 +340,13 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           },
         });
       }
+
+      // Buy now / direct place must clear matching cart lines so checkout can't double-order.
+      await removeOrderedFromCart(
+        strapi,
+        user.id,
+        lines.map((line) => line.productId),
+      );
 
       await notifyShop(strapi, {
         shopId,
@@ -715,7 +738,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       return ctx.badRequest('This order is already paid');
     }
     const body = ctx.request.body?.data ?? {};
-    const email = String(body.email || user.email || '').trim();
+    const email = String(body.email || order.buyerEmail || user.email || '')
+      .trim()
+      .toLowerCase();
     if (!email || email.endsWith('@oja.local')) {
       return ctx.badRequest('Enter a real email for the Squad receipt');
     }

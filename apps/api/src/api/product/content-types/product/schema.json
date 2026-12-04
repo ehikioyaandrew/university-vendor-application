@@ -10,6 +10,7 @@
   "attributes": {
     "name": { "type": "string", "required": true },
     "price": { "type": "integer", "required": true, "min": 0 },
+    "compareAtPrice": { "type": "integer", "min": 0 },
     "soldOut": { "type": "boolean", "default": false },
     "stock": { "type": "integer", "min": 0 },
     "lowStockAt": { "type": "integer", "min": 0, "default": 3 },
@@ -19,6 +20,12 @@
     "image": {
       "type": "media",
       "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "gallery": {
+      "type": "media",
+      "multiple": true,
       "required": false,
       "allowedTypes": ["images"]
     },

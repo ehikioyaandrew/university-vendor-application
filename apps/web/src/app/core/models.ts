@@ -246,6 +246,8 @@ export interface Category {
   documentId: string;
   name: string;
   slug: string;
+  blurb?: string | null;
+  image?: MediaAsset | null;
 }
 
 export interface HomepageSlide {
@@ -266,10 +268,16 @@ export interface ProductDetail {
   value: string;
 }
 
+export interface ProductRating {
+  average: number;
+  count: number;
+}
+
 export interface Product {
   documentId: string;
   name: string;
   price: number;
+  compareAtPrice?: number | null;
   soldOut: boolean;
   stock?: number | null;
   lowStockAt?: number | null;
@@ -277,8 +285,11 @@ export interface Product {
   unit?: string | null;
   details?: ProductDetail[] | null;
   image?: MediaAsset | null;
+  gallery?: MediaAsset[] | null;
   category?: Category | null;
   shop?: Shop | null;
+  rating?: ProductRating | null;
+  related?: Product[];
 }
 
 export interface OrderItem {

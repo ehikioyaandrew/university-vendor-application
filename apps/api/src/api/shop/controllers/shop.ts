@@ -95,7 +95,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       populate: {
         cover: true,
         university: true,
-        products: { populate: { image: true, category: true } },
+        products: { populate: { image: true, gallery: true, category: true } },
       },
     });
     // Legacy null status counts as live; pending/suspended stay private.
@@ -167,7 +167,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
         ...(typeof body.accountName === 'string' ? { accountName: body.accountName.trim() } : {}),
         ...(typeof body.accountNumber === 'string' ? { accountNumber: body.accountNumber.trim() } : {}),
       },
-      populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+      populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
     });
     if (coverChanged) {
       // Let the market + Ada react: shelf refresh now, hero captions after curate.
@@ -240,7 +240,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     if (shop.squadSubMerchantId) {
       const existing = await strapi.documents('api::shop.shop').findOne({
         documentId: shop.documentId,
-        populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
       });
       ctx.body = { data: existing };
       return;
@@ -257,7 +257,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       const updated = await strapi.documents('api::shop.shop').update({
         documentId: shop.documentId,
         data: { squadSubMerchantId: accountId },
-        populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
       });
       ctx.body = { data: updated };
     } catch (error: any) {
@@ -270,7 +270,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     if (!user) return ctx.unauthorized();
     const shops = await strapi.documents('api::shop.shop').findMany({
       filters: { owner: { id: user.id } },
-      populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+      populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
     });
     ctx.body = { data: shops[0] ?? null };
   },
@@ -283,7 +283,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     if (shopIsOpen(shop)) {
       const existing = await strapi.documents('api::shop.shop').findOne({
         documentId: shop.documentId,
-        populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
       });
       const detail =
         existing?.status === 'live'
@@ -295,7 +295,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     const updated = await strapi.documents('api::shop.shop').update({
       documentId: shop.documentId,
       data: { opensAt: new Date().toISOString() },
-      populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+      populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
     });
     if (!updated) return ctx.badRequest('Could not end setup early');
     const detail =
@@ -313,7 +313,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     const updated = await strapi.documents('api::shop.shop').update({
       documentId: shop.documentId,
       data: { opensAt: new Date(Date.now() + SETUP_MS).toISOString() },
-      populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+      populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
     });
     ctx.body = { data: updated, meta: { detail: 'Reset to 24h setup window' } };
   },
@@ -447,7 +447,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
           subscriptionPlan: plan,
           subscriptionSquadRef: ref,
         },
-        populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
+        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
       });
       if (!updated) return ctx.badRequest('Could not start stall subscription payment');
       ctx.body = {

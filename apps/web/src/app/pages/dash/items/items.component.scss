@@ -333,6 +333,42 @@ h1 {
 
 .extras-head strong { font-size: 14px; }
 
+.sale-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: -4px 0 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 92, 20, 0.08);
+  color: #344054;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sale-preview s {
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+.sale-preview strong {
+  color: var(--orange-deep);
+  font-weight: 800;
+}
+
+.sale-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
 .hint {
   margin: 0;
   color: var(--muted);

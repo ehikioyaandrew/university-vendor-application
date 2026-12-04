@@ -17,6 +17,8 @@
 
       @if (isSoldOut) {
         <span class="badge sold-badge">Sold out</span>
+      } @else if (hasSale) {
+        <span class="badge sale-badge">-{{ discountPct }}%</span>
       } @else if (showCategory && product.category?.name) {
         <span class="badge cat-badge">{{ product.category?.name }}</span>
       }
@@ -42,9 +44,19 @@
       @if (product.unit) {
         <span class="unit">/ {{ product.unit }}</span>
       }
+      @if (hasSale) {
+        <s class="compare">₦{{ product.compareAtPrice | number }}</s>
+      }
     </a>
 
     <a class="title" [routerLink]="['/items', product.documentId]">{{ product.name }}</a>
+
+    @if (ratingAvg !== null) {
+      <p class="rating" [attr.aria-label]="'Rated ' + ratingAvg + ' out of 5'">
+        <span aria-hidden="true">★</span> {{ ratingAvg | number: '1.1-1' }}
+        <span class="rating-count">({{ product.rating?.count }})</span>
+      </p>
+    }
 
     @if (showShop && product.shop?.name) {
       <p class="stall">

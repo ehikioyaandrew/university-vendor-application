@@ -2,6 +2,13 @@ import { factories } from '@strapi/strapi';
 import { autoLowStockJob } from '../../../ai/auto';
 import { emitShelfPulse } from '../../../realtime/socket';
 
+const productPopulate = {
+  image: true,
+  gallery: true,
+  category: true,
+  shop: { populate: { university: true, cover: true } },
+} as const;
+
 export default factories.createCoreController('api::product.product', ({ strapi }) => ({
   async find(ctx) {
     const now = new Date().toISOString();
@@ -29,8 +36,94 @@ export default factories.createCoreController('api::product.product', ({ strapi 
           },
         ],
       },
+      populate: {
+        ...(typeof ctx.query?.populate === 'object' && ctx.query.populate ? ctx.query.populate : {}),
+        image: true,
+        category: true,
+        shop: { populate: ['university'] },
+      },
     };
     return super.find(ctx);
+  },
+
+  async findOne(ctx) {
+    const documentId = String(ctx.params.id || '');
+    // Prefer full populate; fall back if gallery/compare fields are not migrated yet.
+    let product =
+      (await strapi.documents('api::product.product').findOne({
+        documentId,
+        populate: productPopulate as any,
+      }).catch(() => null)) ||
+      (await strapi.documents('api::product.product').findOne({
+        documentId,
+        populate: {
+          image: true,
+          category: true,
+          shop: { populate: { university: true, cover: true } },
+        } as any,
+      }));
+    if (!product) return ctx.notFound('Item not found');
+    // Generated Strapi types lag schema (shop/category/gallery) — widen for runtime populate.
+    const row = product as any;
+
+    const shopId = row.shop?.documentId as string | undefined;
+    let rating: { average: number; count: number } | null = null;
+    let related: unknown[] = [];
+    if (shopId) {
+      const reviews = await strapi.documents('api::review.review').findMany({
+        filters: { shop: { documentId: { $eq: shopId } } },
+        fields: ['stars'],
+        limit: 200,
+      });
+      if (reviews.length) {
+        const sum = reviews.reduce((acc, r) => acc + Number(r.stars || 0), 0);
+        rating = {
+          average: Math.round((sum / reviews.length) * 10) / 10,
+          count: reviews.length,
+        };
+      }
+
+      const now = new Date().toISOString();
+      const affinity =
+        row.category?.documentId
+          ? {
+              $or: [
+                { category: { documentId: { $eq: row.category.documentId } } },
+                { shop: { documentId: { $eq: shopId } } },
+              ],
+            }
+          : { shop: { documentId: { $eq: shopId } } };
+      related = await strapi
+        .documents('api::product.product')
+        .findMany({
+          filters: {
+            documentId: { $ne: documentId },
+            $and: [
+              affinity,
+              {
+                $or: [{ shop: { opensAt: { $null: true } } }, { shop: { opensAt: { $lte: now } } }],
+              },
+              {
+                $or: [
+                  { shop: { status: { $eq: 'live' } } },
+                  { shop: { status: { $null: true } } },
+                ],
+              },
+            ],
+          },
+          populate: { image: true, category: true, shop: { populate: ['university'] } },
+          limit: 8,
+        })
+        .catch(() => []);
+    }
+
+    ctx.body = {
+      data: {
+        ...row,
+        rating,
+        related,
+      },
+    };
   },
 
   async create(ctx) {
@@ -56,10 +149,16 @@ export default factories.createCoreController('api::product.product', ({ strapi 
     const lowStockAt =
       body.lowStockAt === undefined ? 3 : Math.max(0, Math.round(Number(body.lowStockAt) || 0));
 
+    const compareAtPrice =
+      body.compareAtPrice === null || body.compareAtPrice === undefined || body.compareAtPrice === ''
+        ? undefined
+        : Math.max(0, Math.round(Number(body.compareAtPrice) || 0));
+
     const product = await strapi.documents('api::product.product').create({
       data: {
         name,
         price,
+        ...(compareAtPrice != null ? { compareAtPrice } : {}),
         description,
         unit,
         details,
@@ -69,12 +168,13 @@ export default factories.createCoreController('api::product.product', ({ strapi 
         shop: shop.documentId,
         category: body.category,
         ...(body.image ? { image: body.image } : {}),
+        ...(body.gallery ? { gallery: body.gallery } : {}),
       },
     });
-    const populated = await strapi.documents('api::product.product').findOne({
+    const populated = (await strapi.documents('api::product.product').findOne({
       documentId: product.documentId,
-      populate: { image: true, shop: true, category: true },
-    });
+      populate: productPopulate as any,
+    })) as any;
     if (
       populated?.shop?.documentId &&
       populated.stock != null &&
@@ -117,6 +217,11 @@ export default factories.createCoreController('api::product.product', ({ strapi 
       data.name = name;
     }
     if (body.price !== undefined) data.price = Math.max(0, Math.round(Number(body.price) || 0));
+    if (body.compareAtPrice === null || body.compareAtPrice === '') {
+      data.compareAtPrice = null;
+    } else if (body.compareAtPrice !== undefined) {
+      data.compareAtPrice = Math.max(0, Math.round(Number(body.compareAtPrice) || 0));
+    }
     if (typeof body.description === 'string') data.description = body.description.trim().slice(0, 2000);
     if (typeof body.unit === 'string') data.unit = body.unit.trim().slice(0, 40);
     if (body.details !== undefined) data.details = normalizeDetails(body.details);
@@ -131,6 +236,7 @@ export default factories.createCoreController('api::product.product', ({ strapi 
       data.lowStockAt = Math.max(0, Math.round(Number(body.lowStockAt) || 0));
     }
     if (body.image) data.image = body.image;
+    if (body.gallery !== undefined) data.gallery = body.gallery;
 
     // Stock is source of truth: any restock clears sold-out; 0 marks sold-out.
     const nextStock =
@@ -145,17 +251,17 @@ export default factories.createCoreController('api::product.product', ({ strapi 
       documentId: existing.documentId,
       data,
     });
-    let populated = await strapi.documents('api::product.product').findOne({
+    let populated = (await strapi.documents('api::product.product').findOne({
       documentId: existing.documentId,
-      populate: { image: true, shop: true, category: true },
-    });
+      populate: productPopulate as any,
+    })) as any;
     // Safety net for stale soldOut flags left from older saves.
     if (populated && populated.stock != null && Number(populated.stock) > 0 && populated.soldOut) {
-      populated = await strapi.documents('api::product.product').update({
+      populated = (await strapi.documents('api::product.product').update({
         documentId: existing.documentId,
         data: { soldOut: false },
-        populate: { image: true, shop: true, category: true },
-      });
+        populate: productPopulate as any,
+      })) as any;
     }
     if (
       populated?.shop?.documentId &&
@@ -170,7 +276,7 @@ export default factories.createCoreController('api::product.product', ({ strapi 
         lowStockAt: Number(populated.lowStockAt ?? 3),
       });
     }
-    const shopId = populated?.shop?.documentId || existing.shop?.documentId;
+    const shopId = populated?.shop?.documentId || (existing as any).shop?.documentId;
     emitShelfPulse({
       shopId,
       productId: existing.documentId,

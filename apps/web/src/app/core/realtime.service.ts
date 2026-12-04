@@ -3,7 +3,13 @@ import { io, Socket } from 'socket.io-client';
 import { environment } from '../../environments/environment';
 import { SessionService } from './session.service';
 
-type PulseHandler = (payload?: { reason?: string; at?: number; productId?: string }) => void;
+type PulseHandler = (payload?: {
+  reason?: string;
+  at?: number;
+  productId?: string;
+  order?: unknown;
+  event?: string;
+}) => void;
 
 @Injectable({ providedIn: 'root' })
 export class RealtimeService {
@@ -112,17 +118,17 @@ export class RealtimeService {
     socket.on('admin:refresh', (payload?: { reason?: string }) => {
       this.queueAdmin(payload?.reason || 'admin:refresh');
     });
-    socket.on('order:created', () => {
+    socket.on('order:created', (payload?: { order?: unknown; at?: number }) => {
       this.queueStall('order:created');
-      this.queueOrders('order:created');
+      this.queueOrders('order:created', payload?.order);
     });
-    socket.on('order:updated', () => {
+    socket.on('order:updated', (payload?: { order?: unknown; at?: number }) => {
       this.queueStall('order:updated');
-      this.queueOrders('order:updated');
+      this.queueOrders('order:updated', payload?.order);
     });
-    socket.on('order:paid', () => {
+    socket.on('order:paid', (payload?: { order?: unknown; at?: number }) => {
       this.queueStall('order:paid');
-      this.queueOrders('order:paid');
+      this.queueOrders('order:paid', payload?.order);
     });
 
     this.socket = socket;
@@ -136,12 +142,12 @@ export class RealtimeService {
     }, 120);
   }
 
-  private queueOrders(reason: string) {
+  private queueOrders(reason: string, order?: unknown) {
     if (this.orderDebounce) clearTimeout(this.orderDebounce);
     this.orderDebounce = setTimeout(() => {
       this.orderDebounce = null;
-      for (const handler of this.orderHandlers) handler({ reason });
-    }, 120);
+      for (const handler of this.orderHandlers) handler({ reason, event: reason, order });
+    }, 80);
   }
 
   private queueShelf(reason: string, productId?: string) {

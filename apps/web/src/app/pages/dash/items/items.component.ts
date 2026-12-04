@@ -47,6 +47,7 @@ export class DashItemsComponent {
   editingId = '';
   itemName = '';
   price = 0;
+  compareAtPrice: number | null = null;
   category = '';
   description = '';
   unit = '';
@@ -59,6 +60,7 @@ export class DashItemsComponent {
   busy = false;
   kemiBusy = false;
   private photo: File | null = null;
+  private galleryFiles: File[] = [];
 
   constructor() {
     if (!this.category && this.stall.categories[0]) this.category = this.stall.categories[0].documentId;
@@ -78,6 +80,14 @@ export class DashItemsComponent {
 
   get dialogTitle() {
     return this.editing ? 'Edit item' : 'Add item';
+  }
+
+  /** Live -N% preview when was-price is above sale price. */
+  get salePreview() {
+    const price = Number(this.price);
+    const compare = Number(this.compareAtPrice);
+    if (!Number.isFinite(price) || !Number.isFinite(compare) || compare <= price || price < 0) return 0;
+    return Math.max(1, Math.round(((compare - price) / compare) * 100));
   }
 
   get uncategorized() {
@@ -160,6 +170,7 @@ export class DashItemsComponent {
     this.editingId = item.documentId;
     this.itemName = item.name;
     this.price = item.price;
+    this.compareAtPrice = item.compareAtPrice ?? null;
     this.category = item.category?.documentId || this.stall.categories[0]?.documentId || '';
     this.description = item.description || '';
     this.unit = item.unit || '';
@@ -191,6 +202,11 @@ export class DashItemsComponent {
   pick(event: Event) {
     const input = event.target as HTMLInputElement;
     this.photo = input.files?.[0] ?? null;
+  }
+
+  pickGallery(event: Event) {
+    const input = event.target as HTMLInputElement;
+    this.galleryFiles = Array.from(input.files || []).slice(0, 6);
   }
 
   askKemi() {
@@ -250,6 +266,7 @@ export class DashItemsComponent {
     this.editingId = '';
     this.itemName = '';
     this.price = 0;
+    this.compareAtPrice = null;
     this.description = '';
     this.unit = '';
     this.trackStock = false;
@@ -259,6 +276,7 @@ export class DashItemsComponent {
     this.details = [{ label: '', value: '' }];
     this.kemiNotes = '';
     this.photo = null;
+    this.galleryFiles = [];
   }
 
   removeEditing() {
@@ -299,9 +317,14 @@ export class DashItemsComponent {
     const stock = this.trackStock ? Math.max(0, Number(this.stock) || 0) : null;
     // Restock clears sold-out so Ada's market shelf goes live again.
     const soldOut = this.trackStock ? stock === 0 : this.soldOut;
+    const compareAtPrice =
+      this.compareAtPrice == null || Number.isNaN(Number(this.compareAtPrice))
+        ? null
+        : Math.max(0, Math.round(Number(this.compareAtPrice) || 0));
     const payload = {
       name: this.itemName.trim(),
       price: Number(this.price),
+      compareAtPrice: compareAtPrice && compareAtPrice > 0 ? compareAtPrice : null,
       category: this.category,
       description: this.description.trim(),
       unit: this.unit.trim(),
@@ -311,8 +334,12 @@ export class DashItemsComponent {
       ...(this.editing ? { soldOut } : {}),
     };
 
-    const finish = (image?: number) => {
-      const body = { ...payload, ...(image ? { image } : {}) };
+    const finish = (image?: number, gallery?: number[]) => {
+      const body = {
+        ...payload,
+        ...(image ? { image } : {}),
+        ...(gallery?.length ? { gallery } : {}),
+      };
       const request = this.editing
         ? this.api.updateProduct(token, this.editingId, body)
         : this.api.addProduct(token, body);
@@ -334,17 +361,44 @@ export class DashItemsComponent {
       });
     };
 
-    if (!this.photo) {
+    const uploads = [
+      ...(this.photo ? [this.photo] : []),
+      ...this.galleryFiles,
+    ];
+    if (!uploads.length) {
       finish();
       return;
     }
-    this.api.uploadShopMedia(token, this.photo).subscribe({
-      next: (files) =>
-        files[0]?.id ? finish(files[0].id) : ((this.busy = false), this.notify.fail('That photo was not saved.')),
-      error: () => {
-        this.busy = false;
-        this.notify.fail('That photo was not saved.');
-      },
-    });
+
+    let done = 0;
+    const ids: number[] = [];
+    let failed = false;
+    for (const file of uploads) {
+      this.api.uploadShopMedia(token, file).subscribe({
+        next: (files) => {
+          if (failed) return;
+          const id = files[0]?.id;
+          if (!id) {
+            failed = true;
+            this.busy = false;
+            this.notify.fail('That photo was not saved.');
+            return;
+          }
+          ids.push(id);
+          done += 1;
+          if (done === uploads.length) {
+            const cover = this.photo ? ids[0] : undefined;
+            const gallery = this.photo ? ids.slice(1) : ids;
+            finish(cover, gallery);
+          }
+        },
+        error: () => {
+          if (failed) return;
+          failed = true;
+          this.busy = false;
+          this.notify.fail('That photo was not saved.');
+        },
+      });
+    }
   }
 }

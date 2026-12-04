@@ -47,6 +47,28 @@ async function loadUniversity(strapi, userId) {
   return row;
 }
 
+/** Nigeria phones → 11 digits starting with 0 when possible. */
+function normalizeNgPhone(raw: string) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('0')) return digits;
+  if (digits.length === 13 && digits.startsWith('234')) return `0${digits.slice(3)}`;
+  if (digits.length === 10) return `0${digits}`;
+  return digits;
+}
+
+function sellerPhoneKeys(raw: string) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  const normalized = normalizeNgPhone(raw);
+  const keys = new Set<string>();
+  for (const d of [normalized, digits, normalized.startsWith('0') ? normalized.slice(1) : '']) {
+    if (!d || d.length < 10) continue;
+    keys.add(d);
+    keys.add(`${d}@sellers.oja.local`);
+    keys.add(`oja${d}`);
+  }
+  return [...keys];
+}
+
 export default (plugin) => {
   const original = plugin.controllers.auth;
 
@@ -104,7 +126,7 @@ export default (plugin) => {
         return ctx.badRequest('Phone or email, and password are required');
       }
 
-      const digits = raw.replace(/\D/g, '');
+      const digits = normalizeNgPhone(raw);
       const emailGuess = raw.includes('@') ? raw.toLowerCase() : '';
       let row = null;
       if (emailGuess) {
@@ -113,16 +135,23 @@ export default (plugin) => {
           populate: ['role', 'university', 'avatar'],
         });
       } else if (digits.length >= 10) {
-        row = await strapi.db.query('plugin::users-permissions.user').findOne({
-          where: { phone: digits },
-          populate: ['role', 'university', 'avatar'],
-        });
-        // Legacy synthetic buyer emails from before real-email signup.
-        if (!row) {
+        const phoneKeys = [digits, digits.startsWith('0') ? digits.slice(1) : `0${digits}`];
+        for (const phone of phoneKeys) {
           row = await strapi.db.query('plugin::users-permissions.user').findOne({
-            where: { email: `${digits}@buyers.oja.local` },
+            where: { phone },
             populate: ['role', 'university', 'avatar'],
           });
+          if (row) break;
+        }
+        // Legacy synthetic buyer emails from before real-email signup.
+        if (!row) {
+          for (const phone of phoneKeys) {
+            row = await strapi.db.query('plugin::users-permissions.user').findOne({
+              where: { email: `${phone}@buyers.oja.local` },
+              populate: ['role', 'university', 'avatar'],
+            });
+            if (row) break;
+          }
         }
       }
       if (!row?.password) return ctx.badRequest('Invalid phone/email or password');
@@ -136,6 +165,67 @@ export default (plugin) => {
       const roleType = row.role?.type;
       if (roleType && roleType !== 'customer') {
         return ctx.badRequest('That account is not a student desk. Use the seller door.');
+      }
+
+      const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: row.id });
+      ctx.body = {
+        jwt,
+        user: publicUser(row, row.university),
+      };
+    };
+
+    /** Seller door — matches phone / oja{phone} / {phone}@sellers.oja.local variants. */
+    auth.sellerLogin = async (ctx) => {
+      const body = ctx.request.body ?? {};
+      const password = String(body.password ?? '');
+      const raw = String(body.phone ?? body.identifier ?? '').trim();
+      if (!raw || password.length < 1) {
+        return ctx.badRequest('Phone and password are required');
+      }
+
+      const keys = sellerPhoneKeys(raw);
+      let row = null;
+      for (const key of keys) {
+        row = await strapi.db.query('plugin::users-permissions.user').findOne({
+          where: {
+            $or: [{ email: key.toLowerCase() }, { username: key }, { phone: key }],
+          },
+          populate: ['role', 'university', 'avatar'],
+        });
+        if (row) break;
+      }
+
+      if (!row?.password) {
+        return ctx.notFound('No seller account for that phone. Sign up as a stall first.');
+      }
+
+      const valid = await strapi
+        .plugin('users-permissions')
+        .service('user')
+        .validatePassword(password, row.password);
+      if (!valid) return ctx.badRequest('That phone and password did not match.');
+
+      const email = String(row.email || '');
+      const roleType = row.role?.type;
+      const isSeller =
+        email.endsWith('@sellers.oja.local') ||
+        String(row.username || '').startsWith('oja') ||
+        roleType === 'authenticated';
+      if (roleType === 'customer' || roleType === 'oja_admin') {
+        return ctx.badRequest('That account is not a stall. Use the student desk login.');
+      }
+      if (!isSeller && roleType && roleType !== 'authenticated') {
+        return ctx.badRequest('That account is not a stall. Use the student desk login.');
+      }
+
+      // Backfill normalized phone so later logins are simple.
+      const normalized = normalizeNgPhone(raw);
+      if (normalized.length >= 10 && row.phone !== normalized) {
+        await strapi.db.query('plugin::users-permissions.user').update({
+          where: { id: row.id },
+          data: { phone: normalized },
+        });
+        row.phone = normalized;
       }
 
       const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: row.id });
@@ -260,6 +350,12 @@ export default (plugin) => {
       method: 'POST',
       path: '/auth/buyer/login',
       handler: 'auth.buyerLogin',
+      config: { prefix: '', auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/auth/seller/login',
+      handler: 'auth.sellerLogin',
       config: { prefix: '', auth: false },
     },
     {

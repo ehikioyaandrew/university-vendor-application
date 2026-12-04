@@ -124,6 +124,16 @@
       (keydown.enter)="saveEditor()"
     />
   </app-field>
+  @if (editorKind === 'category') {
+    <app-field label="Short blurb (optional)">
+      <input
+        pInputText
+        [(ngModel)]="editorBlurb"
+        placeholder="Chops, drinks, late-night bites…"
+        (keydown.enter)="saveEditor()"
+      />
+    </app-field>
+  }
   @if (editorKind === 'campus') {
     <app-field label="Exact location">
       <input

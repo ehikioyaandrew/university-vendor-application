@@ -33,6 +33,22 @@ export class ProductCardComponent {
     return !!this.product.soldOut;
   }
 
+  get hasSale() {
+    const compare = Number(this.product.compareAtPrice);
+    return !this.isSoldOut && Number.isFinite(compare) && compare > Number(this.product.price);
+  }
+
+  get discountPct() {
+    if (!this.hasSale) return 0;
+    const compare = Number(this.product.compareAtPrice);
+    return Math.max(1, Math.round(((compare - Number(this.product.price)) / compare) * 100));
+  }
+
+  get ratingAvg() {
+    const rating = this.product.rating;
+    return rating && rating.count > 0 ? rating.average : null;
+  }
+
   get initial() {
     return (this.product.name?.trim()?.[0] || '?').toUpperCase();
   }

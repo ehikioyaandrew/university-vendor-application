@@ -1,172 +1,322 @@
 <app-header />
-<main
-  class="mx-auto grid w-[min(1180px,calc(100%-2rem))] animate-[oja-rise_0.4s_ease] gap-4.5 px-0 pb-10 pt-5 motion-reduce:animate-none md:grid-cols-[1.1fr_0.9fr] md:items-start"
->
+
+<main class="pdp mx-auto w-[min(1180px,calc(100%-1.25rem))] pb-16 pt-4 sm:pt-6">
   @if (item) {
-    <app-photo kind="hero-photo" [file]="item.image" [alt]="item.name" />
-    <section class="rounded-3xl bg-white/95 p-5.5">
+    <nav class="mb-5 flex flex-wrap items-center gap-2 text-[13px] font-bold text-oja-muted" aria-label="Breadcrumb">
+      <a routerLink="/" class="hover:text-oja-deep">Home</a>
+      <span aria-hidden="true">/</span>
+      <a routerLink="/market" class="hover:text-oja-deep">Market</a>
       @if (item.category?.name) {
-        <p class="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#98a2b3]">{{ item.category?.name }}</p>
-      }
-      <p class="m-0 font-display text-[clamp(28px,4vw,36px)] font-extrabold tracking-tighter">
-        ₦{{ item.price | number }}
-        @if (item.unit) {
-          <span class="ml-1.5 text-sm font-bold text-oja-muted">/ {{ item.unit }}</span>
-        }
-      </p>
-      <h1 class="mb-0 mt-2 font-display text-[clamp(28px,4vw,40px)] leading-tight tracking-tighter">{{ item.name }}</h1>
-      <p class="mt-2 inline-block font-extrabold text-oja-deep">{{ soldOut ? 'Sold out' : 'Collect at the stall' }}</p>
-      @if (item.shop) {
-        <a class="mt-2 inline-block font-extrabold text-oja-deep" [routerLink]="['/shops', item.shop.documentId]">
-          {{ item.shop.name }} · {{ item.shop.spot }}
+        <span aria-hidden="true">/</span>
+        <a
+          class="hover:text-oja-deep"
+          [routerLink]="['/market']"
+          [queryParams]="{ category: item.category?.documentId }"
+        >
+          {{ item.category?.name }}
         </a>
       }
+      <span aria-hidden="true">/</span>
+      <span class="text-oja-ink">{{ item.name }}</span>
+    </nav>
 
-      @if (item.description) {
-        <div class="mt-4.5 border-t border-black/5 pt-4">
-          <h2 class="mb-2 font-display text-lg tracking-tight">About this</h2>
-          <p class="m-0 font-semibold leading-relaxed text-[#344054]">{{ item.description }}</p>
-        </div>
-      }
-
-      @if (item.details?.length) {
-        <div class="mt-4.5 border-t border-black/5 pt-4">
-          <h2 class="mb-2 font-display text-lg tracking-tight">Details</h2>
-          <ul class="m-0 grid list-none gap-2 p-0">
-            @for (row of item.details; track row.label + row.value) {
-              <li class="flex justify-between gap-3 rounded-[14px] bg-slate-50 px-3 py-2.5">
-                <span class="text-[13px] font-bold text-oja-muted">{{ row.label }}</span>
-                <strong class="text-[13px] font-extrabold">{{ row.value }}</strong>
-              </li>
-            }
-          </ul>
-        </div>
-      }
-
-      @if (opening && item.shop) {
-        <app-countdown
-          [opensAt]="item.shop.opensAt ?? ''"
-          [startedAt]="item.shop.createdAt ?? ''"
-          [shopName]="item.shop.name"
-          audience="campus"
-        />
-      } @else if (soldOut) {
-        <p class="mt-4 font-semibold text-oja-muted">This item is sold out for now.</p>
-      } @else {
-        <form class="mt-4.5 grid gap-3 border-t border-black/5 pt-4" (ngSubmit)="orderPickup()">
-          <h2 class="m-0 font-display text-[22px] tracking-tight">Order for pickup</h2>
-
-          @if (signedIn) {
-            <p class="m-0 font-semibold text-oja-muted">
-              Signed in as <strong class="text-oja-ink">{{ buyerLabel }}</strong> — no need to re-enter your details.
-            </p>
-          } @else {
-            <p class="m-0 font-semibold text-oja-muted">
-              Creates a buyer account with your email and phone if you are new. Pay with Squad online, or cash/transfer at the stall.
-            </p>
-            <app-field label="Your name">
-              <input pInputText name="oja_item_name" [(ngModel)]="name" autocomplete="off" required />
-            </app-field>
-            <app-field label="Email">
-              <input
-                pInputText
-                name="oja_item_email"
-                type="email"
-                [(ngModel)]="accountEmail"
-                autocomplete="off"
-                required
-                placeholder="you@school.edu"
-              />
-            </app-field>
-            <app-field label="Phone">
-              <input
-                pInputText
-                name="oja_item_phone"
-                [(ngModel)]="phone"
-                required
-                inputmode="tel"
-                autocomplete="off"
-              />
-            </app-field>
-            <app-field label="Password">
-              <p-password
-                name="oja_item_password"
-                [(ngModel)]="password"
-                [feedback]="false"
-                [toggleMask]="true"
-                [fluid]="true"
-                autocomplete="new-password"
-              />
-            </app-field>
-          }
-
-          <div class="grid gap-1.5">
-            <span class="text-sm font-extrabold text-oja-ink">Quantity</span>
-            <div class="inline-flex w-fit items-center gap-1 rounded-xl border border-oja-ink/10 bg-oja-ink/[0.03] p-1">
+    <div class="pdp-top">
+      <section
+        class="pdp-gallery"
+        [class.has-thumbs]="gallery.length > 1"
+        aria-label="Product images"
+      >
+        @if (gallery.length > 1) {
+          <div class="pdp-thumbs" role="list">
+            @for (shot of gallery; track shot.url || shot.id; let i = $index) {
               <button
                 type="button"
-                class="grid h-10 w-10 place-items-center rounded-lg border-0 bg-transparent text-oja-ink transition hover:bg-white disabled:opacity-40"
-                [disabled]="quantity <= 1"
-                (click)="bumpQty(-1)"
-                aria-label="Decrease quantity"
+                class="pdp-thumb"
+                [class.active]="i === activeImage"
+                (click)="pickImage(i)"
+                [attr.aria-label]="'Image ' + (i + 1)"
               >
-                <i class="pi pi-minus text-xs"></i>
+                @if (thumbUrl(shot); as src) {
+                  <img [src]="src" [alt]="item.name + ' view ' + (i + 1)" />
+                }
               </button>
-              <span class="min-w-10 text-center text-base font-extrabold tabular-nums">{{ quantity }}</span>
+            }
+          </div>
+        }
+
+        <div
+          class="pdp-stage"
+          [class.zoomed]="zoomed"
+          [style.--zoom-x]="zoomX"
+          [style.--zoom-y]="zoomY"
+          (mouseenter)="startZoom($event)"
+          (mousemove)="moveZoom($event)"
+          (mouseleave)="endZoom()"
+          role="img"
+          [attr.aria-label]="item.name"
+        >
+          @if (saleOff) {
+            <span class="pdp-sale">-{{ saleOff }}%</span>
+          }
+          @if (activeSrc; as src) {
+            <img [src]="src" [alt]="item.name" decoding="async" />
+          } @else {
+            <div class="grid h-full place-items-center font-display text-5xl font-extrabold text-oja-muted/35">
+              {{ item.name.trim().slice(0, 1).toUpperCase() }}
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="pdp-panel">
+        @if (item.category?.name) {
+          <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-oja-muted">
+            {{ item.category?.name }}
+          </p>
+        }
+        <h1 class="mb-2 mt-1 font-display text-[clamp(30px,4vw,44px)] leading-[1.02] tracking-tight text-oja-ink">
+          {{ item.name }}
+        </h1>
+
+        @if (rating) {
+          <p class="mb-3 mt-0 flex flex-wrap items-center gap-2 text-sm font-semibold text-oja-muted">
+            <span class="pdp-stars" [attr.aria-label]="rating.average + ' out of 5'">{{ starLabel }}</span>
+            <span>{{ rating.average }} · {{ rating.count }} reviews</span>
+          </p>
+        }
+
+        <div class="pdp-price mb-3">
+          <strong>₦{{ item.price | number }}</strong>
+          @if (item.compareAtPrice && item.compareAtPrice > item.price) {
+            <s>₦{{ item.compareAtPrice | number }}</s>
+          }
+          @if (item.unit) {
+            <span class="text-sm font-bold text-oja-muted">/ {{ item.unit }}</span>
+          }
+        </div>
+
+        <p class="m-0 text-sm font-extrabold" [class]="soldOut ? 'text-oja-muted' : 'text-[#0f766e]'">
+          {{ soldOut ? 'Sold out' : 'Pickup at the stall' }}
+        </p>
+
+        @if (item.shop) {
+          <a
+            class="mt-2 inline-flex text-sm font-extrabold text-oja-deep hover:underline"
+            [routerLink]="['/shops', item.shop.documentId]"
+          >
+            {{ item.shop.name }} · {{ item.shop.spot }}
+          </a>
+        }
+
+        @if (item.description) {
+          <p class="mt-4 mb-0 max-w-[42ch] text-[15px] font-semibold leading-relaxed text-[#667085]">
+            {{ item.description }}
+          </p>
+        }
+
+        @if (opening && item.shop) {
+          <div class="mt-4">
+            <app-countdown
+              [opensAt]="item.shop.opensAt ?? ''"
+              [startedAt]="item.shop.createdAt ?? ''"
+              [shopName]="item.shop.name"
+              audience="campus"
+            />
+          </div>
+        } @else if (soldOut) {
+          <p class="mt-4 font-semibold text-oja-muted">This item is sold out for now.</p>
+        } @else {
+          <form class="pdp-buy" (ngSubmit)="orderPickup()">
+            @if (!signedIn) {
+              <p class="m-0 text-sm font-semibold text-oja-muted">
+                Sign in or create a student account to order.
+              </p>
+              <app-field label="Your name">
+                <input pInputText name="oja_item_name" [(ngModel)]="name" autocomplete="off" required />
+              </app-field>
+              <app-field label="Email">
+                <input
+                  pInputText
+                  name="oja_item_email"
+                  type="email"
+                  [(ngModel)]="accountEmail"
+                  autocomplete="off"
+                  required
+                  placeholder="you@school.edu"
+                />
+              </app-field>
+              <app-field label="Phone">
+                <input
+                  pInputText
+                  name="oja_item_phone"
+                  [(ngModel)]="phone"
+                  required
+                  inputmode="tel"
+                  autocomplete="off"
+                />
+              </app-field>
+              <app-field label="Password">
+                <p-password
+                  name="oja_item_password"
+                  [(ngModel)]="password"
+                  [feedback]="false"
+                  [toggleMask]="true"
+                  [fluid]="true"
+                  autocomplete="new-password"
+                />
+              </app-field>
+            }
+
+            <div class="pdp-buy-row">
+              <div class="pdp-qty" aria-label="Quantity">
+                <button type="button" [disabled]="quantity <= 1" (click)="bumpQty(-1)" aria-label="Decrease quantity">
+                  <i class="pi pi-minus text-xs"></i>
+                </button>
+                <span>{{ quantity }}</span>
+                <button type="button" [disabled]="!canBumpUp" (click)="bumpQty(1)" aria-label="Increase quantity">
+                  <i class="pi pi-plus text-xs"></i>
+                </button>
+              </div>
+
+              <p-button
+                type="button"
+                label="Add to cart"
+                icon="pi pi-shopping-cart"
+                [loading]="busy"
+                [fluid]="true"
+                (onClick)="addToCart()"
+              />
+
               <button
                 type="button"
-                class="grid h-10 w-10 place-items-center rounded-lg border-0 bg-transparent text-oja-ink transition hover:bg-white disabled:opacity-40"
-                [disabled]="!canBumpUp"
-                (click)="bumpQty(1)"
-                aria-label="Increase quantity"
+                class="pdp-wish"
+                [class.on]="saved"
+                (click)="toggleSaved()"
+                [attr.aria-label]="saved ? 'Remove from saved' : 'Save for later'"
               >
-                <i class="pi pi-plus text-xs"></i>
+                <i class="pi" [class.pi-heart-fill]="saved" [class.pi-heart]="!saved"></i>
               </button>
             </div>
+
             @if (stockLeft != null) {
               <p class="m-0 text-xs font-semibold text-oja-muted">{{ stockLeft }} available</p>
             }
-          </div>
 
-          <app-field label="Email (for Squad pay)">
-            <input pInputText name="email" [(ngModel)]="email" type="email" placeholder="optional for cash pickup" />
-          </app-field>
-          <app-field label="Note (optional)">
-            <input pInputText name="note" [(ngModel)]="note" placeholder="No onions, call when ready…" />
-          </app-field>
-          <p-button
-            type="button"
-            label="Add to cart"
-            icon="pi pi-shopping-cart"
-            severity="secondary"
-            [outlined]="true"
-            [loading]="busy"
-            [fluid]="true"
-            (onClick)="addToCart()"
-          />
-          <p-button type="submit" label="Buy now · pickup" icon="pi pi-shopping-bag" [loading]="busy" [fluid]="true" />
-          <div class="flex flex-wrap gap-4">
-            <a class="font-semibold text-oja-muted" routerLink="/cart">Open cart</a>
-            <a class="font-semibold text-oja-muted" routerLink="/orders">My orders</a>
-            <a class="font-semibold text-oja-muted" routerLink="/account">Student desk</a>
-          </div>
-          @if (order?.status === 'owed') {
+            <app-field label="Email (for Squad pay)">
+              <input pInputText name="email" [(ngModel)]="email" type="email" placeholder="optional for cash pickup" />
+            </app-field>
+            <app-field label="Note (optional)">
+              <input pInputText name="note" [(ngModel)]="note" placeholder="No onions, call when ready…" />
+            </app-field>
+
             <p-button
-              type="button"
-              label="Pay with Squad"
-              icon="pi pi-credit-card"
+              type="submit"
+              label="Place order · pay next"
+              icon="pi pi-shopping-bag"
               severity="secondary"
               [outlined]="true"
               [loading]="busy"
               [fluid]="true"
-              (onClick)="payAgain()"
             />
-          }
-        </form>
+            <p class="m-0 text-xs font-semibold text-oja-muted">
+              Places your pickup order now. Pay with Squad on My orders, or cash/transfer at the stall.
+            </p>
+
+            <div class="flex flex-wrap gap-4 text-sm">
+              <a class="font-semibold text-oja-muted hover:text-oja-deep" routerLink="/cart">Open cart</a>
+              <a class="font-semibold text-oja-muted hover:text-oja-deep" routerLink="/orders">My orders</a>
+            </div>
+
+            @if (order?.status === 'owed') {
+              <p-button
+                type="button"
+                label="Pay with Squad"
+                icon="pi pi-credit-card"
+                severity="secondary"
+                [outlined]="true"
+                [loading]="busy"
+                [fluid]="true"
+                (onClick)="payAgain()"
+              />
+            }
+          </form>
+        }
+
+        <div class="mt-5 grid gap-1 border-t border-oja-ink/[0.08] pt-4 text-[13px] font-semibold text-oja-muted">
+          <p class="m-0">Pickup at stall spot · Squad escrow until collect</p>
+          <p class="m-0">Stall keeps the listed price</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="mt-12 border-t border-oja-ink/[0.08] pt-8">
+      <div class="pdp-tabs" role="tablist">
+        <button type="button" role="tab" [class.active]="tab === 'about'" (click)="setTab('about')">Description</button>
+        <button type="button" role="tab" [class.active]="tab === 'details'" (click)="setTab('details')">
+          Details
+        </button>
+        <button type="button" role="tab" [class.active]="tab === 'reviews'" (click)="setTab('reviews')">
+          Reviews @if (rating) {({{ rating.count }})}
+        </button>
+      </div>
+
+      @if (tab === 'about') {
+        <p class="m-0 max-w-[60ch] text-[15px] font-semibold leading-relaxed text-[#475467]">
+          {{ item.description || 'No description yet — ask the stall when you pick up.' }}
+        </p>
+      } @else if (tab === 'details') {
+        @if (item.details?.length) {
+          <ul class="m-0 grid list-none gap-2 p-0 sm:max-w-xl">
+            @for (row of item.details; track row.label + row.value) {
+              <li class="flex justify-between gap-3 border-b border-oja-ink/[0.06] px-0 py-2.5">
+                <span class="text-[13px] font-bold text-oja-muted">{{ row.label }}</span>
+                <strong class="text-[13px] font-extrabold text-oja-ink">{{ row.value }}</strong>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="m-0 font-semibold text-oja-muted">No extra details listed.</p>
+        }
+      } @else {
+        @if (reviews.length) {
+          <div class="grid gap-3 sm:grid-cols-2">
+            @for (row of reviews; track row.documentId) {
+              <article class="rounded-[14px] border border-oja-ink/[0.06] bg-white px-4 py-3.5">
+                <p class="m-0 font-extrabold tracking-wider text-oja">
+                  {{ '★'.repeat(row.stars || 0) }}{{ '☆'.repeat(5 - (row.stars || 0)) }}
+                </p>
+                <p class="mb-0 mt-2 text-sm font-semibold text-oja-ink">“{{ row.comment }}”</p>
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="m-0 font-semibold text-oja-muted">
+            No stall reviews yet. Ratings appear after students collect an order.
+          </p>
+        }
       }
     </section>
+
+    @if (related.length) {
+      <section class="mt-12">
+        <div class="mb-4 flex items-end justify-between gap-3">
+          <div>
+            <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-oja-muted">You may also like</p>
+            <h2 class="m-0 font-display text-[28px] tracking-tight text-oja-ink">Related on campus</h2>
+          </div>
+          <a routerLink="/market" class="text-sm font-extrabold text-oja-deep">See market</a>
+        </div>
+        <div class="pdp-related">
+          @for (row of related; track row.documentId) {
+            <app-product-card [product]="row" />
+          }
+        </div>
+      </section>
+    }
   } @else {
-    <p class="font-semibold text-oja-muted">Loading this item…</p>
+    <p class="rounded-[18px] bg-white px-5 py-10 text-center font-semibold text-oja-muted shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)]">
+      Loading this item…
+    </p>
   }
 </main>
 

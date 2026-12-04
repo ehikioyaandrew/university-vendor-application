@@ -152,13 +152,38 @@
       </app-field>
 
       <div class="pair">
-        <app-field label="Price in naira">
+        <app-field label="Was price (optional)">
+          <p-inputNumber
+            [(ngModel)]="compareAtPrice"
+            name="compareAtPrice"
+            mode="decimal"
+            [useGrouping]="true"
+            [min]="0"
+            placeholder="e.g. 500 — shows ₦500 struck through"
+          />
+        </app-field>
+        <app-field label="Sale / list price">
           <p-inputnumber name="price" [(ngModel)]="price" [min]="0" [fluid]="true" />
         </app-field>
         <app-field label="Unit (optional)">
           <input pInputText name="unit" [(ngModel)]="unit" placeholder="per pack, 100ml…" />
         </app-field>
       </div>
+      @if (salePreview) {
+        <div class="sale-preview" aria-live="polite">
+          <span class="sale-pill">-{{ salePreview }}%</span>
+          <span>
+            Buyers see
+            <s>₦{{ compareAtPrice | number }}</s>
+            <strong> ₦{{ price | number }}</strong>
+            with a -{{ salePreview }}% badge.
+          </span>
+        </div>
+      } @else {
+        <p class="hint">
+          Set <b>Was price</b> higher than <b>Sale / list price</b> to show a Claue-style -17% sale badge on market + item page.
+        </p>
+      }
 
       <div class="sold-row">
         <div>
@@ -204,10 +229,15 @@
         }
       </div>
 
-      <app-field [label]="editing ? 'Replace photo (optional)' : 'Photo'">
+      <app-field [label]="editing ? 'Replace cover photo (optional)' : 'Cover photo'">
         <input name="photo" type="file" accept="image/*" (change)="pick($event)" />
       </app-field>
-      <p class="hint">No photo? Shelf shows the first letter of the name.</p>
+      <app-field label="Gallery (extra angles, up to 6)">
+        <input name="gallery" type="file" accept="image/*" multiple (change)="pickGallery($event)" />
+      </app-field>
+      <p class="hint">
+        Cover is the shelf thumbnail. Add more photos here for the item-page gallery (thumbnails + hover zoom), like Claue.
+      </p>
 
       @if (editing) {
         <div class="sold-row">

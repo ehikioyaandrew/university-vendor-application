@@ -35,7 +35,7 @@
   position: relative;
   aspect-ratio: 1 / 1;
   overflow: hidden;
-  background: #f3f4f6;
+  background: transparent;
 }
 
 .media img {
@@ -77,6 +77,32 @@
 .sold-badge {
   background: rgba(18, 20, 26, 0.88);
   color: #fff;
+}
+
+.sale-badge {
+  background: var(--orange);
+  color: #fff;
+}
+
+.compare {
+  margin-left: 0.35rem;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-decoration: line-through;
+}
+
+.rating {
+  margin: 0;
+  color: #b54708;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.rating-count {
+  color: var(--muted);
+  font-weight: 700;
 }
 
 .cat-badge {

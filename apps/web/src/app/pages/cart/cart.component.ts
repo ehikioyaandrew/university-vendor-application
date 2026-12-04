@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
+import { assetUrl } from '../../core/media';
 import { Cart, CartLine } from '../../core/models';
 import { SessionService } from '../../core/session.service';
 import { HeaderComponent } from '../../shell/header/header.component';
@@ -39,6 +40,14 @@ export class CartComponent {
       next: (response) => (this.cart = response.data),
       error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load cart.'),
     });
+  }
+
+  thumb(row: CartLine): string | null {
+    return assetUrl(row.product?.image);
+  }
+
+  initial(row: CartLine): string {
+    return (row.product?.name?.trim()?.[0] || '?').toUpperCase();
   }
 
   stockCap(row: CartLine): number | null {

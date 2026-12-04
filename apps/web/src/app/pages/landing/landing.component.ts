@@ -3,12 +3,12 @@ import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { ApiService } from '../../core/api.service';
 import { Category, HomepageReview, HomepageSlide, HomepageStall, Product, Shop } from '../../core/models';
+import { assetUrl, resolveMediaPath } from '../../core/media';
 import { RealtimeService } from '../../core/realtime.service';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { PhotoComponent } from '../../shell/photo/photo.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
 import { CategoryChipsComponent } from '../../ui/category-chips/category-chips.component';
-import { LandingHeroComponent } from '../../ui/landing-hero/landing-hero.component';
 import { ProductCardComponent } from '../../ui/product-card/product-card.component';
 
 @Component({
@@ -17,7 +17,6 @@ import { ProductCardComponent } from '../../ui/product-card/product-card.compone
     HeaderComponent,
     SiteFooterComponent,
     ButtonModule,
-    LandingHeroComponent,
     CategoryChipsComponent,
     ProductCardComponent,
     PhotoComponent,
@@ -38,6 +37,7 @@ export class LandingComponent {
   curator = 'Ada';
   categoryId = '';
   shelfLoading = true;
+  heroIndex = 0;
 
   constructor() {
     this.api.categories().subscribe({ next: (r) => (this.categories = r.data ?? []) });
@@ -59,7 +59,12 @@ export class LandingComponent {
         this.api.categories().subscribe({ next: (r) => (this.categories = r.data ?? []) });
       }),
     ];
+    const heroTimer = setInterval(() => {
+      if (this.heroSlides.length < 2) return;
+      this.heroIndex = (this.heroIndex + 1) % this.heroSlides.length;
+    }, 6500);
     inject(DestroyRef).onDestroy(() => {
+      clearInterval(heroTimer);
       for (const off of offs) off();
       this.realtime.release();
     });
@@ -69,10 +74,15 @@ export class LandingComponent {
     this.api.homepageSlides().subscribe({
       next: (response) => {
         const rows = response.data ?? [];
-        this.heroSlides = rows.length ? rows : this.fallbackSlides();
+        this.setSlides(rows.length ? rows : this.fallbackSlides());
       },
-      error: () => (this.heroSlides = this.fallbackSlides()),
+      error: () => this.setSlides(this.fallbackSlides()),
     });
+  }
+
+  private setSlides(rows: HomepageSlide[]) {
+    this.heroSlides = rows.filter((row) => row.active !== false);
+    if (this.heroIndex >= this.heroSlides.length) this.heroIndex = 0;
   }
 
   private reloadProducts() {
@@ -87,8 +97,65 @@ export class LandingComponent {
   }
 
   get shown() {
-    if (!this.categoryId) return this.products.slice(0, 8);
-    return this.products.filter((item) => item.category?.documentId === this.categoryId).slice(0, 8);
+    if (!this.categoryId) return this.products.slice(0, 10);
+    return this.products.filter((item) => item.category?.documentId === this.categoryId).slice(0, 10);
+  }
+
+  /** Large featured tile = rotating slide. */
+  get mainSlide(): HomepageSlide | undefined {
+    return this.heroSlides[this.heroIndex];
+  }
+
+  /** Slides not on the main tile (feed the side promos). */
+  get otherSlides(): HomepageSlide[] {
+    return this.heroSlides.filter((_, i) => i !== this.heroIndex);
+  }
+
+  get sideTopSlide(): HomepageSlide | undefined {
+    return this.otherSlides[0];
+  }
+
+  /** Bottom promo prefers a live stall; falls back to another slide. */
+  get sideBottomStall(): HomepageStall | undefined {
+    return this.stalls[0];
+  }
+
+  get sideBottomSlide(): HomepageSlide | undefined {
+    return this.otherSlides[1] ?? this.otherSlides[0];
+  }
+
+  get heroCategory(): Category | undefined {
+    return this.categories[0];
+  }
+
+  slideSrc(slide?: HomepageSlide | null): string | null {
+    if (!slide) return null;
+    return assetUrl(slide.image) || resolveMediaPath(slide.imageUrl);
+  }
+
+  stallCover(stall?: HomepageStall | null): string | null {
+    return assetUrl(stall?.cover);
+  }
+
+  categoryImage(category: Category): string | null {
+    return assetUrl(category.image);
+  }
+
+  categoryInitial(category: Category): string {
+    return (category.name?.trim()?.[0] || '?').toUpperCase();
+  }
+
+  pickSlide(i: number) {
+    this.heroIndex = i;
+  }
+
+  go(slide?: HomepageSlide | null) {
+    const href = String(slide?.ctaHref || '/market').trim() || '/market';
+    if (href.startsWith('http')) {
+      window.open(href, '_blank', 'noopener');
+      return;
+    }
+    this.router.navigateByUrl(href);
   }
 
   stars(n: number) {

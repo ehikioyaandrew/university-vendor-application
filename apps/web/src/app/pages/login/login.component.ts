@@ -24,12 +24,24 @@ export class LoginComponent {
   error = '';
 
   submit() {
+    this.error = '';
     this.api.login({ phone: this.phone, password: this.password }).subscribe({
       next: (auth) => {
         this.session.save(auth.jwt, auth.user);
         this.router.navigateByUrl('/dashboard');
       },
-      error: () => (this.error = 'That phone and password did not match a shop.'),
+      error: (err) => {
+        const msg = String(err?.error?.error?.message || err?.error?.message || '');
+        if (/not found|no seller/i.test(msg)) {
+          this.error = 'No seller account for that phone. Sign up as a stall first, or check the number.';
+          return;
+        }
+        if (/password|invalid|match/i.test(msg)) {
+          this.error = 'That phone and password did not match a shop.';
+          return;
+        }
+        this.error = msg || 'That phone and password did not match a shop.';
+      },
     });
   }
 }

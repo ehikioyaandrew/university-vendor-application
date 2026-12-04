@@ -42,6 +42,7 @@ export class AdminCatalogComponent {
   editorKind: CatalogKind = 'category';
   editorId = '';
   editorName = '';
+  editorBlurb = '';
   editorLocation = '';
   editorLatitude = '';
   editorLongitude = '';
@@ -83,6 +84,7 @@ export class AdminCatalogComponent {
     this.editorKind = kind;
     this.editorId = '';
     this.editorName = '';
+    this.editorBlurb = '';
     this.editorLocation = '';
     this.editorLatitude = '';
     this.editorLongitude = '';
@@ -93,6 +95,7 @@ export class AdminCatalogComponent {
     this.editorKind = 'category';
     this.editorId = row.documentId;
     this.editorName = row.name;
+    this.editorBlurb = row.blurb || '';
     this.editorLocation = '';
     this.editorLatitude = '';
     this.editorLongitude = '';
@@ -135,6 +138,7 @@ export class AdminCatalogComponent {
       this.api
         .adminSaveCategory(token, {
           name,
+          blurb: this.editorBlurb.trim(),
           ...(this.editorId ? { documentId: this.editorId } : {}),
         })
         .subscribe({

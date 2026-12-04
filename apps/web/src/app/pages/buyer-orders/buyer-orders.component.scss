@@ -1,0 +1,335 @@
+:host {
+  display: block;
+}
+
+.orders-shell {
+  display: grid;
+  gap: 1rem;
+}
+
+.orders-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--orange-deep, var(--oja-deep, #9a3412));
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.orders-hero h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(30px, 4vw, 42px);
+  letter-spacing: -0.05em;
+  color: var(--ink);
+}
+
+.muted {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.orders-hero .muted {
+  margin: 8px 0 0;
+  max-width: 48ch;
+}
+
+:host ::ng-deep .board {
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.06);
+}
+
+.board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem 0;
+}
+
+.board-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.board-head p {
+  margin: 0.2rem 0 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.filters-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.filters-grid label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.filters-grid span {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.spend-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 1.4fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+:host ::ng-deep .spend-card.p-card,
+:host ::ng-deep .spend-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0;
+  box-shadow:
+    0 18px 40px rgba(18, 20, 26, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+:host ::ng-deep .spend-card .p-card-body,
+:host ::ng-deep .spend-card .p-card-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+
+:host ::ng-deep .spend-card .p-card-header,
+:host ::ng-deep .spend-card .board-head {
+  background: transparent;
+}
+
+:host ::ng-deep .spend-total {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.35), transparent 55%),
+    linear-gradient(145deg, #ff8a3d 0%, #ff5c14 48%, #c2410c 100%);
+  color: #fff7ed;
+}
+
+:host ::ng-deep .spend-stalls {
+  background:
+    radial-gradient(110% 80% at 0% 0%, rgba(255, 255, 255, 0.28), transparent 50%),
+    linear-gradient(145deg, #1f2a44 0%, #334155 52%, #0f766e 100%);
+  color: #f8fafc;
+}
+
+:host ::ng-deep .spend-card .board-head h2,
+:host ::ng-deep .spend-card .spend-figure {
+  color: inherit;
+}
+
+:host ::ng-deep .spend-card .board-head p,
+:host ::ng-deep .spend-card .empty {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.spend-body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 4.75rem;
+}
+
+.spend-figure {
+  display: block;
+  font-family: var(--display);
+  font-size: clamp(1.9rem, 3.2vw, 2.55rem);
+  letter-spacing: -0.04em;
+  text-shadow: 0 10px 24px rgba(18, 20, 26, 0.18);
+}
+
+.spend-vendors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+:host ::ng-deep .spend-stalls .p-button {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+:host ::ng-deep .spend-stalls .p-button:not(.p-button-outlined) {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: transparent;
+  color: #0f172a;
+}
+
+.empty {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.orders-empty {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+:host ::ng-deep .orders-table {
+  .p-datatable-tbody > tr.owed-row {
+    background: rgba(255, 92, 20, 0.04);
+  }
+
+  .p-datatable-tbody > tr.focus-row {
+    box-shadow: inset 3px 0 0 #ff5c14;
+  }
+
+  .acts {
+    white-space: nowrap;
+  }
+}
+
+.order-thumb {
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.08);
+}
+
+.order-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.order-thumb span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-family: var(--display);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--orange);
+  background: rgba(255, 92, 20, 0.08);
+}
+
+.order-detail {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.35rem 0.25rem 0.85rem;
+}
+
+:host ::ng-deep .pay-card {
+  background: rgba(255, 92, 20, 0.08);
+  box-shadow: none;
+}
+
+.pay-copy {
+  margin: 0 0 0.65rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #9a3412;
+}
+
+.pay-email {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.75rem;
+}
+
+.pay-email span {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9a3412;
+}
+
+.pay-email.need input {
+  box-shadow: inset 0 0 0 2px rgba(220, 38, 38, 0.55);
+}
+
+.order-lines {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.order-line {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: center;
+}
+
+.order-progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-progress li {
+  border-radius: 10px;
+  padding: 0.45rem 0.25rem;
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #98a2b3;
+  background: rgba(18, 20, 26, 0.04);
+}
+
+.order-progress li.done {
+  color: #067647;
+  background: rgba(6, 118, 71, 0.1);
+}
+
+.order-progress li.on {
+  color: #b54708;
+  background: rgba(255, 106, 0, 0.16);
+}
+
+.rate-box {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.feedback-board {
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 900px) {
+  .filters-grid,
+  .spend-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .order-progress {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

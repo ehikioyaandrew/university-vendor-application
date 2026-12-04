@@ -480,6 +480,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (!(await requireOjaAdmin(strapi, ctx))) return;
     const rows = await strapi.documents('api::category.category').findMany({
       sort: { name: 'asc' },
+      populate: { image: true } as any,
       limit: 200,
     });
     ctx.body = { data: rows };
@@ -491,17 +492,22 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     const name = String(body.name ?? '').trim();
     if (name.length < 2) return ctx.badRequest('Category name is required');
     const slug = slugify(String(body.slug || name));
+    const blurb = String(body.blurb ?? '').trim().slice(0, 120);
+    const data: Record<string, unknown> = { name, slug, blurb };
+    if (body.image) data.image = body.image;
     if (body.documentId) {
       const updated = await strapi.documents('api::category.category').update({
         documentId: body.documentId,
-        data: { name, slug },
+        data: data as any,
+        populate: { image: true } as any,
       });
       emitSitePulse('admin:category');
       ctx.body = { data: updated };
       return;
     }
     const created = await strapi.documents('api::category.category').create({
-      data: { name, slug },
+      data: data as any,
+      populate: { image: true } as any,
     });
     emitSitePulse('admin:category');
     ctx.body = { data: created };
