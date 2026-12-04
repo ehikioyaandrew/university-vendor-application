@@ -75,8 +75,8 @@ async function maybeWhatsAppNewOrder(
       : '—';
   const code = String(input.orderCode || '').slice(0, 40) || 'new';
 
-  // Meta template body must match:
-  // "Hi {{1}}, new Oja order for {{2}}: {{3}} paid ₦{{4}}. Code {{5}}. Open Oja to prepare."
+  // Meta template body must match (avoid the word "Code" — Meta may classify as Auth):
+  // "Hi {{1}}, new Oja order for {{2}}: {{3}} paid NGN {{4}}. Order {{5}}. Open Oja to prepare."
   await sendWhatsAppTemplate(strapi, {
     to: phone,
     template,
