@@ -548,6 +548,22 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       ctx.body = { data: updated };
       return;
     }
+
+    const HERO_SLIDE_LIMIT = 4;
+    const existing = await strapi.documents('api::homepage-slide.homepage-slide').findMany({
+      sort: 'sortOrder:asc',
+      limit: 50,
+    });
+    // Keep the carousel at 4: drop the oldest slots when admin adds a new slide.
+    const overflow = existing.length + 1 - HERO_SLIDE_LIMIT;
+    if (overflow > 0) {
+      for (const row of existing.slice(0, overflow)) {
+        await strapi.documents('api::homepage-slide.homepage-slide').delete({
+          documentId: row.documentId,
+        });
+      }
+    }
+
     const created = await strapi.documents('api::homepage-slide.homepage-slide').create({
       data,
       populate: { image: true },

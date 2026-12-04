@@ -6,7 +6,7 @@ export default factories.createCoreController('api::homepage-slide.homepage-slid
       filters: { active: { $eq: true } },
       populate: { image: true },
       sort: 'sortOrder:asc',
-      limit: 12,
+      limit: 4,
     });
     ctx.body = { data: rows };
   },

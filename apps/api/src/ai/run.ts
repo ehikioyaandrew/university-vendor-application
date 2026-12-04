@@ -389,11 +389,13 @@ function singleMediaInput(value: unknown) {
   return Array.isArray(value) ? value.slice(0, 1) : [value];
 }
 
+const HERO_SLIDE_LIMIT = 4;
+
 /** Ada reuses stall cover / product photos already on Oja — no new uploads. */
 async function syncAdaHeroSlides(strapi: Core.Strapi, picked: ScoredStall[]) {
+  // Full replace: wipe every hero slide (admin + Ada) so the carousel stays at most 4.
   const existing = await strapi.documents('api::homepage-slide.homepage-slide').findMany({
-    filters: { managedByAda: { $eq: true } },
-    limit: 20,
+    limit: 50,
   });
   for (const row of existing) {
     await strapi.documents('api::homepage-slide.homepage-slide').delete({ documentId: row.documentId });
@@ -423,7 +425,7 @@ async function syncAdaHeroSlides(strapi: Core.Strapi, picked: ScoredStall[]) {
   ];
 
   let created = 0;
-  for (let i = 0; i < picked.length; i++) {
+  for (let i = 0; i < picked.length && created < HERO_SLIDE_LIMIT; i++) {
     const row = picked[i];
     const shop = row.shop;
     const mediaId = heroMediaId(shop);
@@ -433,7 +435,7 @@ async function syncAdaHeroSlides(strapi: Core.Strapi, picked: ScoredStall[]) {
     const name = String(shop.name || 'Campus stall').trim().slice(0, 40);
     const spot = String(shop.spot || 'campus spot').trim().slice(0, 48);
     const campus = String(shop.university?.name || '').trim().slice(0, 48);
-    const line = lines[i % lines.length];
+    const line = lines[created % lines.length];
     const image = singleMediaInput(mediaId);
     await strapi.documents('api::homepage-slide.homepage-slide').create({
       data: {
@@ -441,7 +443,7 @@ async function syncAdaHeroSlides(strapi: Core.Strapi, picked: ScoredStall[]) {
         subtitle: line.subtitle(spot, campus),
         ctaLabel: 'Visit stall',
         ctaHref: `/shops/${shop.documentId}`,
-        sortOrder: i,
+        sortOrder: created,
         active: true,
         managedByAda: true,
         imageUrl: '',
