@@ -4,10 +4,22 @@
       <p class="m-0 justify-self-start rounded-full bg-oja-soft px-3 py-1.5 text-[13px] font-extrabold text-oja-ink">
         Seller door
       </p>
-      <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">Welcome back.</h1>
-      <p class="m-0 font-semibold leading-relaxed text-oja-muted">
-        Your stall is still on the market. Jump in and see who is waiting.
-      </p>
+      @if (mode === 'login') {
+        <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">Welcome back.</h1>
+        <p class="m-0 font-semibold leading-relaxed text-oja-muted">
+          Your stall is still on the market. Jump in and see who is waiting.
+        </p>
+      } @else if (mode === 'forgot') {
+        <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">Reset password.</h1>
+        <p class="m-0 font-semibold leading-relaxed text-oja-muted">
+          We’ll text a code to the stall phone. Seller accounts don’t use email login.
+        </p>
+      } @else {
+        <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">New password.</h1>
+        <p class="m-0 font-semibold leading-relaxed text-oja-muted">
+          Enter the SMS code and choose a new password for this stall.
+        </p>
+      }
     </div>
 
     <app-field label="Phone">
@@ -19,31 +31,94 @@
         autocomplete="username"
         placeholder="080…"
         required
+        [readonly]="mode === 'reset'"
       />
     </app-field>
-    <app-field label="Password">
-      <p-password
-        name="password"
-        [(ngModel)]="password"
-        [feedback]="false"
-        [toggleMask]="true"
-        [fluid]="true"
-        autocomplete="current-password"
-      />
-    </app-field>
+
+    @if (mode === 'login') {
+      <app-field label="Password">
+        <p-password
+          name="password"
+          [(ngModel)]="password"
+          [feedback]="false"
+          [toggleMask]="true"
+          [fluid]="true"
+          autocomplete="current-password"
+        />
+      </app-field>
+    }
+
+    @if (mode === 'reset') {
+      <app-field label="SMS code">
+        <input
+          pInputText
+          name="code"
+          [(ngModel)]="code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          placeholder="6 digits"
+          required
+        />
+      </app-field>
+      <app-field label="New password">
+        <p-password
+          name="password"
+          [(ngModel)]="password"
+          [feedback]="false"
+          [toggleMask]="true"
+          [fluid]="true"
+          autocomplete="new-password"
+        />
+      </app-field>
+      <app-field label="Confirm password">
+        <p-password
+          name="confirm"
+          [(ngModel)]="confirm"
+          [feedback]="false"
+          [toggleMask]="true"
+          [fluid]="true"
+          autocomplete="new-password"
+        />
+      </app-field>
+    }
+
     @if (error) {
       <p-message severity="error" [text]="error" />
     }
-    <p-button type="submit" label="Enter Oja" [fluid]="true" />
+    @if (info) {
+      <p-message severity="info" [text]="info" />
+    }
+
+    <p-button
+      type="submit"
+      [label]="mode === 'login' ? 'Enter Oja' : mode === 'forgot' ? 'Send SMS code' : 'Save & enter'"
+      [fluid]="true"
+      [loading]="busy"
+      [disabled]="busy"
+    />
 
     <div class="grid gap-3 pt-1">
-      <p class="m-0 font-semibold text-oja-muted">
-        New stall? <a class="font-extrabold text-oja-deep" routerLink="/signup">Open one</a>
-      </p>
-      <p class="m-0 text-[13px] font-semibold text-oja-muted">
-        Shopping as a student?
-        <a class="font-extrabold text-oja-deep" routerLink="/buy">Student door</a>
-      </p>
+      @if (mode === 'login') {
+        <p class="m-0 font-semibold text-oja-muted">
+          Forgot password?
+          <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="showForgot()">
+            Reset with SMS
+          </button>
+        </p>
+        <p class="m-0 font-semibold text-oja-muted">
+          New stall? <a class="font-extrabold text-oja-deep" routerLink="/signup">Open one</a>
+        </p>
+        <p class="m-0 text-[13px] font-semibold text-oja-muted">
+          Shopping as a student?
+          <a class="font-extrabold text-oja-deep" routerLink="/buy">Student door</a>
+        </p>
+      } @else {
+        <p class="m-0 font-semibold text-oja-muted">
+          <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="showLogin()">
+            Back to sign in
+          </button>
+        </p>
+      }
     </div>
   </form>
 </app-auth-stage>

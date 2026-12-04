@@ -159,6 +159,29 @@ export class ApiService {
       );
   }
 
+  sellerForgotPassword(phone: string) {
+    return this.http.post<{ data: { ok: boolean; message: string; smsSent?: boolean } }>(
+      `${this.base}/api/auth/seller/forgot-password`,
+      { phone: normalizeNgPhone(phone) },
+    );
+  }
+
+  sellerResetPassword(input: { phone: string; code: string; password: string }) {
+    return this.http.post<AuthResponse>(`${this.base}/api/auth/seller/reset-password`, {
+      phone: normalizeNgPhone(input.phone),
+      code: input.code,
+      password: input.password,
+    });
+  }
+
+  adminResetSellerPassword(token: string, shopId: string, password: string) {
+    return this.http.post<{ data: { ok: boolean; message?: string } }>(
+      `${this.base}/api/admin/shops/${shopId}/reset-password`,
+      { data: { password } },
+      { headers: this.auth(token) },
+    );
+  }
+
   private loginSellerLocal(phone: string, password: string): Observable<AuthResponse> {
     const identifiers = sellerAuthIdentifiers(phone);
     const attempt = (index: number): Observable<AuthResponse> => {

@@ -784,6 +784,34 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     };
   },
 
+  /** Ops can unlock a locked-out seller without SMS. */
+  async resetSellerPassword(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const password = String(body.password ?? '').trim();
+    if (password.length < 6) return ctx.badRequest('New password must be at least 6 characters');
+
+    const shop = await strapi.documents('api::shop.shop').findOne({
+      documentId: ctx.params.id,
+      populate: { owner: true },
+    });
+    if (!shop) return ctx.notFound('Shop not found');
+    const owner = shop.owner as { id?: number; email?: string } | undefined;
+    if (!owner?.id) return ctx.badRequest('That stall has no owner account');
+
+    await strapi.plugin('users-permissions').service('user').edit(owner.id, {
+      password,
+      resetPasswordToken: null,
+    });
+    ctx.body = {
+      data: {
+        ok: true,
+        ownerEmail: owner.email || null,
+        message: 'Seller password updated. They can sign in on the seller door now.',
+      },
+    };
+  },
+
   async smsTemplates(ctx) {
     if (!(await requireOjaAdmin(strapi, ctx))) return;
     const rows = await strapi.documents('api::sms-template.sms-template').findMany({

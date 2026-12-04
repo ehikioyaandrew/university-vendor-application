@@ -50,6 +50,12 @@ export default {
     },
     {
       method: 'POST',
+      path: '/admin/shops/:id/reset-password',
+      handler: 'ops.resetSellerPassword',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
       path: '/admin/shops/:id/remind',
       handler: 'ops.sendReminder',
       config: { auth: {} },

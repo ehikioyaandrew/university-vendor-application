@@ -132,6 +132,7 @@ const ojaAdminActions = [
   'api::ops.ops.auditLogs',
   'api::ops.ops.setShopOpen',
   'api::ops.ops.peekShop',
+  'api::ops.ops.resetSellerPassword',
   'api::ops.ops.smsTemplates',
   'api::ops.ops.saveSmsTemplate',
   'api::ops.ops.deleteSmsTemplate',

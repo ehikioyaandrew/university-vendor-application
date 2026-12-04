@@ -10,38 +10,136 @@ import { SessionService } from '../../core/session.service';
 import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
 import { FieldComponent } from '../../ui/field/field.component';
 
+type Mode = 'login' | 'forgot' | 'reset';
+
 @Component({
   selector: 'app-login',
-  imports: [AuthStageComponent, FormsModule, RouterLink, FieldComponent, ButtonModule, InputTextModule, PasswordModule, MessageModule],
+  imports: [
+    AuthStageComponent,
+    FormsModule,
+    RouterLink,
+    FieldComponent,
+    ButtonModule,
+    InputTextModule,
+    PasswordModule,
+    MessageModule,
+  ],
   templateUrl: './login.component.html',
 })
 export class LoginComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+  mode: Mode = 'login';
   phone = '';
   password = '';
+  code = '';
+  confirm = '';
   error = '';
+  info = '';
+  busy = false;
+
+  showForgot() {
+    this.mode = 'forgot';
+    this.error = '';
+    this.info = '';
+    this.code = '';
+    this.password = '';
+    this.confirm = '';
+  }
+
+  showLogin() {
+    this.mode = 'login';
+    this.error = '';
+    this.info = '';
+    this.code = '';
+  }
 
   submit() {
+    if (this.mode === 'forgot') {
+      this.requestCode();
+      return;
+    }
+    if (this.mode === 'reset') {
+      this.resetPassword();
+      return;
+    }
     this.error = '';
+    this.info = '';
+    this.busy = true;
     this.api.login({ phone: this.phone, password: this.password }).subscribe({
       next: (auth) => {
+        this.busy = false;
         this.session.save(auth.jwt, auth.user);
         this.router.navigateByUrl('/dashboard');
       },
       error: (err) => {
+        this.busy = false;
         const msg = String(err?.error?.error?.message || err?.error?.message || '');
         if (/not found|no seller/i.test(msg)) {
           this.error = 'No seller account for that phone. Sign up as a stall first, or check the number.';
           return;
         }
         if (/password|invalid|match/i.test(msg)) {
-          this.error = 'That phone and password did not match a shop.';
+          this.error = 'That phone and password did not match a shop. Try Forgot password.';
           return;
         }
         this.error = msg || 'That phone and password did not match a shop.';
       },
     });
+  }
+
+  private requestCode() {
+    this.error = '';
+    this.info = '';
+    if (!this.phone.trim()) {
+      this.error = 'Enter the stall phone number.';
+      return;
+    }
+    this.busy = true;
+    this.api.sellerForgotPassword(this.phone).subscribe({
+      next: (response) => {
+        this.busy = false;
+        this.info = response.data?.message || 'If that stall exists, a reset code was sent by SMS.';
+        this.mode = 'reset';
+      },
+      error: (err) => {
+        this.busy = false;
+        this.error =
+          err?.error?.error?.message ||
+          'Could not start reset. Ask Oja admin from Ops → stall peek, or try again.';
+      },
+    });
+  }
+
+  private resetPassword() {
+    this.error = '';
+    this.info = '';
+    if (this.password.length < 6) {
+      this.error = 'New password must be at least 6 characters.';
+      return;
+    }
+    if (this.password !== this.confirm) {
+      this.error = 'Passwords do not match.';
+      return;
+    }
+    if (!/^\d{6}$/.test(this.code.trim())) {
+      this.error = 'Enter the 6-digit SMS code.';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .sellerResetPassword({ phone: this.phone, code: this.code.trim(), password: this.password })
+      .subscribe({
+        next: (auth) => {
+          this.busy = false;
+          this.session.save(auth.jwt, auth.user);
+          this.router.navigateByUrl('/dashboard');
+        },
+        error: (err) => {
+          this.busy = false;
+          this.error = err?.error?.error?.message || 'Could not reset that password.';
+        },
+      });
   }
 }

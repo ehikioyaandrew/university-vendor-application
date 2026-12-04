@@ -27,6 +27,34 @@
     }
   </div>
 
+  <p-card styleClass="panel reset-panel">
+    <ng-template pTemplate="header"><h3>Reset seller password</h3></ng-template>
+    <p class="muted">
+      Unlock {{ peek.shop.ownerName || 'this stall' }}
+      @if (peek.shop.ownerPhone) {
+        ({{ peek.shop.ownerPhone }})
+      }
+      when they forget the seller-door password.
+    </p>
+    <div class="reset-row">
+      <p-password
+        [(ngModel)]="newSellerPassword"
+        [feedback]="false"
+        [toggleMask]="true"
+        placeholder="New password (6+)"
+        styleClass="w-full"
+        inputStyleClass="w-full"
+      />
+      <p-button
+        label="Set password"
+        icon="pi pi-key"
+        [loading]="busy"
+        [disabled]="busy"
+        (onClick)="resetSellerPassword()"
+      />
+    </div>
+  </p-card>
+
   <div class="metrics">
     <article class="metric"><span>Made</span><strong>₦{{ peek.book.made | number }}</strong></article>
     <article class="metric"><span>Cash</span><strong>₦{{ peek.book.cash | number }}</strong></article>

@@ -5,6 +5,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
+import { PasswordModule } from 'primeng/password';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -25,6 +27,8 @@ import { SessionService } from '../../../core/session.service';
     AvatarModule,
     ButtonModule,
     CardModule,
+    InputTextModule,
+    PasswordModule,
     SelectButtonModule,
     TableModule,
     TagModule,
@@ -44,6 +48,7 @@ export class AdminPeekComponent {
   range: SalesRange = 'day';
   busy = false;
   shopId = '';
+  newSellerPassword = '';
 
   ranges = [
     { id: 'day' as const, label: 'Today' },
@@ -89,6 +94,28 @@ export class AdminPeekComponent {
 
   get canApprove() {
     return this.peek?.shop?.status === 'pending' || this.peek?.shop?.shelf === 'pending';
+  }
+
+  resetSellerPassword() {
+    const token = this.session.token();
+    const password = this.newSellerPassword.trim();
+    if (!token || !this.shopId) return;
+    if (password.length < 6) {
+      this.notify.fail('New password must be at least 6 characters.');
+      return;
+    }
+    this.busy = true;
+    this.api.adminResetSellerPassword(token, this.shopId, password).subscribe({
+      next: (response) => {
+        this.busy = false;
+        this.newSellerPassword = '';
+        this.notify.ok(response.data?.message || 'Seller password updated.');
+      },
+      error: (err) => {
+        this.busy = false;
+        this.notify.fail(err?.error?.error?.message || 'Could not reset seller password.');
+      },
+    });
   }
 
   approve() {

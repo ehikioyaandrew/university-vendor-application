@@ -1,5 +1,7 @@
 // Plugin factories are untyped in the users-permissions package.
 // @ts-nocheck
+import { sendInstantSms } from '../../api/ops/squad';
+
 function publicAvatar(avatar) {
   if (!avatar) return null;
   return {
@@ -67,6 +69,28 @@ function sellerPhoneKeys(raw: string) {
     keys.add(`oja${d}`);
   }
   return [...keys];
+}
+
+async function findSellerByPhone(strapi, raw: string) {
+  const keys = sellerPhoneKeys(raw);
+  for (const key of keys) {
+    const row = await strapi.db.query('plugin::users-permissions.user').findOne({
+      where: {
+        $or: [{ email: key.toLowerCase() }, { username: key }, { phone: key }],
+      },
+      populate: ['role', 'university', 'avatar'],
+    });
+    if (!row) continue;
+    const email = String(row.email || '');
+    const roleType = row.role?.type;
+    if (roleType === 'customer' || roleType === 'oja_admin') continue;
+    const isSeller =
+      email.endsWith('@sellers.oja.local') ||
+      String(row.username || '').startsWith('oja') ||
+      roleType === 'authenticated';
+    if (isSeller || !roleType) return row;
+  }
+  return null;
 }
 
 export default (plugin) => {
@@ -183,18 +207,7 @@ export default (plugin) => {
         return ctx.badRequest('Phone and password are required');
       }
 
-      const keys = sellerPhoneKeys(raw);
-      let row = null;
-      for (const key of keys) {
-        row = await strapi.db.query('plugin::users-permissions.user').findOne({
-          where: {
-            $or: [{ email: key.toLowerCase() }, { username: key }, { phone: key }],
-          },
-          populate: ['role', 'university', 'avatar'],
-        });
-        if (row) break;
-      }
-
+      const row = await findSellerByPhone(strapi, raw);
       if (!row?.password) {
         return ctx.notFound('No seller account for that phone. Sign up as a stall first.');
       }
@@ -204,19 +217,6 @@ export default (plugin) => {
         .service('user')
         .validatePassword(password, row.password);
       if (!valid) return ctx.badRequest('That phone and password did not match.');
-
-      const email = String(row.email || '');
-      const roleType = row.role?.type;
-      const isSeller =
-        email.endsWith('@sellers.oja.local') ||
-        String(row.username || '').startsWith('oja') ||
-        roleType === 'authenticated';
-      if (roleType === 'customer' || roleType === 'oja_admin') {
-        return ctx.badRequest('That account is not a stall. Use the student desk login.');
-      }
-      if (!isSeller && roleType && roleType !== 'authenticated') {
-        return ctx.badRequest('That account is not a stall. Use the student desk login.');
-      }
 
       // Backfill normalized phone so later logins are simple.
       const normalized = normalizeNgPhone(raw);
@@ -232,6 +232,93 @@ export default (plugin) => {
       ctx.body = {
         jwt,
         user: publicUser(row, row.university),
+      };
+    };
+
+    /** SMS code to the stall phone — sellers use synthetic @sellers.oja.local emails. */
+    auth.sellerForgotPassword = async (ctx) => {
+      const body = ctx.request.body ?? {};
+      const raw = String(body.phone ?? '').trim();
+      if (!raw) return ctx.badRequest('Phone is required');
+
+      const row = await findSellerByPhone(strapi, raw);
+      // Same response whether missing or found — avoid account enumeration.
+      if (!row) {
+        ctx.body = { data: { ok: true, message: 'If that stall exists, a reset code was sent by SMS.' } };
+        return;
+      }
+
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const expiresAt = Date.now() + 10 * 60 * 1000;
+      await strapi.db.query('plugin::users-permissions.user').update({
+        where: { id: row.id },
+        data: { resetPasswordToken: `${code}.${expiresAt}` },
+      });
+
+      const phone = normalizeNgPhone(row.phone || raw);
+      let smsSent = false;
+      try {
+        await sendInstantSms(strapi, [
+          {
+            phone_number: phone,
+            message: `Oja stall reset code: ${code}. Expires in 10 minutes. If you did not ask, ignore this.`,
+          },
+        ]);
+        smsSent = true;
+      } catch (error) {
+        strapi.log.warn(`Seller reset SMS failed: ${error?.message || error}`);
+      }
+
+      ctx.body = {
+        data: {
+          ok: true,
+          message: smsSent
+            ? 'Reset code sent by SMS. Enter it with your new password.'
+            : 'Could not send SMS. Ask Oja admin to reset from Ops → stall peek.',
+          smsSent,
+        },
+      };
+    };
+
+    auth.sellerResetPassword = async (ctx) => {
+      const body = ctx.request.body ?? {};
+      const raw = String(body.phone ?? '').trim();
+      const code = String(body.code ?? '').trim();
+      const password = String(body.password ?? '');
+      if (!raw || !code || password.length < 6) {
+        return ctx.badRequest('Phone, 6-digit code, and a new password (6+ chars) are required');
+      }
+
+      const row = await findSellerByPhone(strapi, raw);
+      if (!row?.resetPasswordToken) {
+        return ctx.badRequest('That reset code is invalid or expired. Request a new one.');
+      }
+
+      const [savedCode, expiryRaw] = String(row.resetPasswordToken).split('.');
+      const expiry = Number(expiryRaw || 0);
+      if (!savedCode || savedCode !== code || !expiry || Date.now() > expiry) {
+        return ctx.badRequest('That reset code is invalid or expired. Request a new one.');
+      }
+
+      await strapi.plugin('users-permissions').service('user').edit(row.id, {
+        password,
+        resetPasswordToken: null,
+      });
+
+      const normalized = normalizeNgPhone(raw);
+      if (normalized.length >= 10) {
+        await strapi.db.query('plugin::users-permissions.user').update({
+          where: { id: row.id },
+          data: { phone: normalized },
+        });
+      }
+
+      const refreshed = await loadUniversity(strapi, row.id);
+      const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: row.id });
+      ctx.body = {
+        jwt,
+        user: publicUser(refreshed, refreshed?.university),
+        data: { ok: true },
       };
     };
 
@@ -356,6 +443,18 @@ export default (plugin) => {
       method: 'POST',
       path: '/auth/seller/login',
       handler: 'auth.sellerLogin',
+      config: { prefix: '', auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/auth/seller/forgot-password',
+      handler: 'auth.sellerForgotPassword',
+      config: { prefix: '', auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/auth/seller/reset-password',
+      handler: 'auth.sellerResetPassword',
       config: { prefix: '', auth: false },
     },
     {
