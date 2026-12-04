@@ -4,6 +4,7 @@ import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
+import { AdminShellStore } from './admin-shell.store';
 
 @Component({
   selector: 'app-admin-shell',
@@ -15,15 +16,18 @@ export class AdminShellComponent {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly realtime = inject(RealtimeService);
+  readonly shell = inject(AdminShellStore);
 
   /** Bumped on admin:refresh so child pages can react via input if needed. */
   pulseAt = 0;
 
   constructor() {
     if (!this.session.token()) return;
+    this.shell.refreshBadges();
     this.realtime.connect({ allowGuest: false });
     const off = this.realtime.onAdminRefresh(() => {
       this.pulseAt = Date.now();
+      this.shell.refreshBadges();
     });
     const offHero = this.realtime.onHeroRefresh(() => {
       this.pulseAt = Date.now();

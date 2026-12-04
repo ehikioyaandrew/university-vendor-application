@@ -372,7 +372,28 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       sort: { createdAt: 'desc' },
       limit: 100,
     });
-    ctx.body = { data: rows };
+    const unread = rows.filter((row) => !row.adminReadAt).length;
+    ctx.body = { data: rows, meta: { unread } };
+  },
+
+  async markNotificationsRead(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const id = String(ctx.request.body?.data?.id || '').trim();
+    const filters: Record<string, unknown> = {};
+    if (id) filters.documentId = id;
+    const rows = await strapi.documents('api::notification.notification').findMany({
+      filters,
+      limit: id ? 1 : 200,
+    });
+    const unread = rows.filter((row) => !row.adminReadAt);
+    const adminReadAt = new Date().toISOString();
+    for (const row of unread) {
+      await strapi.documents('api::notification.notification').update({
+        documentId: row.documentId,
+        data: { adminReadAt },
+      });
+    }
+    ctx.body = { data: { marked: unread.length } };
   },
 
   async settings(ctx) {

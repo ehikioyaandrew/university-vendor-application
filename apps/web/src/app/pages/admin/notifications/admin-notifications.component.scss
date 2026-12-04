@@ -9,6 +9,13 @@
   text-transform: uppercase;
 }
 
+.title-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+}
+
 h1 {
   margin: 0;
   font-family: var(--display);
@@ -18,6 +25,19 @@ h1 {
 
 .muted { margin: 8px 0 0; color: var(--muted); font-weight: 600; max-width: 560px; }
 .err { color: #b42318; font-weight: 700; }
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+:host ::ng-deep .note.unread {
+  box-shadow:
+    inset 3px 0 0 #ff6a00,
+    0 12px 30px rgba(18, 20, 26, 0.05);
+}
 
 .timeline {
   display: grid;

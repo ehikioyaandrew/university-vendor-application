@@ -115,6 +115,7 @@ export interface AdminNotification {
   status: string;
   sentAt?: string | null;
   readAt?: string | null;
+  adminReadAt?: string | null;
   shop?: Shop | null;
   createdAt?: string;
 }
@@ -499,4 +500,5 @@ export interface AuthResponse {
 
 export interface ListResponse<T> {
   data: T[];
+  meta?: { unread?: number; count?: number; [key: string]: unknown };
 }

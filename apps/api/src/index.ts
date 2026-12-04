@@ -114,6 +114,7 @@ const ojaAdminActions = [
   'api::ops.ops.setSubscription',
   'api::ops.ops.sendReminder',
   'api::ops.ops.notifications',
+  'api::ops.ops.markNotificationsRead',
   'api::ops.ops.broadcastSms',
   'api::ops.ops.settings',
   'api::ops.ops.saveSettings',

@@ -254,6 +254,14 @@ export class ApiService {
     });
   }
 
+  adminMarkNotificationsRead(token: string, id?: string) {
+    return this.http.post<{ data: { marked: number } }>(
+      `${this.base}/api/admin/notifications/read`,
+      { data: id ? { id } : {} },
+      { headers: this.auth(token) },
+    );
+  }
+
   adminSettings(token: string) {
     return this.http.get<{ data: SquadSettings }>(`${this.base}/api/admin/settings`, {
       headers: this.auth(token),

@@ -24,9 +24,19 @@
           <i class="pi pi-percentage"></i>
           <span>Fees</span>
         </a>
-        <a routerLink="/ops/notifications" routerLinkActive="on">
+        <a routerLink="/ops/notifications" routerLinkActive="on" class="nav-with-badge">
           <i class="pi pi-bell"></i>
           <span>Notifications</span>
+          @if (shell.unreadNotifications > 0) {
+            <em>{{ shell.unreadNotifications }}</em>
+          }
+        </a>
+        <a routerLink="/ops/tickets" routerLinkActive="on" class="nav-with-badge">
+          <i class="pi pi-ticket"></i>
+          <span>Tickets</span>
+          @if (shell.openTickets > 0) {
+            <em>{{ shell.openTickets }}</em>
+          }
         </a>
         <a routerLink="/ops/messages" routerLinkActive="on">
           <i class="pi pi-comments"></i>

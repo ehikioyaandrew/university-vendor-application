@@ -4,12 +4,18 @@
     <h1>Pawpaw’s crew</h1>
     <p class="muted">
       Auto mode: feedback, orders, pending stalls, low stock, and pulse run themselves.
-      You only approve bug-fix proposals.
+      Review tickets on the Tickets menu.
       @if (crew) {
         · LLM polish {{ crew.llmEnabled ? 'on' : 'off' }}
       }
     </p>
   </div>
+  <a routerLink="/ops/tickets" class="tickets-link">
+    Open tickets
+    @if (awaitingCount > 0) {
+      <em>{{ awaitingCount }}</em>
+    }
+  </a>
 </header>
 
 
@@ -59,161 +65,6 @@
   }
 </div>
 
-<p-card styleClass="board">
-  <ng-template pTemplate="header">
-    <div class="board-head">
-      <div>
-        <h2>Bugs awaiting your approval</h2>
-        <p>Fola → Tomi → Remi/Segun auto-propose. Nothing deploys until you approve.</p>
-      </div>
-    </div>
-  </ng-template>
-
-  <div class="job-list">
-    @for (ticket of awaiting; track ticket.documentId) {
-      <article class="job hot">
-        @if (agentFor(ticket.assignedAgent || 'tomi'); as agent) {
-          <app-ai-face [name]="agent.name" [color]="agent.color" [emoji]="agent.emoji" size="sm" />
-        }
-        <div class="job-body">
-          <div class="job-top">
-            <strong>{{ ticket.code }} · {{ ticket.title }}</strong>
-            <p-tag [value]="ticket.status" [severity]="statusSeverity(ticket.status)" [rounded]="true" />
-          </div>
-          <p>{{ ticket.body }}</p>
-          <div class="meta">
-            <span>{{ ticket.category }}</span>
-            <span>{{ ticket.area }}</span>
-            <span>{{ ticket.priority }}</span>
-            <span>{{ ticket.audience }}</span>
-          </div>
-          <div class="ticket-actions">
-            <p-button
-              label="Approve"
-              icon="pi pi-check"
-              size="small"
-              severity="success"
-              [loading]="decidingId === ticket.documentId"
-              (onClick)="decide(ticket, 'approve')"
-            />
-            <p-button
-              label="Reject"
-              icon="pi pi-times"
-              size="small"
-              severity="danger"
-              [outlined]="true"
-              [loading]="decidingId === ticket.documentId"
-              (onClick)="decide(ticket, 'reject')"
-            />
-          </div>
-        </div>
-      </article>
-    } @empty {
-      <p class="empty">No bug fixes waiting. When vendors/students report bugs, Remi/Segun appear here automatically.</p>
-    }
-  </div>
-</p-card>
-
-<div class="split-boards">
-  <p-card styleClass="board">
-    <ng-template pTemplate="header">
-      <div class="board-head">
-        <div>
-          <h2>Improvements</h2>
-          <p>Ideas & UX — tracked, no auto-code</p>
-        </div>
-      </div>
-    </ng-template>
-    <div class="job-list">
-      @for (ticket of improvements; track ticket.documentId) {
-        <article class="job">
-          <div class="job-body">
-            <div class="job-top">
-              <strong>{{ ticket.code }} · {{ ticket.title }}</strong>
-              <p-tag value="improvement" severity="info" [rounded]="true" />
-            </div>
-            <p>{{ ticket.body }}</p>
-            <div class="meta">
-              <span>{{ ticket.priority }}</span>
-              <span>{{ ticket.audience }}</span>
-              <p-button label="Done" size="small" [text]="true" (onClick)="decide(ticket, 'done')" />
-            </div>
-          </div>
-        </article>
-      } @empty {
-        <p class="empty">No open improvements.</p>
-      }
-    </div>
-  </p-card>
-
-  <p-card styleClass="board">
-    <ng-template pTemplate="header">
-      <div class="board-head">
-        <div>
-          <h2>Praise / good views</h2>
-          <p>Logged by Fola — no tickets for Remi/Segun</p>
-        </div>
-      </div>
-    </ng-template>
-    <div class="job-list">
-      @for (ticket of praise; track ticket.documentId) {
-        <article class="job praise">
-          <div class="job-body">
-            <div class="job-top">
-              <strong>{{ ticket.title }}</strong>
-              <p-tag value="praise" severity="success" [rounded]="true" />
-            </div>
-            <p>{{ ticket.body }}</p>
-            <div class="meta">
-              <span>{{ ticket.audience }}</span>
-              @if (ticket.createdAt) {
-                <span>{{ ticket.createdAt | date: 'd MMM, HH:mm' }}</span>
-              }
-            </div>
-          </div>
-        </article>
-      } @empty {
-        <p class="empty">No praise yet.</p>
-      }
-    </div>
-  </p-card>
-</div>
-
-<p-card styleClass="board">
-  <ng-template pTemplate="header">
-    <div class="board-head">
-      <div>
-        <h2>All tickets</h2>
-        <p>Full support board</p>
-      </div>
-      <p-button label="Refresh" icon="pi pi-refresh" severity="secondary" [text]="true" (onClick)="load()" />
-    </div>
-  </ng-template>
-  <div class="job-list">
-    @for (ticket of tickets; track ticket.documentId) {
-      <article class="job">
-        <div class="job-body">
-          <div class="job-top">
-            <strong>{{ ticket.code }} · {{ ticket.title }}</strong>
-            <p-tag [value]="ticket.status" [severity]="statusSeverity(ticket.status)" [rounded]="true" />
-          </div>
-          <p>{{ ticket.body }}</p>
-          <div class="meta">
-            <span>{{ ticket.category }}</span>
-            <span>{{ ticket.area }}</span>
-            <span>{{ ticket.priority }}</span>
-            @if (ticket.createdAt) {
-              <span>{{ ticket.createdAt | date: 'd MMM, HH:mm' }}</span>
-            }
-          </div>
-        </div>
-      </article>
-    } @empty {
-      <p class="empty">No tickets yet — send feedback from seller Notifications or buyer My orders.</p>
-    }
-  </div>
-</p-card>
-
 <p-card styleClass="board jobs">
   <ng-template pTemplate="header">
     <div class="board-head">
@@ -221,6 +72,7 @@
         <h2>Auto activity</h2>
         <p>Jobs the crew ran on its own</p>
       </div>
+      <p-button label="Refresh" icon="pi pi-refresh" severity="secondary" [text]="true" (onClick)="load()" />
     </div>
   </ng-template>
 

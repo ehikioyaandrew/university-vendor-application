@@ -80,6 +80,12 @@ export default {
     },
     {
       method: 'POST',
+      path: '/admin/notifications/read',
+      handler: 'ops.markNotificationsRead',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
       path: '/admin/sms/broadcast',
       handler: 'ops.broadcastSms',
       config: { auth: {} },

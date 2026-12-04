@@ -29,6 +29,7 @@
     },
     "sentAt": { "type": "datetime" },
     "readAt": { "type": "datetime" },
+    "adminReadAt": { "type": "datetime" },
     "shop": {
       "type": "relation",
       "relation": "manyToOne",

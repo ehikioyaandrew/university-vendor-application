@@ -1,20 +1,39 @@
 <div class="title-block">
   <p class="eyebrow">Signals</p>
-  <h1>Notification log</h1>
-  <p class="muted">Reminders and suspend notes. WhatsApp and email plug in later; every send is stored here.</p>
+  <div class="title-row">
+    <div>
+      <h1>Notification log</h1>
+      <p class="muted">Reminders and suspend notes. Opening this page marks them read for the control room.</p>
+    </div>
+    @if (unreadCount > 0) {
+      <p-button
+        label="Mark all read"
+        icon="pi pi-check"
+        severity="secondary"
+        [outlined]="true"
+        [loading]="marking"
+        (onClick)="markAllRead()"
+      />
+    }
+  </div>
 </div>
 
 @if (error) { <p class="err">{{ error }}</p> }
 
 <div class="timeline">
   @for (row of rows; track row.documentId) {
-    <p-card styleClass="note">
+    <p-card styleClass="note" [class.unread]="!row.adminReadAt">
       <div class="top">
         <div>
           <strong>{{ row.title }}</strong>
           <p class="shop">{{ row.shop?.name || 'Shop' }}</p>
         </div>
-        <p-tag [value]="kindLabel(row.kind)" [severity]="kindSeverity(row.kind)" [rounded]="true" />
+        <div class="tags">
+          @if (!row.adminReadAt) {
+            <p-tag value="Unread" severity="warn" [rounded]="true" />
+          }
+          <p-tag [value]="kindLabel(row.kind)" [severity]="kindSeverity(row.kind)" [rounded]="true" />
+        </div>
       </div>
       <p class="body">{{ row.body }}</p>
       <div class="meta">
