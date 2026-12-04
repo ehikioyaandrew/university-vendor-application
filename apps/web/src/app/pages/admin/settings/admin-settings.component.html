@@ -70,8 +70,41 @@
       <input pInputText name="sender" [(ngModel)]="settings.squadSenderId" placeholder="Approved sender name from Squad" />
     </app-field>
 
+    <hr class="section-rule" />
+    <h2 class="section-title">WhatsApp (Meta Cloud API)</h2>
+    <p class="fee-note">Step 1: paste Meta credentials, save, then smoke-test. Order alerts need an approved utility template (step 2).</p>
+
+    <div class="row switch">
+      <div>
+        <strong>Enable WhatsApp</strong>
+        <p>Uses Meta Cloud API. Utility msgs ~₦9–10 each in NG.</p>
+      </div>
+      <p-toggleswitch [(ngModel)]="settings.whatsappEnabled" name="waEnabled" />
+    </div>
+
+    <app-field label="Phone number ID">
+      <input pInputText name="waPhoneId" [(ngModel)]="settings.whatsappPhoneNumberId" placeholder="From Meta → WhatsApp → API setup" />
+    </app-field>
+    <app-field label="WhatsApp Business Account ID">
+      <input pInputText name="waWaba" [(ngModel)]="settings.whatsappBusinessAccountId" placeholder="WABA ID" />
+    </app-field>
+    <app-field label="Webhook verify token">
+      <input pInputText name="waVerify" [(ngModel)]="settings.whatsappVerifyToken" placeholder="Any secret string you choose" />
+    </app-field>
+    <app-field [label]="settings.hasWhatsappToken ? 'Access token (leave blank to keep current)' : 'Access token'">
+      <p-password
+        name="waToken"
+        [(ngModel)]="whatsappToken"
+        [feedback]="false"
+        [toggleMask]="true"
+        [fluid]="true"
+        placeholder="Meta permanent / system-user token"
+      />
+    </app-field>
+
     <div class="hint">
-      <p><strong>Webhook URL</strong> (set this in Squad): <code>https://YOUR-API-HOST{{ settings.squadWebhookHint }}</code></p>
+      <p><strong>Squad webhook</strong>: <code>https://YOUR-API-HOST{{ settings.squadWebhookHint }}</code></p>
+      <p><strong>WhatsApp webhook</strong>: <code>https://YOUR-API-HOST{{ settings.whatsappWebhookHint }}</code></p>
       <p>Local testing uses sandbox keys. Live needs api-d.squadco.com and your business KYC.</p>
       <p>
         Stall “Connect Squad” calls Squad’s <strong>Aggregator / Sub-merchants</strong> API.
@@ -81,8 +114,30 @@
       </p>
       <p>POS stays on your Squad/GTBank settlement. Online multi-vendor uses sub-merchants per stall.</p>
       <p>SMS needs an approved sender ID on your Squad account. Reminders and campus broadcasts use Instant SMS; full template/bucket campaigns can come next.</p>
+      <p>See <code>infra/aws/WHATSAPP-STAGING.md</code> for the Meta checklist.</p>
     </div>
 
-    <p-button type="submit" label="Save Squad settings" icon="pi pi-check" [loading]="busy" />
+    <p-button type="submit" label="Save settings" icon="pi pi-check" [loading]="busy" />
   </form>
+
+  <div class="panel wa-test">
+    <h2 class="section-title">WhatsApp smoke test</h2>
+    <p class="fee-note">Session text needs that phone to have messaged your business number recently. Otherwise paste an approved template name.</p>
+    <app-field label="Phone">
+      <input pInputText name="waTestPhone" [(ngModel)]="testPhone" placeholder="080…" />
+    </app-field>
+    <app-field label="Message (session text)">
+      <input pInputText name="waTestMsg" [(ngModel)]="testMessage" />
+    </app-field>
+    <app-field label="Template name (optional)">
+      <input pInputText name="waTestTpl" [(ngModel)]="testTemplate" placeholder="e.g. hello_world or oja_new_order" />
+    </app-field>
+    <p-button
+      label="Send test"
+      icon="pi pi-send"
+      [loading]="testingWa"
+      [disabled]="!settings?.whatsappEnabled"
+      (onClick)="testWhatsApp()"
+    />
+  </div>
 }

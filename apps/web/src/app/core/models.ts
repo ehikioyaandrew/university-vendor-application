@@ -92,6 +92,12 @@ export interface SquadSettings {
   hasSecretKey: boolean;
   squadSmsEnabled: boolean;
   squadSenderId: string;
+  whatsappEnabled: boolean;
+  whatsappPhoneNumberId: string;
+  whatsappBusinessAccountId: string;
+  whatsappVerifyToken: string;
+  whatsappWebhookHint: string;
+  hasWhatsappToken: boolean;
 }
 
 export interface StallPlanOption {

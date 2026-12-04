@@ -60,6 +60,23 @@ h1 {
 .hint p:last-child { margin: 0; }
 .hint code { font-size: 12px; word-break: break-all; }
 
+.section-rule {
+  margin: 8px 0 4px;
+  border: 0;
+  border-top: 1px solid #eef0f3;
+}
+
+.section-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+
+.wa-test {
+  margin-top: 16px;
+}
+
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }

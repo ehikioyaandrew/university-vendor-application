@@ -789,6 +789,7 @@ export interface ApiNotificationNotification
       Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
     readAt: Schema.Attribute.DateTime;
+    adminReadAt: Schema.Attribute.DateTime;
     sentAt: Schema.Attribute.DateTime;
     shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
     status: Schema.Attribute.Enumeration<['queued', 'sent', 'failed']> &
@@ -871,6 +872,11 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
     squadSmsEnabled: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     squadWebhookHint: Schema.Attribute.String;
+    whatsappEnabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    whatsappPhoneNumberId: Schema.Attribute.String;
+    whatsappAccessToken: Schema.Attribute.Text & Schema.Attribute.Private;
+    whatsappBusinessAccountId: Schema.Attribute.String;
+    whatsappVerifyToken: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;

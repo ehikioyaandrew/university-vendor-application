@@ -26,6 +26,11 @@
     "yearlyPlanNaira": { "type": "integer", "default": 50000, "min": 0 },
     "squadWebhookHint": { "type": "string" },
     "squadSmsEnabled": { "type": "boolean", "default": false },
-    "squadSenderId": { "type": "string" }
+    "squadSenderId": { "type": "string" },
+    "whatsappEnabled": { "type": "boolean", "default": false },
+    "whatsappPhoneNumberId": { "type": "string" },
+    "whatsappAccessToken": { "type": "text", "private": true },
+    "whatsappBusinessAccountId": { "type": "string" },
+    "whatsappVerifyToken": { "type": "string" }
   }
 }

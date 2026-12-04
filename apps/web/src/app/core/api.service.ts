@@ -284,10 +284,26 @@ export class ApiService {
       yearlyPlanNaira?: number;
       squadSmsEnabled?: boolean;
       squadSenderId?: string;
+      whatsappEnabled?: boolean;
+      whatsappPhoneNumberId?: string;
+      whatsappBusinessAccountId?: string;
+      whatsappVerifyToken?: string;
+      whatsappAccessToken?: string;
     },
   ) {
     return this.http.put<{ data: SquadSettings }>(
       `${this.base}/api/admin/settings`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminTestWhatsApp(
+    token: string,
+    input: { phone: string; message?: string; template?: string; language?: string; bodyParams?: string[] },
+  ) {
+    return this.http.post<{ data: { messageId?: string; to?: string; waMe?: string; template?: string } }>(
+      `${this.base}/api/admin/whatsapp/test`,
       { data: input },
       { headers: this.auth(token) },
     );

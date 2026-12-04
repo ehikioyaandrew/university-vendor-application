@@ -86,6 +86,24 @@ export default {
     },
     {
       method: 'POST',
+      path: '/admin/whatsapp/test',
+      handler: 'ops.testWhatsApp',
+      config: { auth: {} },
+    },
+    {
+      method: 'GET',
+      path: '/whatsapp/webhook',
+      handler: 'ops.whatsappWebhookVerify',
+      config: { auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/whatsapp/webhook',
+      handler: 'ops.whatsappWebhook',
+      config: { auth: false },
+    },
+    {
+      method: 'POST',
       path: '/admin/sms/broadcast',
       handler: 'ops.broadcastSms',
       config: { auth: {} },

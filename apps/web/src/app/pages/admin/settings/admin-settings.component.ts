@@ -34,6 +34,11 @@ export class AdminSettingsComponent {
 
   settings: SquadSettings | null = null;
   secretKey = '';
+  whatsappToken = '';
+  testPhone = '';
+  testMessage = 'Oja WhatsApp test — control room is connected.';
+  testTemplate = '';
+  testingWa = false;
   busy = false;
   modes = [
     { id: 'sandbox' as const, label: 'Sandbox' },
@@ -71,18 +76,53 @@ export class AdminSettingsComponent {
         yearlyPlanNaira: this.settings.yearlyPlanNaira,
         squadSmsEnabled: this.settings.squadSmsEnabled,
         squadSenderId: this.settings.squadSenderId,
+        whatsappEnabled: this.settings.whatsappEnabled,
+        whatsappPhoneNumberId: this.settings.whatsappPhoneNumberId,
+        whatsappBusinessAccountId: this.settings.whatsappBusinessAccountId,
+        whatsappVerifyToken: this.settings.whatsappVerifyToken,
         ...(this.secretKey.trim() ? { squadSecretKey: this.secretKey.trim() } : {}),
+        ...(this.whatsappToken.trim() ? { whatsappAccessToken: this.whatsappToken.trim() } : {}),
       })
       .subscribe({
         next: (response) => {
           this.settings = response.data;
           this.secretKey = '';
+          this.whatsappToken = '';
           this.busy = false;
-          this.notify.ok('Squad settings saved. Payments on Money; SMS on Messages.');
+          this.notify.ok('Settings saved. Payments on Money; SMS on Messages; WhatsApp test below.');
         },
         error: (err) => {
           this.busy = false;
           this.notify.fail(err?.error?.error?.message || 'Could not save settings.');
+        },
+      });
+  }
+
+  testWhatsApp() {
+    const token = this.session.token();
+    if (!token || !this.testPhone.trim()) {
+      this.notify.fail('Enter a phone to smoke-test WhatsApp.');
+      return;
+    }
+    this.testingWa = true;
+    this.api
+      .adminTestWhatsApp(token, {
+        phone: this.testPhone.trim(),
+        message: this.testMessage.trim(),
+        ...(this.testTemplate.trim() ? { template: this.testTemplate.trim() } : {}),
+      })
+      .subscribe({
+        next: (response) => {
+          this.testingWa = false;
+          this.notify.ok(
+            response.data.template
+              ? `Template sent to ${response.data.to}.`
+              : `WhatsApp text sent to ${response.data.to}.`,
+          );
+        },
+        error: (err) => {
+          this.testingWa = false;
+          this.notify.fail(err?.error?.error?.message || 'WhatsApp test failed.');
         },
       });
   }

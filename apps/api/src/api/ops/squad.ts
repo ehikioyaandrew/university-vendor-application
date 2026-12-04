@@ -251,6 +251,11 @@ export function publicSettings(ops: {
   squadSecretKey?: string | null;
   squadSmsEnabled?: boolean | null;
   squadSenderId?: string | null;
+  whatsappEnabled?: boolean | null;
+  whatsappPhoneNumberId?: string | null;
+  whatsappAccessToken?: string | null;
+  whatsappBusinessAccountId?: string | null;
+  whatsappVerifyToken?: string | null;
 } | null) {
   return {
     squadEnabled: !!ops?.squadEnabled,
@@ -267,5 +272,11 @@ export function publicSettings(ops: {
     hasSecretKey: !!ops?.squadSecretKey,
     squadSmsEnabled: !!ops?.squadSmsEnabled,
     squadSenderId: ops?.squadSenderId || '',
+    whatsappEnabled: !!ops?.whatsappEnabled,
+    whatsappPhoneNumberId: ops?.whatsappPhoneNumberId || '',
+    whatsappBusinessAccountId: ops?.whatsappBusinessAccountId || '',
+    whatsappVerifyToken: ops?.whatsappVerifyToken || '',
+    whatsappWebhookHint: '/api/whatsapp/webhook',
+    hasWhatsappToken: !!ops?.whatsappAccessToken,
   };
 }

@@ -16,6 +16,12 @@ import {
   SQUAD_PROCESSOR_FEE_CAP_NAIRA,
   SQUAD_PROCESSOR_FEE_PERCENT,
 } from '../squad';
+import {
+  sendWhatsAppTemplate,
+  sendWhatsAppText,
+  verifyWhatsAppWebhook,
+  waMeLink,
+} from '../whatsapp';
 
 function slugify(value: string) {
   return value
@@ -435,6 +441,19 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (typeof body.note === 'string') data.note = body.note;
     if (typeof body.squadSmsEnabled === 'boolean') data.squadSmsEnabled = body.squadSmsEnabled;
     if (typeof body.squadSenderId === 'string') data.squadSenderId = body.squadSenderId.trim();
+    if (typeof body.whatsappEnabled === 'boolean') data.whatsappEnabled = body.whatsappEnabled;
+    if (typeof body.whatsappPhoneNumberId === 'string') {
+      data.whatsappPhoneNumberId = body.whatsappPhoneNumberId.trim();
+    }
+    if (typeof body.whatsappBusinessAccountId === 'string') {
+      data.whatsappBusinessAccountId = body.whatsappBusinessAccountId.trim();
+    }
+    if (typeof body.whatsappVerifyToken === 'string') {
+      data.whatsappVerifyToken = body.whatsappVerifyToken.trim();
+    }
+    if (typeof body.whatsappAccessToken === 'string' && body.whatsappAccessToken.trim()) {
+      data.whatsappAccessToken = body.whatsappAccessToken.trim();
+    }
     data.squadWebhookHint = '/api/payments/squad/webhook';
 
     const updated = await strapi.documents('api::ops.ops').update({
@@ -442,6 +461,47 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       data,
     });
     ctx.body = { data: publicSettings(updated) };
+  },
+
+  /** Step-1 smoke test: session text, or approved template if template name is set. */
+  async testWhatsApp(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const body = ctx.request.body?.data ?? {};
+    const phone = String(body.phone || '').trim();
+    const message = String(body.message || 'Oja WhatsApp test — control room is connected.').trim();
+    const template = String(body.template || '').trim();
+    if (!phone) return ctx.badRequest('Add a phone number to test');
+    try {
+      const result = template
+        ? await sendWhatsAppTemplate(strapi, {
+            to: phone,
+            template,
+            language: String(body.language || 'en'),
+            bodyParams: Array.isArray(body.bodyParams) ? body.bodyParams.map(String) : undefined,
+          })
+        : await sendWhatsAppText(strapi, { to: phone, body: message });
+      ctx.body = {
+        data: {
+          ...result,
+          waMe: waMeLink(phone, message),
+        },
+      };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'WhatsApp test failed');
+    }
+  },
+
+  async whatsappWebhookVerify(ctx) {
+    const challenge = await verifyWhatsAppWebhook(strapi, ctx.query || {});
+    if (!challenge) return ctx.forbidden('WhatsApp verify token mismatch');
+    ctx.status = 200;
+    ctx.body = challenge;
+  },
+
+  async whatsappWebhook(ctx) {
+    // Step 1: acknowledge delivery; Bode inbound handling comes in a later step.
+    strapi.log.info(`WhatsApp webhook: ${JSON.stringify(ctx.request.body || {}).slice(0, 500)}`);
+    ctx.body = { data: { ok: true } };
   },
 
   async homepageSlides(ctx) {
