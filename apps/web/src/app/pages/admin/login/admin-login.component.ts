@@ -24,10 +24,23 @@ export class AdminLoginComponent {
   error = '';
   busy = false;
 
+  /** Fix common typos like admin@poja.local / admin@ojo.local. */
+  private normalizeAdminIdentifier(raw: string) {
+    const value = String(raw || '').trim().toLowerCase();
+    if (!value) return 'admin@oja.local';
+    if (value === 'ojaadmin' || value === 'admin') return 'admin@oja.local';
+    if (/@p?oja\.local$/.test(value) || /@ojo\.local$/.test(value) || /@poja\.local$/.test(value)) {
+      return 'admin@oja.local';
+    }
+    return value;
+  }
+
   submit() {
     this.error = '';
     this.busy = true;
-    this.api.loginAdmin({ email: this.email, password: this.password }).subscribe({
+    const email = this.normalizeAdminIdentifier(this.email);
+    this.email = email;
+    this.api.loginAdmin({ email, password: this.password }).subscribe({
       next: (auth) => {
         this.session.save(auth.jwt, auth.user);
         this.busy = false;
@@ -35,7 +48,8 @@ export class AdminLoginComponent {
       },
       error: () => {
         this.busy = false;
-        this.error = 'That admin email and password did not match.';
+        this.error =
+          'That admin email and password did not match. Use admin@oja.local / adminsecret (Oja control room — not the Strapi /admin panel user).';
       },
     });
   }

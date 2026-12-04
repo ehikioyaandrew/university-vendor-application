@@ -6,11 +6,28 @@
     <h1>Super admin</h1>
     <p class="lead">See every stall’s money, suspend shops, and send subscription reminders.</p>
     <app-field label="Email">
-      <input pInputText name="email" [(ngModel)]="email" required />
+      <input
+        pInputText
+        name="email"
+        [(ngModel)]="email"
+        autocomplete="username"
+        placeholder="admin&#64;oja.local"
+        required
+      />
     </app-field>
+    <p class="hint">Exact email: <strong>admin&#64;oja.local</strong> (not poja / ojo)</p>
     <app-field label="Password">
-      <p-password name="password" [(ngModel)]="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
+      <p-password
+        name="password"
+        [(ngModel)]="password"
+        [feedback]="false"
+        [toggleMask]="true"
+        [fluid]="true"
+        autocomplete="current-password"
+        placeholder="adminsecret"
+      />
     </app-field>
+    <p class="hint">Default password: <strong>adminsecret</strong></p>
     @if (error) { <p-message severity="error" [text]="error" /> }
     <p-button type="submit" label="Enter admin" icon="pi pi-arrow-right" iconPos="right" [fluid]="true" [loading]="busy" />
     <p class="fine"><a routerLink="/">Back to Oja market</a></p>

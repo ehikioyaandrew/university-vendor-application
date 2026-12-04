@@ -310,15 +310,16 @@ export default {
     }
 
     const adminEmail = 'admin@oja.local';
+    const adminPassword = process.env.OJA_ADMIN_PASSWORD || 'adminsecret';
     const existingAdmin = await strapi.db.query('plugin::users-permissions.user').findOne({
       where: { email: adminEmail },
+      populate: ['role'],
     });
     if (!existingAdmin && ojaAdmin) {
-      const password = process.env.OJA_ADMIN_PASSWORD || 'adminsecret';
       await strapi.plugin('users-permissions').service('user').add({
         username: 'ojaadmin',
         email: adminEmail,
-        password,
+        password: adminPassword,
         phone: '08030000999',
         displayName: 'Oja Admin',
         confirmed: true,
@@ -326,6 +327,19 @@ export default {
         role: ojaAdmin.id,
       });
       strapi.log.info('Seeded Oja admin login admin@oja.local (set OJA_ADMIN_PASSWORD to change it)');
+    } else if (existingAdmin) {
+      // /ops login is users-permissions (admin@oja.local), NOT Strapi /admin panel users.
+      // Keep password in sync so ops never gets locked out of staging.
+      const patch: Record<string, unknown> = {
+        password: adminPassword,
+        confirmed: true,
+        blocked: false,
+      };
+      if (ojaAdmin && existingAdmin.role?.id !== ojaAdmin.id) patch.role = ojaAdmin.id;
+      await strapi.plugin('users-permissions').service('user').edit(existingAdmin.id, patch);
+      strapi.log.info(
+        `Synced ops admin admin@oja.local password (${process.env.OJA_ADMIN_PASSWORD ? 'from OJA_ADMIN_PASSWORD' : 'default adminsecret'})`,
+      );
     }
   },
 };
