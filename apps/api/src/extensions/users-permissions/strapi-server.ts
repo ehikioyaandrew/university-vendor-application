@@ -415,8 +415,11 @@ export default (plugin) => {
         user: publicUser(refreshed, refreshed?.university),
       };
 
+      // OAuth provider callbacks are GET; POST /auth/local must keep JSON for Angular
+      // (/ops, seller, buyer). Redirecting POSTs breaks ops login through CloudFront.
       const web = String(process.env.WEB_URL || '').replace(/\/$/, '');
-      const wantsRedirect = ctx.query?.redirect !== 'json' && web;
+      const isOAuthGet = String(ctx.request?.method || '').toUpperCase() === 'GET';
+      const wantsRedirect = isOAuthGet && ctx.query?.redirect !== 'json' && web;
       if (wantsRedirect && ctx.body.jwt) {
         const next = encodeURIComponent(String(ctx.query?.next || '/account'));
         ctx.redirect(`${web}/auth/callback?jwt=${encodeURIComponent(ctx.body.jwt)}&next=${next}`);
