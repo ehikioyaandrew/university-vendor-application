@@ -75,8 +75,8 @@ async function maybeWhatsAppNewOrder(
       : '—';
   const code = String(input.orderCode || '').slice(0, 40) || 'new';
 
-  // Meta utility template body must match:
-  // "New paid order on Oja for {{1}}. Buyer {{2}} paid NGN {{3}}. Ref {{4}}."
+  // Meta: variables cannot start or end the body.
+  // "New paid order on Oja for {{1}}. Buyer {{2}} paid NGN {{3}}. Ref {{4}}. Open the Oja app."
   await sendWhatsAppTemplate(strapi, {
     to: phone,
     template,

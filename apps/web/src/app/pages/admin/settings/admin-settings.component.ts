@@ -45,7 +45,7 @@ export class AdminSettingsComponent {
     { id: 'live' as const, label: 'Live' },
   ];
   readonly orderTemplateBody =
-    'New paid order on Oja for {{1}}. Buyer {{2}} paid NGN {{3}}. Ref {{4}}.';
+    'New paid order on Oja for {{1}}. Buyer {{2}} paid NGN {{3}}. Ref {{4}}. Open the Oja app.';
 
   constructor() {
     this.load();
