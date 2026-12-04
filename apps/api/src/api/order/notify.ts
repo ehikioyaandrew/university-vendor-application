@@ -65,7 +65,7 @@ async function maybeWhatsAppNewOrder(
   }
 
   const ops = await getOps(strapi);
-  const template = String(ops?.whatsappOrderTemplate || 'oja_new_order').trim() || 'oja_new_order';
+  const template = String(ops?.whatsappOrderTemplate || 'oja_order_paid').trim() || 'oja_order_paid';
   const language = String(ops?.whatsappTemplateLanguage || 'en').trim() || 'en';
   const stall = String(shop?.name || 'your stall').slice(0, 60);
   const buyer = String(input.buyerName || 'A buyer').slice(0, 60);
@@ -75,13 +75,13 @@ async function maybeWhatsAppNewOrder(
       : '—';
   const code = String(input.orderCode || '').slice(0, 40) || 'new';
 
-  // Meta template body must match (avoid the word "Code" — Meta may classify as Auth):
-  // "Hi {{1}}, new Oja order for {{2}}: {{3}} paid NGN {{4}}. Order {{5}}. Open Oja to prepare."
+  // Meta utility template body must match:
+  // "New paid order on Oja for {{1}}. Buyer {{2}} paid NGN {{3}}. Ref {{4}}."
   await sendWhatsAppTemplate(strapi, {
     to: phone,
     template,
     language,
-    bodyParams: [owner?.displayName || stall, stall, buyer, amount, code],
+    bodyParams: [stall, buyer, amount, code],
   });
 
   await strapi.documents('api::notification.notification').create({

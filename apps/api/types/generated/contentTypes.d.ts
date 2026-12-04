@@ -877,7 +877,7 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
     whatsappAccessToken: Schema.Attribute.Text & Schema.Attribute.Private;
     whatsappBusinessAccountId: Schema.Attribute.String;
     whatsappVerifyToken: Schema.Attribute.String;
-    whatsappOrderTemplate: Schema.Attribute.String & Schema.Attribute.DefaultTo<'oja_new_order'>;
+    whatsappOrderTemplate: Schema.Attribute.String & Schema.Attribute.DefaultTo<'oja_order_paid'>;
     whatsappTemplateLanguage: Schema.Attribute.String & Schema.Attribute.DefaultTo<'en'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &

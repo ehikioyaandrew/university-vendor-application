@@ -455,7 +455,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       data.whatsappAccessToken = body.whatsappAccessToken.trim();
     }
     if (typeof body.whatsappOrderTemplate === 'string') {
-      data.whatsappOrderTemplate = body.whatsappOrderTemplate.trim() || 'oja_new_order';
+      data.whatsappOrderTemplate = body.whatsappOrderTemplate.trim() || 'oja_order_paid';
     }
     if (typeof body.whatsappTemplateLanguage === 'string') {
       data.whatsappTemplateLanguage = body.whatsappTemplateLanguage.trim() || 'en';

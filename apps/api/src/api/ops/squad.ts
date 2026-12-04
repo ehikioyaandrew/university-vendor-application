@@ -278,7 +278,7 @@ export function publicSettings(ops: {
     whatsappPhoneNumberId: ops?.whatsappPhoneNumberId || '',
     whatsappBusinessAccountId: ops?.whatsappBusinessAccountId || '',
     whatsappVerifyToken: ops?.whatsappVerifyToken || '',
-    whatsappOrderTemplate: ops?.whatsappOrderTemplate || 'oja_new_order',
+    whatsappOrderTemplate: ops?.whatsappOrderTemplate || 'oja_order_paid',
     whatsappTemplateLanguage: ops?.whatsappTemplateLanguage || 'en',
     whatsappWebhookHint: '/api/whatsapp/webhook',
     hasWhatsappToken: !!ops?.whatsappAccessToken,
