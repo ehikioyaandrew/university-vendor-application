@@ -94,6 +94,8 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
             cd apps/api
+            # EC2 sometimes leaves corrupted node_modules (ENOTEMPTY on npm ci).
+            rm -rf node_modules
             npm ci
             node scripts/patch-s3-acl-default.cjs || true
             npm run build

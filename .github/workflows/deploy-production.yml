@@ -65,6 +65,8 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
             cd apps/api
+            # Avoid ENOTEMPTY from a half-deleted node_modules on the host.
+            rm -rf node_modules
             npm ci
             node scripts/patch-s3-acl-default.cjs || true
             npm run build
