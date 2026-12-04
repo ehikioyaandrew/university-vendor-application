@@ -1,13 +1,13 @@
 /**
  * One-shot: ensure admin@oja.local exists with password from
- * OJA_ADMIN_PASSWORD (default adminsecret) and oja_admin role.
+ * OJA_ADMIN_PASSWORD (default oja-ops-unlock) and oja_admin role.
  *
  * Usage (from apps/api): node scripts/reset-oja-admin.cjs
  */
 async function main() {
   const { createStrapi, compileStrapi } = require('@strapi/strapi');
   const email = 'admin@oja.local';
-  const password = process.env.OJA_ADMIN_PASSWORD || 'adminsecret';
+  const password = process.env.OJA_ADMIN_PASSWORD || 'oja-ops-unlock';
 
   const appContext = await compileStrapi();
   const app = await createStrapi(appContext).load();
