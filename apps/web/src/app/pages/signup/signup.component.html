@@ -1,14 +1,23 @@
-<app-auth-stage>
+<app-auth-stage
+  door="seller"
+  variant="signup"
+  badge="New stall"
+  headline="Open your shop."
+  lead="Pick a plan, create the account, pay with Squad. Oja still reviews before students can buy."
+  image="/hero/street-grill.jpg"
+  [showTickets]="false"
+  [showSteps]="true"
+>
   <form class="oja-auth-card" (ngSubmit)="submit()">
+    <app-auth-doors active="seller" sellerLink="/signup" />
+
     <div class="oja-auth-lead">
-      <p class="m-0 justify-self-start rounded-full bg-oja-soft px-3 py-1.5 text-[13px] font-extrabold text-oja-ink">
-        New stall
-      </p>
-      <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">Open your shop.</h1>
+      <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">Open your shop.</h1>
       <p class="m-0 font-semibold leading-relaxed text-oja-muted">
-        Pick a stall plan, create your account, then pay with Squad. Oja still reviews the stall before students can buy.
+        Pick a stall plan, create your account, then pay with Squad.
       </p>
     </div>
+
     <app-field label="University">
       <p-select
         name="university"
@@ -24,35 +33,51 @@
         [showClear]="true"
       />
     </app-field>
-    <app-field label="Your name">
-      <input pInputText name="name" [(ngModel)]="name" required />
-    </app-field>
-    <app-field label="Phone">
-      <input pInputText name="phone" [(ngModel)]="phone" required />
-    </app-field>
-    <app-field label="Email for Squad receipt">
-      <input pInputText name="email" type="email" [(ngModel)]="email" required placeholder="you@gmail.com" />
-    </app-field>
-    <app-field label="Password">
-      <p-password name="password" [(ngModel)]="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
-    </app-field>
-    <app-field label="Shop name">
-      <input pInputText name="shop" [(ngModel)]="shop" required />
-    </app-field>
-    <app-field label="Where buyers collect">
-      <input pInputText name="spot" [(ngModel)]="spot" required />
-    </app-field>
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      <app-field label="Your name">
+        <input pInputText name="name" [(ngModel)]="name" placeholder="First name" required />
+      </app-field>
+      <app-field label="Phone">
+        <input pInputText name="phone" [(ngModel)]="phone" placeholder="080…" required />
+      </app-field>
+    </div>
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      <app-field label="Email for Squad receipt">
+        <input
+          pInputText
+          name="email"
+          type="email"
+          [(ngModel)]="email"
+          required
+          placeholder="you@gmail.com"
+        />
+      </app-field>
+      <app-field label="Password">
+        <p-password name="password" [(ngModel)]="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
+      </app-field>
+    </div>
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      <app-field label="Shop name">
+        <input pInputText name="shop" [(ngModel)]="shop" placeholder="Ada’s Shelf" required />
+      </app-field>
+      <app-field label="Where buyers collect">
+        <input pInputText name="spot" [(ngModel)]="spot" placeholder="Spot B2 · North gate" required />
+      </app-field>
+    </div>
 
     <div class="grid gap-2" role="radiogroup" aria-label="Stall subscription plan">
       <p class="m-1 mb-0 text-xs font-extrabold uppercase tracking-wider text-oja-muted">Stall plan</p>
       @for (row of plans; track row.id) {
         <button
           type="button"
-          class="grid gap-1 rounded-[14px] border px-3.5 py-3 text-left font-inherit text-inherit"
+          class="grid gap-1 rounded-[14px] border px-3.5 py-3 text-left font-inherit text-inherit transition"
           [class]="
             plan === row.id
-              ? 'border-oja bg-oja-soft shadow-[inset_0_0_0_1px_rgba(255,106,0,0.25)]'
-              : 'border-[#e4e7ec] bg-[#fafafa]'
+              ? 'border-oja bg-oja-soft shadow-[inset_0_0_0_1px_rgba(255,92,20,0.25)]'
+              : 'border-[color:var(--line)] bg-[color:var(--ground)]'
           "
           (click)="plan = row.id"
           [attr.aria-pressed]="plan === row.id"
@@ -65,7 +90,7 @@
         </button>
       }
       @if (selectedPlan) {
-        <p class="m-0.5 mb-0 text-[13px] font-bold text-[#7a2e0a]">
+        <p class="m-0.5 mb-0 text-[13px] font-bold text-oja-deep">
           You pay ₦{{ selectedPlan.amountNaira | number }} after create — Squad opens next.
         </p>
       }
@@ -74,7 +99,7 @@
     @if (error) {
       <p-message severity="error" [text]="error" />
     }
-    <p-button type="submit" [label]="submitLabel" [fluid]="true" [loading]="busy" />
+    <p-button type="submit" styleClass="oja-auth-primary" [label]="submitLabel" [fluid]="true" [loading]="busy" />
     <p class="m-0 font-semibold text-oja-muted">
       Already selling? <a class="font-extrabold text-oja-deep" routerLink="/login">Log in</a>
     </p>

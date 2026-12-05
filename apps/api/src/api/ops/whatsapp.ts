@@ -79,7 +79,7 @@ export async function sendWhatsAppText(
   return { messageId: json.messages?.[0]?.id || '', to };
 }
 
-/** Utility/marketing templates (approved in Meta) — use for new_order etc. */
+/** Live Meta utility template: oja_order_paid (en). Rejected: oja_new_order — do not use. */
 export async function sendWhatsAppTemplate(
   strapi: Core.Strapi,
   input: {

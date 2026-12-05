@@ -72,7 +72,10 @@
 
     <hr class="section-rule" />
     <h2 class="section-title">WhatsApp (Meta Cloud API)</h2>
-    <p class="fee-note">Step 1: paste Meta credentials, save, then smoke-test. Order alerts need an approved utility template (step 2).</p>
+    <p class="fee-note">
+      Paste Meta credentials, save, then smoke-test.
+      Utility template <strong>oja_order_paid</strong> is live — paid orders WhatsApp the stall owner automatically.
+    </p>
 
     <div class="row switch">
       <div>
@@ -113,9 +116,10 @@
       <input pInputText name="waLang" [(ngModel)]="settings.whatsappTemplateLanguage" placeholder="en" />
     </app-field>
     <p class="fee-note">
-      Meta must approve template <strong>oja_order_paid</strong> (utility). Body must be exactly:
+      Live utility template <strong>oja_order_paid</strong> (en). Body variables must stay:
       <code>{{ orderTemplateBody }}</code>
-      Then paid/new orders WhatsApp the stall owner’s phone automatically.
+      Keep the template name as <code>oja_order_paid</code> unless Meta gives you a new one.
+      (<code>oja_new_order</code> was rejected — do not use it.)
     </p>
 
     <div class="hint">
@@ -138,7 +142,9 @@
 
   <div class="panel wa-test">
     <h2 class="section-title">WhatsApp smoke test</h2>
-    <p class="fee-note">Session text needs that phone to have messaged your business number recently. Otherwise paste an approved template name.</p>
+    <p class="fee-note">
+      Prefer template <strong>oja_order_paid</strong> (utility, live). Session text only works if that phone messaged your business number in the last ~24h.
+    </p>
     <app-field label="Phone">
       <input pInputText name="waTestPhone" [(ngModel)]="testPhone" placeholder="080…" />
     </app-field>
@@ -146,7 +152,7 @@
       <input pInputText name="waTestMsg" [(ngModel)]="testMessage" />
     </app-field>
     <app-field label="Template name (optional)">
-      <input pInputText name="waTestTpl" [(ngModel)]="testTemplate" placeholder="e.g. hello_world or oja_new_order" />
+      <input pInputText name="waTestTpl" [(ngModel)]="testTemplate" placeholder="oja_order_paid" />
     </app-field>
     <p-button
       label="Send test"

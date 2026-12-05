@@ -8,6 +8,7 @@ import { PasswordModule } from 'primeng/password';
 import { ApiService } from '../../core/api.service';
 import { SessionService } from '../../core/session.service';
 import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
+import { AuthDoorsComponent } from '../../ui/auth-doors/auth-doors.component';
 import { FieldComponent } from '../../ui/field/field.component';
 
 type Mode = 'login' | 'forgot' | 'reset';
@@ -16,6 +17,7 @@ type Mode = 'login' | 'forgot' | 'reset';
   selector: 'app-login',
   imports: [
     AuthStageComponent,
+    AuthDoorsComponent,
     FormsModule,
     RouterLink,
     FieldComponent,

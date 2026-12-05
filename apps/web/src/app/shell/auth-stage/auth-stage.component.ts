@@ -1,23 +1,44 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
+import { ThemeService } from '../../core/theme.service';
 import { Category, Product, University } from '../../core/models';
 
 type CampusChip = { key: string; label: string };
+
+export type AuthStageVariant = 'student' | 'seller' | 'signup';
 
 @Component({
   selector: 'app-auth-stage',
   imports: [RouterLink, DecimalPipe],
   templateUrl: './auth-stage.component.html',
+  styleUrl: './auth-stage.component.scss',
 })
 export class AuthStageComponent {
   private readonly api = inject(ApiService);
+  protected readonly theme = inject(ThemeService);
+
+  /** Which public door this stage represents (Admin never appears here). */
+  @Input() door: 'student' | 'seller' = 'student';
+  @Input() variant: AuthStageVariant = 'student';
+  @Input() badge = 'Campus is live';
+  @Input() headline = 'Cart, pickup, Squad pay.';
+  @Input() lead = 'Phone or email you used on campus — then browse stalls that are open now.';
+  @Input() image = '/hero/market-fruit.jpg';
+  @Input() showTickets = true;
+  @Input() showSteps = false;
+
   tickets: Product[] = [];
   categories: Category[] = [];
   universities: University[] = [];
-  /** Campuses with live stalls; falls back to all onboarded universities. */
   liveCampuses: CampusChip[] = [];
+
+  readonly steps = [
+    { n: '1', label: 'Campus + stall details' },
+    { n: '2', label: 'Pay the plan with Squad' },
+    { n: '3', label: 'Oja review, then go live' },
+  ];
 
   constructor() {
     this.api.products().subscribe({
@@ -30,7 +51,9 @@ export class AuthStageComponent {
       next: (response) => {
         this.universities = response.data ?? [];
         if (!this.liveCampuses.length) {
-          this.liveCampuses = this.universities.map((row) => this.chipFromUniversity(row)).filter(Boolean) as CampusChip[];
+          this.liveCampuses = this.universities
+            .map((row) => this.chipFromUniversity(row))
+            .filter(Boolean) as CampusChip[];
         }
       },
     });
@@ -52,13 +75,11 @@ export class AuthStageComponent {
     });
   }
 
-  get line() {
-    return 'The market your group chat already knows.';
-  }
-
   get campusChips(): CampusChip[] {
     if (this.liveCampuses.length) return this.liveCampuses;
-    const fromList = this.universities.map((row) => this.chipFromUniversity(row)).filter(Boolean) as CampusChip[];
+    const fromList = this.universities
+      .map((row) => this.chipFromUniversity(row))
+      .filter(Boolean) as CampusChip[];
     return fromList.length ? fromList : [{ key: 'soon', label: 'Campus coming soon' }];
   }
 
@@ -67,13 +88,14 @@ export class AuthStageComponent {
     return names.length ? names : ['Stalls opening soon'];
   }
 
-  /** Seamless marquee track: double only when 2+ names. */
   loop<T>(items: T[]) {
     if (items.length <= 1) return items;
     return [...items, ...items];
   }
 
-  private chipFromUniversity(row: Pick<University, 'documentId' | 'name' | 'slug' | 'location'>): CampusChip | null {
+  private chipFromUniversity(
+    row: Pick<University, 'documentId' | 'name' | 'slug' | 'location'>,
+  ): CampusChip | null {
     const name = row.name?.trim();
     if (!name) return null;
     const location = row.location?.trim();

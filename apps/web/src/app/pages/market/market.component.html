@@ -1,194 +1,200 @@
-<app-header />
+<div class="page-shell">
+  <app-header />
 
-<main class="market-shell mx-auto w-[min(1180px,calc(100%-1.25rem))] pb-14 pt-4 sm:pt-5">
-  <app-market-hero [products]="heroProducts" />
+  <main class="page-shell__main">
+    <app-market-hero mode="bleed" [products]="heroProducts" />
 
-  <div class="market-trust" aria-label="How Oja works">
-    <span>Pickup at the stall<em>Collect at the spot on campus</em></span>
-    <span>Pay with Squad<em>Escrow until you pick up</em></span>
-    <span>Local stalls<em>{{ campusLabel }}</em></span>
-  </div>
-
-  <section class="market-filters grid gap-3 p-3.5 sm:p-4">
-    <form class="market-search" (ngSubmit)="applySearch()">
-      <i class="pi pi-search text-[#98a2b3]" aria-hidden="true"></i>
-      <input
-        pInputText
-        name="q"
-        class="w-full border-0 bg-transparent px-0 py-2.5 text-sm font-semibold text-oja-ink shadow-none placeholder:text-oja-muted"
-        [(ngModel)]="searchDraft"
-        placeholder="Search food, wigs, chargers, stalls…"
-        aria-label="Search market"
-      />
-      <button
-        type="submit"
-        class="cursor-pointer rounded-[10px] border-0 bg-oja px-3.5 py-2.5 text-sm font-extrabold text-white transition hover:bg-oja-deep"
-      >
-        Search
-      </button>
-    </form>
-
-    <app-category-chips
-      [categories]="categories"
-      [selected]="categoryId"
-      (selectedChange)="setCategory($event)"
-    />
-
-    <div class="flex flex-wrap items-center gap-2">
-      <span class="text-[11px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">Campus</span>
-      <button
-        type="button"
-        class="h-8 cursor-pointer rounded-full border px-3 text-[13px] font-extrabold transition"
-        [class]="
-          !universityId
-            ? 'border-transparent bg-oja text-white'
-            : 'border-oja-ink/10 bg-white text-[#344054] hover:border-oja/35'
-        "
-        (click)="setCampus('')"
-      >
-        Every campus
-      </button>
-      @for (campus of universities; track campus.documentId) {
-        <button
-          type="button"
-          class="h-8 cursor-pointer rounded-full border px-3 text-[13px] font-extrabold transition"
-          [class]="
-            universityId === campus.documentId
-              ? 'border-transparent bg-oja text-white'
-              : 'border-oja-ink/10 bg-white text-[#344054] hover:border-oja/35'
-          "
-          (click)="setCampus(campus.documentId)"
-        >
-          {{ campus.name }}
-        </button>
-      }
-      @if (query || categoryId || universityId) {
-        <button
-          type="button"
-          class="ml-auto cursor-pointer border-0 bg-transparent px-1 py-1 text-[13px] font-extrabold text-oja-deep underline-offset-2 hover:underline"
-          (click)="clearFilters()"
-        >
-          Clear
-        </button>
-      }
-    </div>
-  </section>
-
-  @if (incomingStalls.length) {
-    <div class="market-section-head">
-      <div>
-        <h2>Incoming stalls</h2>
-        <p>{{ incomingStalls.length }} almost on the shelf</p>
+    <div class="market-shell mx-auto w-[min(1180px,calc(100%-1.25rem))] pb-8 pt-5 sm:pt-6">
+      <div class="market-trust" aria-label="How Oja works">
+        <span>Pickup at the stall<em>Collect at the spot on campus</em></span>
+        <span>Pay with Squad<em>Escrow until you pick up</em></span>
+        <span>Local stalls<em>{{ campusLabel }}</em></span>
       </div>
-    </div>
-    <div class="market-stall-rail" aria-live="polite">
-      @for (shop of incomingStalls; track shop.documentId) {
-        <article class="market-incoming">
-          <div class="market-incoming__rail" aria-hidden="true"></div>
-          <div class="grid min-w-0 gap-1 px-3.5 py-3.5">
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#9a3412]">Coming live</span>
-            <strong class="text-[0.98rem] font-extrabold tracking-tight text-oja-ink">{{ shop.name }}</strong>
-            <p class="m-0 text-[12px] font-bold text-oja-muted">
-              {{ shop.university?.name || 'Campus' }} · {{ shop.spot || 'Spot TBA' }}
-            </p>
-            @if (shop.opensAt) {
+
+      <section class="market-filters grid gap-3 p-3 sm:gap-3.5 sm:p-4">
+        <form class="market-search" (ngSubmit)="applySearch()">
+          <i class="pi pi-search text-oja-muted" aria-hidden="true"></i>
+          <input
+            pInputText
+            name="q"
+            class="w-full min-w-0 border-0 bg-transparent px-0 py-2.5 text-sm font-semibold text-oja-ink shadow-none placeholder:text-oja-muted"
+            [(ngModel)]="searchDraft"
+            placeholder="Search food, wigs, chargers, stalls…"
+            aria-label="Search market"
+          />
+          <button
+            type="submit"
+            class="cursor-pointer rounded-xl border-0 bg-oja px-3.5 py-2.5 text-sm font-extrabold text-white transition hover:bg-oja-deep"
+          >
+            Search
+          </button>
+        </form>
+
+        <app-category-chips
+          [categories]="categories"
+          [selected]="categoryId"
+          (selectedChange)="setCategory($event)"
+        />
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">Campus</span>
+          <button
+            type="button"
+            class="h-8 cursor-pointer rounded-full border px-3 text-[13px] font-extrabold transition"
+            [class]="
+              !universityId
+                ? 'border-transparent bg-oja text-white'
+                : 'border-[color:var(--line)] bg-[color:var(--surface-solid)] text-oja-ink hover:border-oja/35'
+            "
+            (click)="setCampus('')"
+          >
+            Every campus
+          </button>
+          @for (campus of universities; track campus.documentId) {
+            <button
+              type="button"
+              class="h-8 max-w-[12rem] cursor-pointer truncate rounded-full border px-3 text-[13px] font-extrabold transition"
+              [class]="
+                universityId === campus.documentId
+                  ? 'border-transparent bg-oja text-white'
+                  : 'border-[color:var(--line)] bg-[color:var(--surface-solid)] text-oja-ink hover:border-oja/35'
+              "
+              (click)="setCampus(campus.documentId)"
+            >
+              {{ campus.name }}
+            </button>
+          }
+          @if (query || categoryId || universityId) {
+            <button
+              type="button"
+              class="ml-auto cursor-pointer border-0 bg-transparent px-1 py-1 text-[13px] font-extrabold text-oja-deep underline-offset-2 hover:underline"
+              (click)="clearFilters()"
+            >
+              Clear
+            </button>
+          }
+        </div>
+      </section>
+
+      @if (liveStalls.length) {
+        <div class="market-section-head" id="stalls">
+          <div>
+            <h2>Open stalls</h2>
+            <p>{{ liveStalls.length }} live · swipe to browse</p>
+          </div>
+        </div>
+        <div class="market-stall-rail">
+          @for (shop of liveStalls; track shop.documentId) {
+            <a class="market-stall" [routerLink]="['/shops', shop.documentId]">
+              <strong>{{ shop.name }}</strong>
+              <p>{{ shop.university?.name || 'Campus' }} · {{ shop.spot }}</p>
+              <span class="live">Open now</span>
+            </a>
+          }
+        </div>
+      }
+
+      @if (incomingStalls.length) {
+        <div class="market-section-head">
+          <div>
+            <h2>Incoming</h2>
+            <p>{{ incomingStalls.length }} almost on the shelf</p>
+          </div>
+        </div>
+        <div class="market-stall-rail" aria-live="polite">
+          @for (shop of incomingStalls; track shop.documentId) {
+            <article class="market-incoming">
+              <div class="market-incoming__rail" aria-hidden="true"></div>
+              <div class="grid min-w-0 gap-1 px-3.5 py-3.5">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-oja-deep">Coming live</span>
+                <strong class="text-[0.98rem] font-extrabold tracking-tight text-oja-ink">{{ shop.name }}</strong>
+                <p class="m-0 text-[12px] font-bold text-oja-muted">
+                  {{ shop.university?.name || 'Campus' }} · {{ shop.spot || 'Spot TBA' }}
+                </p>
+                @if (shop.opensAt) {
+                  <app-countdown
+                    [opensAt]="shop.opensAt"
+                    [startedAt]="shop.createdAt ?? ''"
+                    [shopName]="shop.name"
+                    audience="campus"
+                    [compact]="true"
+                  />
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+
+      @if (opening.length) {
+        <div class="market-section-head">
+          <div>
+            <h2>Opening soon</h2>
+            <p>{{ opening.length }} warming up</p>
+          </div>
+        </div>
+        <div class="market-stall-rail">
+          @for (shop of opening; track shop.documentId) {
+            <a class="market-stall" [routerLink]="['/shops', shop.documentId]">
               <app-countdown
-                [opensAt]="shop.opensAt"
+                [opensAt]="shop.opensAt ?? ''"
                 [startedAt]="shop.createdAt ?? ''"
                 [shopName]="shop.name"
                 audience="campus"
                 [compact]="true"
               />
-            }
-          </div>
-        </article>
+              <p>{{ shop.university?.name }} · {{ shop.spot }}</p>
+            </a>
+          }
+        </div>
       }
-    </div>
-  }
 
-  @if (liveStalls.length) {
-    <div class="market-section-head">
-      <div>
-        <h2>Open stalls</h2>
-        <p>{{ liveStalls.length }} live · swipe to browse</p>
-      </div>
-    </div>
-    <div class="market-stall-rail">
-      @for (shop of liveStalls; track shop.documentId) {
-        <a class="market-stall" [routerLink]="['/shops', shop.documentId]">
-          <strong>{{ shop.name }}</strong>
-          <p>{{ shop.university?.name || 'Campus' }} · {{ shop.spot }}</p>
-          <span class="live">Open now</span>
-        </a>
-      }
-    </div>
-  }
-
-  @if (opening.length) {
-    <div class="market-section-head">
-      <div>
-        <h2>Opening soon</h2>
-        <p>{{ opening.length }} warming up</p>
-      </div>
-    </div>
-    <div class="market-stall-rail">
-      @for (shop of opening; track shop.documentId) {
-        <a class="market-stall" [routerLink]="['/shops', shop.documentId]">
-          <app-countdown
-            [opensAt]="shop.opensAt ?? ''"
-            [startedAt]="shop.createdAt ?? ''"
-            [shopName]="shop.name"
-            audience="campus"
-            [compact]="true"
-          />
-          <p>{{ shop.university?.name }} · {{ shop.spot }}</p>
-        </a>
-      }
-    </div>
-  }
-
-  <div class="market-toolbar">
-    <div>
-      <h2>{{ title }}</h2>
-      <p>{{ shown.length }} items · {{ campusLabel }}</p>
-    </div>
-    <p-select
-      [options]="sortOptions"
-      optionLabel="label"
-      optionValue="value"
-      [ngModel]="sort"
-      (ngModelChange)="setSort($event)"
-      placeholder="Sort"
-    />
-  </div>
-
-  @if (loading) {
-    <p class="rounded-[14px] bg-white px-4 py-8 text-center font-semibold text-oja-muted shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)]">
-      Loading campus shelves…
-    </p>
-  } @else {
-    <div class="market-shelf">
-      @for (item of shown; track item.documentId) {
-        <app-product-card
-          [product]="item"
-          [showActions]="true"
-          [saved]="isSaved(item)"
-          [cartBusy]="cartBusyId === item.documentId"
-          (addToCart)="addToCart($event)"
-          (toggleSaved)="toggleSaved($event)"
+      <div class="market-toolbar" id="shelf">
+        <div>
+          <h2>{{ title }}</h2>
+          <p>{{ shown.length }} items · {{ campusLabel }}</p>
+        </div>
+        <p-select
+          [options]="sortOptions"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="sort"
+          (ngModelChange)="setSort($event)"
+          placeholder="Sort"
         />
-      } @empty {
-        <div
-          class="col-span-full rounded-[18px] border border-dashed border-oja-ink/15 bg-white px-5 py-10 text-center"
+      </div>
+
+      @if (loading) {
+        <p
+          class="rounded-[18px] border border-[color:var(--line)] bg-[color:var(--surface-solid)] px-4 py-8 text-center font-semibold text-oja-muted"
         >
-          <p class="m-0 font-display text-2xl tracking-tight text-oja-ink">Nothing in this filter yet</p>
-          <p class="mx-auto mt-2 mb-0 max-w-[36ch] font-semibold text-oja-muted">
-            Try another campus, category, or search.
-          </p>
+          Loading campus shelves…
+        </p>
+      } @else {
+        <div class="market-shelf">
+          @for (item of shown; track item.documentId) {
+            <app-product-card
+              [product]="item"
+              [showActions]="true"
+              [saved]="isSaved(item)"
+              [cartBusy]="cartBusyId === item.documentId"
+              (addToCart)="addToCart($event)"
+              (toggleSaved)="toggleSaved($event)"
+            />
+          } @empty {
+            <div
+              class="col-span-full rounded-[18px] border border-dashed border-[color:var(--line)] bg-[color:var(--surface-solid)] px-5 py-10 text-center"
+            >
+              <p class="m-0 font-display text-2xl tracking-tight text-oja-ink">Nothing in this filter yet</p>
+              <p class="mx-auto mt-2 mb-0 max-w-[36ch] font-semibold text-oja-muted">
+                Try another campus, category, or search.
+              </p>
+            </div>
+          }
         </div>
       }
     </div>
-  }
-</main>
+  </main>
 
-<app-site-footer />
+  <app-site-footer />
+</div>

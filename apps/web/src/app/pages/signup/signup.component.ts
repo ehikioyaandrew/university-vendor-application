@@ -11,12 +11,14 @@ import { ApiService } from '../../core/api.service';
 import { SessionService } from '../../core/session.service';
 import { StallPlanOption, University } from '../../core/models';
 import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
+import { AuthDoorsComponent } from '../../ui/auth-doors/auth-doors.component';
 import { FieldComponent } from '../../ui/field/field.component';
 
 @Component({
   selector: 'app-signup',
   imports: [
     AuthStageComponent,
+    AuthDoorsComponent,
     FormsModule,
     RouterLink,
     FieldComponent,

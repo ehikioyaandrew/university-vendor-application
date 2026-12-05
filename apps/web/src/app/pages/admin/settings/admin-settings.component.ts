@@ -37,7 +37,7 @@ export class AdminSettingsComponent {
   whatsappToken = '';
   testPhone = '';
   testMessage = 'Oja WhatsApp test — control room is connected.';
-  testTemplate = '';
+  testTemplate = 'oja_order_paid';
   testingWa = false;
   busy = false;
   modes = [
@@ -55,7 +55,16 @@ export class AdminSettingsComponent {
     const token = this.session.token();
     if (!token) return;
     this.api.adminSettings(token).subscribe({
-      next: (response) => (this.settings = response.data),
+      next: (response) => {
+        const data = response.data;
+        if (data && !String(data.whatsappOrderTemplate || '').trim()) {
+          data.whatsappOrderTemplate = 'oja_order_paid';
+        }
+        if (data && !String(data.whatsappTemplateLanguage || '').trim()) {
+          data.whatsappTemplateLanguage = 'en';
+        }
+        this.settings = data;
+      },
       error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load settings.'),
     });
   }

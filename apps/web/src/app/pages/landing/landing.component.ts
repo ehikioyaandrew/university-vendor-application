@@ -2,12 +2,21 @@ import { Component, DestroyRef, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { ApiService } from '../../core/api.service';
-import { Category, HomepageReview, HomepageSlide, HomepageStall, Product, Shop } from '../../core/models';
+import {
+  Category,
+  HomepageReview,
+  HomepageSlide,
+  HomepageStall,
+  Product,
+  Shop,
+  University,
+} from '../../core/models';
 import { assetUrl, resolveMediaPath } from '../../core/media';
 import { RealtimeService } from '../../core/realtime.service';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { PhotoComponent } from '../../shell/photo/photo.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
+import { categoryIcon } from '../../ui/category-icon';
 import { CategoryChipsComponent } from '../../ui/category-chips/category-chips.component';
 import { ProductCardComponent } from '../../ui/product-card/product-card.component';
 
@@ -23,6 +32,7 @@ import { ProductCardComponent } from '../../ui/product-card/product-card.compone
     RouterLink,
   ],
   templateUrl: './landing.component.html',
+  styleUrl: './landing.component.scss',
 })
 export class LandingComponent {
   private readonly api = inject(ApiService);
@@ -101,31 +111,9 @@ export class LandingComponent {
     return this.products.filter((item) => item.category?.documentId === this.categoryId).slice(0, 10);
   }
 
-  /** Large featured tile = rotating slide. */
+  /** Full-bleed hero uses the active rotating slide. */
   get mainSlide(): HomepageSlide | undefined {
     return this.heroSlides[this.heroIndex];
-  }
-
-  /** Slides not on the main tile (feed the side promos). */
-  get otherSlides(): HomepageSlide[] {
-    return this.heroSlides.filter((_, i) => i !== this.heroIndex);
-  }
-
-  get sideTopSlide(): HomepageSlide | undefined {
-    return this.otherSlides[0];
-  }
-
-  /** Bottom promo prefers a live stall; falls back to another slide. */
-  get sideBottomStall(): HomepageStall | undefined {
-    return this.stalls[0];
-  }
-
-  get sideBottomSlide(): HomepageSlide | undefined {
-    return this.otherSlides[1] ?? this.otherSlides[0];
-  }
-
-  get heroCategory(): Category | undefined {
-    return this.categories[0];
   }
 
   slideSrc(slide?: HomepageSlide | null): string | null {
@@ -133,16 +121,56 @@ export class LandingComponent {
     return assetUrl(slide.image) || resolveMediaPath(slide.imageUrl);
   }
 
-  stallCover(stall?: HomepageStall | null): string | null {
-    return assetUrl(stall?.cover);
-  }
-
   categoryImage(category: Category): string | null {
     return assetUrl(category.image);
   }
 
-  categoryInitial(category: Category): string {
-    return (category.name?.trim()?.[0] || '?').toUpperCase();
+  readonly categoryIcon = categoryIcon;
+
+  /** Locked A StallCard campus chip — short code (UNILAG / UI / ELIZADE), never the full name. */
+  campusBadge(uni?: Pick<University, 'name' | 'slug'> | null): string {
+    if (!uni) return 'Campus';
+    const slug = (uni.slug || '').trim().toLowerCase();
+    const known: Record<string, string> = {
+      'elizade-university': 'ELIZADE',
+      elizade: 'ELIZADE',
+      'university-of-lagos': 'UNILAG',
+      unilag: 'UNILAG',
+      'university-of-ibadan': 'UI',
+      ui: 'UI',
+      'obafemi-awolowo-university': 'OAU',
+      oau: 'OAU',
+      'covenant-university': 'CU',
+      covenant: 'CU',
+      'babcock-university': 'BABCOCK',
+      babcock: 'BABCOCK',
+    };
+    if (slug && known[slug]) return known[slug];
+
+    if (slug) {
+      const base = slug
+        .replace(/^university-of-/, '')
+        .replace(/-university$/, '')
+        .replace(/-/g, ' ')
+        .trim();
+      const parts = base.split(/\s+/).filter(Boolean);
+      if (parts.length === 1) {
+        const token = parts[0].toUpperCase();
+        return token.length <= 10 ? token : token.slice(0, 8);
+      }
+      const initials = parts.map((part) => part[0]).join('').toUpperCase();
+      if (initials.length >= 2) return initials.slice(0, 6);
+    }
+
+    const name = (uni.name || '').trim();
+    if (!name) return 'Campus';
+    const words = name
+      .replace(/\buniversity\b/gi, '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (words.length === 1) return words[0].toUpperCase().slice(0, 10);
+    return words.map((word) => word[0]).join('').toUpperCase().slice(0, 6) || 'Campus';
   }
 
   pickSlide(i: number) {
@@ -224,13 +252,14 @@ export class LandingComponent {
     };
   }
 
-  /** Local starter art (Pinterest/market mood) until admin slides exist on the API. */
+  /** Local starter art until admin slides exist on the API — copy matches locked Direction A. */
   private fallbackSlides(): HomepageSlide[] {
     return [
       {
         documentId: 'local-1',
-        title: 'Campus stalls. One cart.',
-        subtitle: 'Order from live stalls, pay with Squad, pick up at the spot — not another waitlist.',
+        title: 'Campus stalls. One market.',
+        subtitle:
+          'Food, fashion, gadgets and more from student vendors — pay with Squad, pickup at the stall.',
         imageUrl: '/hero/market-fruit.jpg',
         ctaLabel: 'Browse the market',
         ctaHref: '/market',
@@ -241,7 +270,7 @@ export class LandingComponent {
         title: 'Skip the group-chat hunt.',
         subtitle: 'Clear prices, real stock, pickup when ready — food to chargers on one shelf.',
         imageUrl: '/hero/street-grill.jpg',
-        ctaLabel: 'See stalls',
+        ctaLabel: 'See what\'s open',
         ctaHref: '/market',
         active: true,
       },
@@ -259,7 +288,7 @@ export class LandingComponent {
         title: 'Collect at the stall.',
         subtitle: 'Drinks, chops, wigs, chargers — whatever your campus is selling today.',
         imageUrl: '/hero/fresh-produce.jpg',
-        ctaLabel: 'Shop now',
+        ctaLabel: 'Browse the market',
         ctaHref: '/market',
         active: true,
       },

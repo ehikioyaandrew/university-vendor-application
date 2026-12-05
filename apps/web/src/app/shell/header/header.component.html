@@ -1,4 +1,6 @@
-<header class="sticky top-0 z-40 border-b border-oja-ink/[0.08] bg-[#fbfaf7]/90 backdrop-blur-xl">
+<header
+  class="sticky top-0 z-40 border-b border-[color:var(--line)] bg-[color:var(--ground)]/90 backdrop-blur-xl"
+>
   <div class="mx-auto flex min-h-[72px] w-[min(1180px,calc(100%-1.5rem))] items-center gap-3 sm:gap-4">
     <a
       routerLink="/"
@@ -8,7 +10,7 @@
     >
 
     <form
-      class="hidden min-w-0 flex-1 items-stretch overflow-hidden rounded-xl border border-oja-ink/10 bg-white shadow-[0_1px_0_rgba(18,20,26,0.04)] md:flex"
+      class="hidden min-w-0 flex-1 items-stretch overflow-hidden rounded-xl border border-[color:var(--line)] bg-oja-surface shadow-[0_1px_0_rgba(18,20,26,0.04)] md:flex"
       (ngSubmit)="search()"
     >
       <input
@@ -27,6 +29,15 @@
     </form>
 
     <nav class="ml-auto flex items-center gap-1 sm:gap-1.5" aria-label="Account">
+      <button
+        type="button"
+        class="inline-flex h-11 w-11 items-center justify-center rounded-xl text-oja-ink transition hover:bg-oja-ink/[0.06]"
+        (click)="theme.toggle()"
+        [attr.aria-label]="theme.mode() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+        [attr.title]="theme.mode() === 'dark' ? 'Light mode' : 'Dark mode'"
+      >
+        <i class="pi text-[1.05rem]" [class.pi-sun]="theme.mode() === 'dark'" [class.pi-moon]="theme.mode() === 'light'"></i>
+      </button>
       <a
         routerLink="/cart"
         class="group relative inline-flex h-11 w-11 items-center justify-center rounded-xl text-oja-ink transition hover:bg-oja-ink/[0.05]"
@@ -86,7 +97,7 @@
     <input
       pInputText
       name="qMobile"
-      class="min-w-0 flex-1 rounded-xl border border-oja-ink/10 px-3 py-2.5 text-sm font-semibold shadow-none"
+      class="min-w-0 flex-1 rounded-xl border border-[color:var(--line)] bg-oja-surface px-3 py-2.5 text-sm font-semibold text-oja-ink shadow-none"
       [(ngModel)]="query"
       placeholder="Search campus…"
     />

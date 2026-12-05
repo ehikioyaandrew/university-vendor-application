@@ -1,21 +1,28 @@
-<app-auth-stage>
+<app-auth-stage
+  door="seller"
+  variant="seller"
+  badge="Seller door"
+  headline="Your stall is still on the market."
+  lead="Jump in and see who is waiting — orders, Squad payouts, and pickup spots."
+  image="/hero/street-grill.jpg"
+  [showTickets]="false"
+>
   <form class="oja-auth-card" (ngSubmit)="submit()">
+    <app-auth-doors active="seller" />
+
     <div class="oja-auth-lead">
-      <p class="m-0 justify-self-start rounded-full bg-oja-soft px-3 py-1.5 text-[13px] font-extrabold text-oja-ink">
-        Seller door
-      </p>
       @if (mode === 'login') {
-        <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">Welcome back.</h1>
+        <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">Welcome back.</h1>
         <p class="m-0 font-semibold leading-relaxed text-oja-muted">
           Your stall is still on the market. Jump in and see who is waiting.
         </p>
       } @else if (mode === 'forgot') {
-        <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">Reset password.</h1>
+        <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">Reset password.</h1>
         <p class="m-0 font-semibold leading-relaxed text-oja-muted">
           We’ll text a code to the stall phone. Seller accounts don’t use email login.
         </p>
       } @else {
-        <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">New password.</h1>
+        <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">New password.</h1>
         <p class="m-0 font-semibold leading-relaxed text-oja-muted">
           Enter the SMS code and choose a new password for this stall.
         </p>
@@ -91,6 +98,7 @@
 
     <p-button
       type="submit"
+      styleClass="oja-auth-primary"
       [label]="mode === 'login' ? 'Enter Oja' : mode === 'forgot' ? 'Send SMS code' : 'Save & enter'"
       [fluid]="true"
       [loading]="busy"

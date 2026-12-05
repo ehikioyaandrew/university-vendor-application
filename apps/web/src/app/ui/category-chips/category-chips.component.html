@@ -1,32 +1,36 @@
 <div
-  class="flex gap-2 overflow-x-auto px-0.5 pb-1 pt-0.5 [scrollbar-width:thin]"
+  class="cat-chips"
+  [class.cat-chips--sticky]="sticky"
   role="tablist"
   aria-label="Categories"
 >
   <button
     type="button"
-    class="h-10 shrink-0 cursor-pointer rounded-full border px-4 font-extrabold transition-[background,color,border-color,box-shadow] duration-200 motion-reduce:transition-none"
-    [class]="
-      !selected
-        ? 'border-transparent bg-oja text-white shadow-[0_10px_22px_rgba(255,92,20,0.28)]'
-        : 'border-oja-ink/10 bg-white text-[#344054] hover:border-oja/35 hover:text-oja-deep'
-    "
+    class="cat-chip"
+    [class.is-active]="!selected"
     (click)="pick('')"
+    role="tab"
+    [attr.aria-selected]="!selected"
   >
-    All
+    <span class="cat-chip__icon" aria-hidden="true">
+      <i class="pi pi-th-large"></i>
+    </span>
+    <span class="cat-chip__label">All</span>
   </button>
+
   @for (category of categories; track category.documentId) {
     <button
       type="button"
-      class="h-10 shrink-0 cursor-pointer rounded-full border px-4 font-extrabold transition-[background,color,border-color,box-shadow] duration-200 motion-reduce:transition-none"
-      [class]="
-        selected === category.documentId
-          ? 'border-transparent bg-oja text-white shadow-[0_10px_22px_rgba(255,92,20,0.28)]'
-          : 'border-oja-ink/10 bg-white text-[#344054] hover:border-oja/35 hover:text-oja-deep'
-      "
+      class="cat-chip"
+      [class.is-active]="selected === category.documentId"
       (click)="pick(category.documentId)"
+      role="tab"
+      [attr.aria-selected]="selected === category.documentId"
     >
-      {{ category.name }}
+      <span class="cat-chip__icon" aria-hidden="true">
+        <i [class]="'pi pi-' + iconFor(category)"></i>
+      </span>
+      <span class="cat-chip__label">{{ category.name }}</span>
     </button>
   }
 </div>

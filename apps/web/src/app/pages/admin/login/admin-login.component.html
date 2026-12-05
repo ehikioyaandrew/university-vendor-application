@@ -1,35 +1,65 @@
-<main>
-  <div class="glow" aria-hidden="true"></div>
-  <form (ngSubmit)="submit()">
-    <div class="mark">O</div>
-    <p class="kicker">Oja control room</p>
-    <h1>Super admin</h1>
-    <p class="lead">See every stall’s money, suspend shops, and send subscription reminders.</p>
-    <app-field label="Email">
-      <input
-        pInputText
-        name="email"
-        [(ngModel)]="email"
-        autocomplete="username"
-        placeholder="admin&#64;oja.local"
-        required
-      />
-    </app-field>
-    <p class="hint">Exact email: <strong>admin&#64;oja.local</strong> (not poja / ojo)</p>
-    <app-field label="Password">
-      <p-password
-        name="password"
-        [(ngModel)]="password"
-        [feedback]="false"
-        [toggleMask]="true"
+<main class="admin-auth">
+  <aside class="admin-auth__panel" aria-hidden="true">
+    <div class="admin-auth__glow"></div>
+    <div class="admin-auth__mark">O</div>
+    <p class="admin-auth__kicker">Oja control room</p>
+    <h2 class="admin-auth__title">See every stall’s money.</h2>
+    <p class="admin-auth__lead">Suspend shops, send subscription reminders, keep the market honest.</p>
+  </aside>
+
+  <section class="admin-auth__form-col">
+    <form class="oja-auth-card" (ngSubmit)="submit()">
+      <div class="oja-auth-lead">
+        <p class="m-0 text-xs font-extrabold uppercase tracking-[0.08em] text-oja-deep">Super admin</p>
+        <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">Enter control room.</h1>
+        <p class="m-0 font-semibold leading-relaxed text-oja-muted">
+          See every stall’s money, suspend shops, and send subscription reminders.
+        </p>
+      </div>
+
+      <app-field label="Email">
+        <input
+          pInputText
+          name="email"
+          [(ngModel)]="email"
+          autocomplete="username"
+          placeholder="admin&#64;oja.local"
+          required
+        />
+      </app-field>
+      <p class="m-0 -mt-2 text-xs font-semibold text-oja-muted">
+        Exact email: <strong class="font-extrabold text-oja-ink">admin&#64;oja.local</strong>
+      </p>
+
+      <app-field label="Password">
+        <p-password
+          name="password"
+          [(ngModel)]="password"
+          [feedback]="false"
+          [toggleMask]="true"
+          [fluid]="true"
+          autocomplete="current-password"
+          placeholder="OjaRoom2026"
+        />
+      </app-field>
+
+      @if (error) {
+        <p-message severity="error" [text]="error" />
+      }
+
+      <p-button
+        type="submit"
+        styleClass="oja-auth-primary"
+        label="Enter admin"
+        icon="pi pi-arrow-right"
+        iconPos="right"
         [fluid]="true"
-        autocomplete="current-password"
-        placeholder="OjaRoom2026"
+        [loading]="busy"
       />
-    </app-field>
-    <p class="hint">Default password: <strong>OjaRoom2026</strong> (Oja /ops — not Strapi /admin)</p>
-    @if (error) { <p-message severity="error" [text]="error" /> }
-    <p-button type="submit" label="Enter admin" icon="pi pi-arrow-right" iconPos="right" [fluid]="true" [loading]="busy" />
-    <p class="fine"><a routerLink="/">Back to Oja market</a></p>
-  </form>
+
+      <p class="m-0 font-semibold text-oja-muted">
+        Not ops? <a class="font-extrabold text-oja-deep" routerLink="/">Back to Oja market</a>
+      </p>
+    </form>
+  </section>
 </main>

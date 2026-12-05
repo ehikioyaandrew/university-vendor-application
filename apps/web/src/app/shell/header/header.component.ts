@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { InputTextModule } from 'primeng/inputtext';
 import { assetUrl } from '../../core/media';
 import { SessionService } from '../../core/session.service';
+import { ThemeService } from '../../core/theme.service';
 import { AvatarComponent } from '../avatar/avatar.component';
 
 @Component({
@@ -13,6 +14,7 @@ import { AvatarComponent } from '../avatar/avatar.component';
 })
 export class HeaderComponent {
   protected readonly session = inject(SessionService);
+  protected readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
   query = '';
 

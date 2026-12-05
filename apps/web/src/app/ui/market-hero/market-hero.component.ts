@@ -22,8 +22,8 @@ export interface HeroSlide {
 export class MarketHeroComponent {
   private readonly destroyRef = inject(DestroyRef);
 
-  /** `landing` = full-bleed image only (copy lives on the page). */
-  @Input() mode: 'panel' | 'landing' = 'panel';
+  /** `landing` = image-only bleed · `bleed` = market full-bleed with brand copy · `panel` = inset card. */
+  @Input() mode: 'panel' | 'landing' | 'bleed' = 'panel';
 
   @Input() set products(items: Product[]) {
     this.slides = buildSlides(items);

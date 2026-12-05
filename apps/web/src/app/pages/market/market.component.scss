@@ -2,48 +2,68 @@
   display: block;
 }
 
+.page-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.page-shell__main {
+  flex: 1 0 auto;
+  padding-bottom: 4.75rem; /* room for fixed footer */
+}
+
 .market-shell {
   animation: market-rise 0.45s ease both;
 }
 
 .market-trust {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
-  margin-top: 1rem;
+  grid-template-columns: 1fr;
+  gap: 0.85rem 1.25rem;
+  margin: 0 0 1.15rem;
+  padding: 0 0 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (min-width: 640px) {
+  .market-trust {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .market-trust span {
   display: grid;
   gap: 0.15rem;
-  border-radius: 14px;
-  background: #fff;
-  padding: 0.75rem 0.85rem;
-  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.06);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   color: var(--ink);
 }
 
 .market-trust em {
   font-style: normal;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 600;
   color: var(--muted);
 }
 
 .market-filters {
   position: sticky;
-  top: 72px;
+  top: 64px;
   z-index: 20;
-  margin-top: 1rem;
+  margin-top: 0.25rem;
   overflow: hidden;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.94);
+  border-radius: var(--radius-lg, 22px);
+  background: color-mix(in srgb, var(--surface-solid) 94%, transparent);
+  border: 1px solid var(--line);
   backdrop-filter: blur(12px);
-  box-shadow:
-    0 12px 28px rgba(18, 20, 26, 0.06),
-    inset 0 0 0 1px rgba(18, 20, 26, 0.06);
+  box-shadow: var(--shadow-soft);
+}
+
+@media (min-width: 768px) {
+  .market-filters {
+    top: 72px;
+  }
 }
 
 .market-search {
@@ -51,17 +71,16 @@
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 0.5rem;
-  border-radius: 12px;
-  background: #f7f8fa;
+  border-radius: var(--radius-md, 18px);
+  background: var(--ground);
   padding: 0.25rem 0.3rem 0.25rem 0.8rem;
-  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.06);
+  border: 1px solid var(--line);
 }
 
 .market-search:focus-within {
-  background: #fff;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 92, 20, 0.45),
-    0 0 0 3px rgba(255, 92, 20, 0.1);
+  background: var(--surface-solid);
+  border-color: color-mix(in srgb, var(--orange) 55%, var(--line));
+  box-shadow: 0 0 0 3px var(--orange-soft);
 }
 
 .market-section-head {
@@ -71,13 +90,15 @@
   justify-content: space-between;
   gap: 0.75rem;
   margin: 1.65rem 0 0.75rem;
+  scroll-margin-top: 6rem;
 }
 
 .market-section-head h2 {
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
   letter-spacing: -0.03em;
+  font-weight: 800;
   color: var(--ink);
 }
 
@@ -91,12 +112,13 @@
 .market-stall-rail {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(210px, 240px);
+  grid-auto-columns: minmax(200px, 240px);
   gap: 0.75rem;
   overflow-x: auto;
   padding-bottom: 0.35rem;
   scroll-snap-type: x mandatory;
   scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }
 
 .market-stall {
@@ -108,8 +130,8 @@
   padding: 0.95rem 1rem 1rem 1.05rem;
   scroll-snap-align: start;
   text-decoration: none;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.08);
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
   transition:
     transform 0.18s ease,
     box-shadow 0.18s ease;
@@ -122,18 +144,17 @@
   top: 0;
   bottom: 0;
   width: 3px;
-  background: linear-gradient(180deg, #ff8a3d, #e0480c);
+  background: linear-gradient(180deg, var(--peach), var(--orange));
 }
 
 .market-stall:hover {
   transform: translateY(-2px);
   box-shadow:
     0 12px 24px rgba(18, 20, 26, 0.08),
-    inset 0 0 0 1px rgba(255, 92, 20, 0.18);
+    inset 0 0 0 1px color-mix(in srgb, var(--orange) 22%, transparent);
 }
 
 .market-stall strong {
-  font-family: var(--sans);
   font-size: 0.98rem;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -156,6 +177,10 @@
   color: #0f766e;
 }
 
+html.dark .market-stall .live {
+  color: #5eead4;
+}
+
 .market-incoming {
   position: relative;
   display: grid;
@@ -163,20 +188,31 @@
   overflow: hidden;
   border-radius: 14px;
   scroll-snap-align: start;
-  background:
-    linear-gradient(135deg, rgba(255, 106, 0, 0.08), transparent 42%),
-    #fffaf5;
-  box-shadow: inset 0 0 0 1px rgba(255, 106, 0, 0.16);
+  background: color-mix(in srgb, var(--orange-soft) 70%, var(--surface-solid));
+  border: 1px solid color-mix(in srgb, var(--orange) 22%, var(--line));
 }
 
 .market-incoming__rail {
-  background: linear-gradient(180deg, #ff8a3d, #ff5c14, #c2410c);
+  background: linear-gradient(180deg, var(--peach), var(--orange), var(--orange-deep));
 }
 
 .market-shelf {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 0.85rem 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 0.55rem;
+}
+
+@media (min-width: 640px) {
+  .market-shelf {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 0.85rem 0.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .market-shelf {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
 }
 
 .market-toolbar {
@@ -186,17 +222,17 @@
   justify-content: space-between;
   gap: 0.75rem;
   margin: 1.5rem 0 0.85rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.06);
+  padding: 0.7rem 0.15rem;
+  scroll-margin-top: 6rem;
 }
 
 .market-toolbar h2 {
   margin: 0;
   font-family: var(--display);
-  font-size: 1.35rem;
+  font-size: clamp(1.2rem, 2vw, 1.4rem);
   letter-spacing: -0.03em;
+  font-weight: 800;
+  color: var(--ink);
 }
 
 .market-toolbar p {
@@ -214,21 +250,6 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@media (max-width: 720px) {
-  .market-trust {
-    grid-template-columns: 1fr;
-  }
-
-  .market-filters {
-    top: 64px;
-  }
-
-  .market-shelf {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem 0.55rem;
   }
 }
 

@@ -4,7 +4,9 @@
     [class]="
       mode === 'landing'
         ? 'absolute inset-0 h-full min-h-full w-full bg-oja-ink'
-        : 'min-h-[min(260px,42vw)] rounded-[22px] bg-[linear-gradient(145deg,#ff7a2f,#e0480c_55%,#b45309)] shadow-[0_18px_40px_rgba(180,58,8,0.18)]'
+        : mode === 'bleed'
+          ? 'min-h-[min(420px,70vw)] w-full bg-oja-ink sm:min-h-[520px]'
+          : 'min-h-[min(260px,42vw)] rounded-[22px] bg-[linear-gradient(145deg,#ff7a2f,#e0480c_55%,#b45309)] shadow-[0_18px_40px_rgba(180,58,8,0.18)]'
     "
   >
     @for (slide of slides; track slide.product.documentId; let i = $index) {
@@ -20,7 +22,39 @@
             [alt]="slide.product.name"
           />
         }
-        @if (mode !== 'landing') {
+        @if (mode === 'bleed') {
+          <div
+            class="absolute inset-0 flex flex-col justify-end gap-3 bg-[linear-gradient(180deg,rgba(18,20,26,0.15)_0%,rgba(18,20,26,0.4)_40%,rgba(18,20,26,0.9)_100%),linear-gradient(90deg,rgba(255,92,20,0.32),transparent_55%)] px-4 pb-8 pt-16 text-white sm:px-8 sm:pb-12"
+          >
+            <div class="mx-auto w-full max-w-[1180px]">
+              <p class="m-0 font-display text-base font-extrabold tracking-tight text-[color:var(--peach)] sm:text-lg">
+                Oja
+              </p>
+              <h1
+                class="mt-2 m-0 max-w-[12ch] font-display text-[clamp(2rem,5vw,4rem)] leading-[1.05] tracking-tighter"
+              >
+                {{ slide.line }}
+              </h1>
+              <p class="mt-3 m-0 max-w-[40ch] text-sm font-semibold leading-snug text-white/90 sm:text-[15px]">
+                Browse live stalls near you — pay with Squad, pickup at the spot.
+              </p>
+              <div class="mt-4 flex flex-wrap gap-2.5">
+                <a
+                  class="inline-flex items-center rounded-[18px] bg-oja px-5 py-3 text-sm font-extrabold text-white no-underline transition hover:bg-oja-deep"
+                  routerLink="/market"
+                  fragment="shelf"
+                  >Browse the shelf</a
+                >
+                <a
+                  class="inline-flex items-center rounded-[18px] border border-white/35 bg-white/10 px-5 py-3 text-sm font-extrabold text-white no-underline backdrop-blur-sm transition hover:bg-white/20"
+                  routerLink="/market"
+                  fragment="stalls"
+                  >Open stalls</a
+                >
+              </div>
+            </div>
+          </div>
+        } @else if (mode !== 'landing') {
           <div
             class="absolute inset-0 flex flex-col justify-end gap-1.5 p-[clamp(18px,3.5vw,28px)] text-white"
             [class]="
@@ -29,9 +63,7 @@
                 : 'bg-[linear-gradient(180deg,rgba(255,255,255,0.08)_0%,rgba(72,22,4,0.18)_45%,rgba(72,22,4,0.45)_100%)]'
             "
           >
-            <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/70">
-              Campus market
-            </p>
+            <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/70">Campus market</p>
             <h2 class="m-0 max-w-[18ch] font-display text-[clamp(26px,3.8vw,40px)] leading-[0.98] tracking-tighter">
               {{ slide.line }}
             </h2>
@@ -58,8 +90,8 @@
         aria-hidden="true"
       ></div>
     }
-    @if (slides.length > 1) {
-      <div class="absolute bottom-4.5 right-4.5 z-[3] flex gap-2">
+    @if (slides.length > 1 && mode !== 'landing') {
+      <div class="absolute bottom-4 right-4 z-[3] flex gap-2 sm:bottom-5 sm:right-5">
         @for (slide of slides; track slide.product.documentId; let i = $index) {
           <button
             type="button"
@@ -80,6 +112,28 @@
       class="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,12,18,0.55)_0%,rgba(10,12,18,0.25)_48%,rgba(10,12,18,0.4)_100%),linear-gradient(180deg,rgba(10,12,18,0.15)_0%,rgba(10,12,18,0.45)_100%)]"
       aria-hidden="true"
     ></div>
+  </div>
+} @else if (mode === 'bleed') {
+  <div
+    class="relative flex min-h-[min(360px,70vw)] flex-col justify-end overflow-hidden bg-[linear-gradient(145deg,#ff7a2f,#e0480c_55%,#12141a)] px-4 pb-8 pt-16 text-white sm:min-h-[480px] sm:px-8 sm:pb-12"
+  >
+    <div class="mx-auto w-full max-w-[1180px]">
+      <p class="m-0 font-display text-base font-extrabold tracking-tight text-[color:var(--peach)]">Oja</p>
+      <h1 class="mt-2 m-0 max-w-[12ch] font-display text-[clamp(2rem,5vw,4rem)] leading-[1.05] tracking-tighter">
+        Fresh on campus today.
+      </h1>
+      <p class="mt-3 m-0 max-w-[40ch] text-sm font-semibold text-white/90">
+        Browse live stalls near you — pay with Squad, pickup at the spot.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2.5">
+        <a
+          class="inline-flex items-center rounded-[18px] bg-white px-5 py-3 text-sm font-extrabold text-oja-deep no-underline"
+          routerLink="/market"
+          fragment="shelf"
+          >Browse the shelf</a
+        >
+      </div>
+    </div>
   </div>
 } @else {
   <div

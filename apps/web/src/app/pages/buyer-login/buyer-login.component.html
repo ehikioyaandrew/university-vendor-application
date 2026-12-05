@@ -1,10 +1,21 @@
-<app-auth-stage>
+<app-auth-stage
+  door="student"
+  variant="student"
+  [badge]="mode === 'login' ? 'Campus is live' : 'Student door'"
+  [headline]="mode === 'login' ? 'Cart, pickup, Squad pay.' : 'Join the market.'"
+  [lead]="
+    mode === 'login'
+      ? 'Phone or email you used on campus — then browse stalls that are open now.'
+      : 'Create a student account with your real email and phone, then finish your campus profile.'
+  "
+  image="/hero/market-fruit.jpg"
+  [showTickets]="mode === 'login'"
+>
   <form class="oja-auth-card" (ngSubmit)="submit()" autocomplete="off">
+    <app-auth-doors active="student" />
+
     <div class="oja-auth-lead">
-      <p class="m-0 justify-self-start rounded-full bg-oja-soft px-3 py-1.5 text-[13px] font-extrabold text-oja-ink">
-        Student door
-      </p>
-      <h1 class="m-0 font-display text-[clamp(32px,4vw,44px)] tracking-tighter">
+      <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">
         {{ mode === 'login' ? 'Welcome back.' : 'Join the market.' }}
       </h1>
       <p class="m-0 font-semibold leading-relaxed text-oja-muted">
@@ -21,7 +32,7 @@
         @if (providers.google) {
           <button
             type="button"
-            class="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-oja-ink px-4 text-sm font-extrabold text-white transition hover:bg-black disabled:opacity-45"
+            class="inline-flex h-12 items-center justify-center gap-2 rounded-[18px] bg-oja-ink px-4 text-sm font-extrabold text-[color:var(--surface-solid)] transition hover:opacity-90 disabled:opacity-45"
             [disabled]="busy || socialBusy"
             (click)="startSocial('google')"
           >
@@ -32,7 +43,7 @@
         @if (providers.facebook) {
           <button
             type="button"
-            class="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-oja-ink/10 bg-white px-4 text-sm font-extrabold text-oja-ink transition hover:bg-oja-ink/[0.03] disabled:opacity-45"
+            class="inline-flex h-12 items-center justify-center gap-2 rounded-[18px] border border-[color:var(--line)] bg-[color:var(--surface-solid)] px-4 text-sm font-extrabold text-oja-ink transition hover:bg-oja-ink/[0.03] disabled:opacity-45"
             [disabled]="busy || socialBusy"
             (click)="startSocial('facebook')"
           >
@@ -41,9 +52,9 @@
           </button>
         }
         <div class="flex items-center gap-3 py-1">
-          <span class="h-px flex-1 bg-oja-ink/10"></span>
+          <span class="h-px flex-1 bg-[color:var(--line)]"></span>
           <span class="text-[11px] font-extrabold uppercase tracking-wider text-oja-muted">or email</span>
-          <span class="h-px flex-1 bg-oja-ink/10"></span>
+          <span class="h-px flex-1 bg-[color:var(--line)]"></span>
         </div>
       </div>
     }
@@ -101,6 +112,7 @@
 
     <p-button
       type="submit"
+      styleClass="oja-auth-primary"
       [label]="mode === 'login' ? 'Enter as student' : 'Create student account'"
       [loading]="busy"
       [fluid]="true"
