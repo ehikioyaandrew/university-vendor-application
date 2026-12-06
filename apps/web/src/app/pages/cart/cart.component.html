@@ -133,17 +133,13 @@
                   <span>
                     Checkout fee
                     @if ((cart.stallOrders || 1) > 1) {
-                      (₦{{ cart.buyerFeeFlatNaira || 30 }} × {{ cart.stallOrders }} stalls)
+                      ({{ cart.stallOrders }} stalls · one Squad pay)
                     }
                   </span>
                   <b>₦{{ cart.checkoutFee | number }}</b>
                 </div>
                 <p class="cart-fee-note">
-                  @if ((cart.stallOrders || 1) > 1) {
-                    ₦{{ cart.buyerFeeFlatNaira || 30 }} per stall order so each Squad pay keeps the listed price.
-                  } @else {
-                    Small campus fee so the stall keeps the listed price.
-                  }
+                  Campus fee so stalls keep listed prices. Scales with cart size to cover Squad’s cut.
                 </p>
               }
               <div>

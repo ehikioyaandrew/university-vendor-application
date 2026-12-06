@@ -35,20 +35,26 @@
     <div class="row switch">
       <div>
         <strong>Buyer checkout fee</strong>
-        <p>Small campus fee on Squad pay so sellers keep the item total. Default ₦30, capped.</p>
+        <p>Campus fee on Squad pay so sellers keep the item total. Auto-covers Squad (~1.2%) so Oja doesn’t net ₦0.</p>
       </div>
       <p-toggleswitch [(ngModel)]="settings.buyerFeeEnabled" name="buyerFee" />
     </div>
     <app-field label="Flat checkout fee (₦)">
       <p-inputnumber name="buyerFlat" [(ngModel)]="settings.buyerFeeFlatNaira" [min]="0" [fluid]="true" />
     </app-field>
-    <app-field label="Extra % on items (optional)">
+    <app-field label="Extra % on items">
       <p-inputnumber name="buyerPct" [(ngModel)]="settings.buyerFeePercent" [min]="0" [max]="30" [fluid]="true" suffix="%" />
     </app-field>
-    <app-field label="Checkout fee cap (₦)">
+    <app-field label="Checkout fee soft cap (₦)">
       <p-inputnumber name="buyerCap" [(ngModel)]="settings.buyerFeeCapNaira" [min]="0" [fluid]="true" />
     </app-field>
-    <p class="fee-note">Fee = flat + % of items, then capped. Charged per stall order at Squad checkout.</p>
+    <app-field label="Min Oja keep after Squad (₦)">
+      <p-inputnumber name="buyerMinNet" [(ngModel)]="settings.buyerFeeMinNetNaira" [min]="0" [fluid]="true" />
+    </app-field>
+    <p class="fee-note">
+      Fee = flat + % of items (soft-capped), then raised if needed so Squad’s cut + min keep still fit. Charged per
+      stall order; multi-shop carts pay once on Squad.
+    </p>
 
     <app-field label="Monthly stall plan (₦)">
       <p-inputnumber name="monthlyPlan" [(ngModel)]="settings.monthlyPlanNaira" [min]="0" [fluid]="true" />

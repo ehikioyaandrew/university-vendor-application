@@ -83,6 +83,7 @@ export class AdminSettingsComponent {
         buyerFeeFlatNaira: this.settings.buyerFeeFlatNaira,
         buyerFeePercent: this.settings.buyerFeePercent,
         buyerFeeCapNaira: this.settings.buyerFeeCapNaira,
+        buyerFeeMinNetNaira: this.settings.buyerFeeMinNetNaira ?? 20,
         monthlyPlanNaira: this.settings.monthlyPlanNaira,
         yearlyPlanNaira: this.settings.yearlyPlanNaira,
         squadSmsEnabled: this.settings.squadSmsEnabled,

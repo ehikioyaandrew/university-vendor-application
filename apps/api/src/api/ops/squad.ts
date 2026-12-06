@@ -23,26 +23,56 @@ export async function getOps(strapi: Core.Strapi) {
   return rows[0] ?? null;
 }
 
+const BUYER_FEE_DEFAULTS = {
+  buyerFeeEnabled: true,
+  buyerFeeFlatNaira: 30,
+  /** Covers Squad (~1.2%) with room for Oja on mid/large carts. */
+  buyerFeePercent: 2,
+  buyerFeeCapNaira: 500,
+  /** Minimum Oja keep after Squad on each stall fee. */
+  buyerFeeMinNetNaira: 20,
+} as const;
+
 export async function ensureOps(strapi: Core.Strapi) {
   const existing = await getOps(strapi);
-  if (existing) return existing;
-  return strapi.documents('api::ops.ops').create({
-    data: {
-      squadEnabled: false,
-      squadMode: 'sandbox',
-      ojaFeePercent: 8,
-      buyerFeeEnabled: true,
-      buyerFeeFlatNaira: 30,
-      buyerFeePercent: 0,
-      buyerFeeCapNaira: 500,
-      monthlyPlanNaira: 5000,
-      yearlyPlanNaira: 50000,
-      squadWebhookHint: '/api/payments/squad/webhook',
-    },
-  });
+  if (!existing) {
+    return strapi.documents('api::ops.ops').create({
+      data: {
+        squadEnabled: false,
+        squadMode: 'sandbox',
+        ojaFeePercent: 8,
+        ...BUYER_FEE_DEFAULTS,
+        monthlyPlanNaira: 5000,
+        yearlyPlanNaira: 50000,
+        squadWebhookHint: '/api/payments/squad/webhook',
+      },
+    });
+  }
+
+  // Apply campus fee pack once when still on the old flat-only defaults.
+  const flat = Number(existing.buyerFeeFlatNaira ?? 30);
+  const percent = Number(existing.buyerFeePercent ?? 0);
+  const cap = Number(existing.buyerFeeCapNaira ?? 500);
+  const needsFeePack = existing.buyerFeeEnabled !== false && percent === 0 && flat === 30 && cap <= 500;
+  if (needsFeePack) {
+    return strapi.documents('api::ops.ops').update({
+      documentId: existing.documentId,
+      data: {
+        buyerFeeFlatNaira: BUYER_FEE_DEFAULTS.buyerFeeFlatNaira,
+        buyerFeePercent: BUYER_FEE_DEFAULTS.buyerFeePercent,
+        buyerFeeCapNaira: BUYER_FEE_DEFAULTS.buyerFeeCapNaira,
+        buyerFeeMinNetNaira: BUYER_FEE_DEFAULTS.buyerFeeMinNetNaira,
+      },
+    });
+  }
+  return existing;
 }
 
-/** Campus checkout fee paid by the buyer (flat + optional %, capped). */
+/**
+ * Campus checkout fee paid by the buyer (per stall order).
+ * flat + % of items, then raised if needed so Squad (~1.2%) + a small Oja keep
+ * still fit — avoids ₦0 Oja net on mid carts (e.g. ₦4,500 with only ₦30 flat).
+ */
 export function computeBuyerCheckoutFee(
   subtotalNaira: number,
   ops?: {
@@ -50,16 +80,36 @@ export function computeBuyerCheckoutFee(
     buyerFeeFlatNaira?: number | null;
     buyerFeePercent?: number | null;
     buyerFeeCapNaira?: number | null;
+    buyerFeeMinNetNaira?: number | null;
   } | null,
 ) {
   if (!ops || ops.buyerFeeEnabled === false) return 0;
   const subtotal = Math.max(0, Number(subtotalNaira) || 0);
-  const flat = Math.max(0, Math.round(Number(ops.buyerFeeFlatNaira ?? 30)));
-  const percent = Math.max(0, Math.min(30, Number(ops.buyerFeePercent ?? 0)));
-  const cap = Math.max(0, Math.round(Number(ops.buyerFeeCapNaira ?? 500)));
-  const raw = flat + Math.round(subtotal * (percent / 100));
-  if (cap > 0) return Math.min(cap, raw);
-  return raw;
+  const flat = Math.max(0, Math.round(Number(ops.buyerFeeFlatNaira ?? BUYER_FEE_DEFAULTS.buyerFeeFlatNaira)));
+  const percent = Math.max(
+    0,
+    Math.min(30, Number(ops.buyerFeePercent ?? BUYER_FEE_DEFAULTS.buyerFeePercent)),
+  );
+  const softCap = Math.max(0, Math.round(Number(ops.buyerFeeCapNaira ?? BUYER_FEE_DEFAULTS.buyerFeeCapNaira)));
+  const minNet = Math.max(
+    0,
+    Math.round(Number(ops.buyerFeeMinNetNaira ?? BUYER_FEE_DEFAULTS.buyerFeeMinNetNaira)),
+  );
+
+  let fee = flat + Math.round(subtotal * (percent / 100));
+  if (softCap > 0) fee = Math.min(softCap, fee);
+
+  // Raise toward Squad cost + min Oja keep on the charged total (item + fee).
+  for (let i = 0; i < 8; i += 1) {
+    const squadCost = estimateSquadProcessorFee(subtotal + fee);
+    const needed = squadCost + minNet;
+    if (fee >= needed) break;
+    fee = needed;
+  }
+
+  // Soft cap can be exceeded only to cover Squad; never above Squad's own cap + keep.
+  const hardMax = SQUAD_PROCESSOR_FEE_CAP_NAIRA + minNet;
+  return Math.min(hardMax, Math.max(0, Math.round(fee)));
 }
 
 async function squadFetch(
@@ -245,6 +295,7 @@ export function publicSettings(ops: {
   buyerFeeFlatNaira?: number | null;
   buyerFeePercent?: number | null;
   buyerFeeCapNaira?: number | null;
+  buyerFeeMinNetNaira?: number | null;
   monthlyPlanNaira?: number | null;
   yearlyPlanNaira?: number | null;
   squadWebhookHint?: string | null;
@@ -265,9 +316,22 @@ export function publicSettings(ops: {
     squadPublicKey: ops?.squadPublicKey || '',
     ojaFeePercent: Number(ops?.ojaFeePercent ?? 8),
     buyerFeeEnabled: ops?.buyerFeeEnabled !== false,
-    buyerFeeFlatNaira: Math.max(0, Math.round(Number(ops?.buyerFeeFlatNaira ?? 30))),
-    buyerFeePercent: Math.max(0, Math.min(30, Number(ops?.buyerFeePercent ?? 0))),
-    buyerFeeCapNaira: Math.max(0, Math.round(Number(ops?.buyerFeeCapNaira ?? 500))),
+    buyerFeeFlatNaira: Math.max(
+      0,
+      Math.round(Number(ops?.buyerFeeFlatNaira ?? BUYER_FEE_DEFAULTS.buyerFeeFlatNaira)),
+    ),
+    buyerFeePercent: Math.max(
+      0,
+      Math.min(30, Number(ops?.buyerFeePercent ?? BUYER_FEE_DEFAULTS.buyerFeePercent)),
+    ),
+    buyerFeeCapNaira: Math.max(
+      0,
+      Math.round(Number(ops?.buyerFeeCapNaira ?? BUYER_FEE_DEFAULTS.buyerFeeCapNaira)),
+    ),
+    buyerFeeMinNetNaira: Math.max(
+      0,
+      Math.round(Number(ops?.buyerFeeMinNetNaira ?? BUYER_FEE_DEFAULTS.buyerFeeMinNetNaira)),
+    ),
     monthlyPlanNaira: Math.max(0, Math.round(Number(ops?.monthlyPlanNaira ?? 5000))),
     yearlyPlanNaira: Math.max(0, Math.round(Number(ops?.yearlyPlanNaira ?? 50000))),
     squadWebhookHint: ops?.squadWebhookHint || '/api/payments/squad/webhook',

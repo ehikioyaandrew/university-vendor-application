@@ -86,6 +86,7 @@ export interface SquadSettings {
   buyerFeeFlatNaira: number;
   buyerFeePercent: number;
   buyerFeeCapNaira: number;
+  buyerFeeMinNetNaira?: number;
   monthlyPlanNaira: number;
   yearlyPlanNaira: number;
   squadWebhookHint: string;

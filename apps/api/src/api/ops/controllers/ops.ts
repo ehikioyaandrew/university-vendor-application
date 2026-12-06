@@ -435,6 +435,9 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (Number.isInteger(Number(body.buyerFeeCapNaira))) {
       data.buyerFeeCapNaira = Math.max(0, Math.round(Number(body.buyerFeeCapNaira)));
     }
+    if (Number.isInteger(Number(body.buyerFeeMinNetNaira))) {
+      data.buyerFeeMinNetNaira = Math.max(0, Math.round(Number(body.buyerFeeMinNetNaira)));
+    }
     if (Number.isInteger(Number(body.monthlyPlanNaira))) {
       data.monthlyPlanNaira = Math.max(0, Math.round(Number(body.monthlyPlanNaira)));
     }
@@ -902,7 +905,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         squadFeePercent: SQUAD_PROCESSOR_FEE_PERCENT,
         squadFeeCap: SQUAD_PROCESSOR_FEE_CAP_NAIRA,
         note: buyerOn
-          ? `Buyer checkout fee is on (flat ₦${Number(ops.buyerFeeFlatNaira ?? 30)}, cap ₦${Number(ops.buyerFeeCapNaira ?? 500)}). Sellers keep the item total; Oja earns the checkout fee. Squad ~${SQUAD_PROCESSOR_FEE_PERCENT}% is estimated inside that fee.`
+          ? `Buyer checkout fee is on (₦${Number(ops.buyerFeeFlatNaira ?? 30)} + ${Number(ops.buyerFeePercent ?? 2)}%, soft cap ₦${Number(ops.buyerFeeCapNaira ?? 500)}; auto-raises to cover Squad ~${SQUAD_PROCESSOR_FEE_PERCENT}% + ₦${Number(ops.buyerFeeMinNetNaira ?? 20)} Oja keep). Sellers keep the item total.`
           : `Sellers see one ${feePercent}% cut. Squad’s ~${SQUAD_PROCESSOR_FEE_PERCENT}% (cap ₦${SQUAD_PROCESSOR_FEE_CAP_NAIRA}) is estimated as Oja’s cost inside that fee.`,
         rows,
       },

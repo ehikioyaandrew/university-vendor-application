@@ -282,6 +282,7 @@ export class ApiService {
       buyerFeeFlatNaira?: number;
       buyerFeePercent?: number;
       buyerFeeCapNaira?: number;
+      buyerFeeMinNetNaira?: number;
       monthlyPlanNaira?: number;
       yearlyPlanNaira?: number;
       squadSmsEnabled?: boolean;
