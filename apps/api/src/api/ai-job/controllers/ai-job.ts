@@ -142,11 +142,11 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
     });
     const awaiting = tickets.filter((row) => row.status === 'awaiting_approval');
     const praise = tickets.filter((row) => row.category === 'praise');
+    // Approved improvements still open (staff working / PR pending).
     const improvements = tickets.filter(
       (row) =>
         (row.category === 'improvement' || row.category === 'idea' || row.category === 'ux') &&
-        row.status !== 'done' &&
-        row.status !== 'rejected',
+        row.status === 'approved',
     );
     ctx.body = {
       data: {
@@ -319,9 +319,9 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
         input: `${decision}: ${ticket.title}`,
         summary: `Pawpaw recorded your ${decision} on ${ticket.code}. ${
           decision === 'approve'
-            ? 'Remi/Segun build locally, open a PR; merge to main deploys staging.'
+            ? 'Cleared for Remi/Segun — they may local-build and open a PR now; merge to main deploys staging.'
             : decision === 'reject'
-              ? 'Proposal rejected.'
+              ? 'Ticket rejected — staff must not work it.'
               : 'Ticket closed.'
         }`,
         channel: 'admin',

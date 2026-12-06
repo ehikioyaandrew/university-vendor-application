@@ -56,8 +56,7 @@ export class AdminTicketsComponent {
       this.tickets.filter(
         (row) =>
           (row.category === 'improvement' || row.category === 'idea' || row.category === 'ux') &&
-          row.status !== 'done' &&
-          row.status !== 'rejected',
+          row.status === 'approved',
       )
     );
   }
@@ -96,9 +95,9 @@ export class AdminTicketsComponent {
         this.decidingId = '';
         this.notify.ok(
           decision === 'approve'
-            ? `${ticket.code} approved — Remi/Segun will local-build and open a PR; merge deploys staging.`
+            ? `${ticket.code} approved — Remi/Segun may work now (local-build + PR); merge deploys staging.`
             : decision === 'reject'
-              ? `${ticket.code} rejected.`
+              ? `${ticket.code} rejected — staff must not work it.`
               : `${ticket.code} closed.`,
         );
         this.load();

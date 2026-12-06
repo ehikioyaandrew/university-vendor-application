@@ -146,26 +146,17 @@ export async function autoHandleFeedback(
     shopId: input.shopId,
   });
 
-  let status = 'triaged';
-  let proposal: JobResult | null = null;
-
-  if (category === 'bug') {
-    const area = String(ticketPlan.output?.area || 'frontend');
-    const jobType = area === 'backend' ? 'propose_backend_fix' : 'propose_frontend_fix';
-    proposal = await runAiJob(strapi, { jobType, message });
-    status = 'awaiting_approval';
-    ticketPlan.output = {
-      ...ticketPlan.output,
-      assignedAgent: proposal.agentId,
-      proposedFix: proposal.output,
-    };
-  } else if (category === 'improvement' || category === 'idea' || category === 'ux') {
-    status = 'triaged';
-    ticketPlan.output = {
-      ...ticketPlan.output,
-      assignedAgent: 'tomi',
-    };
-  }
+  // Bugs + improvements are developer tickets. Owner must approve before Remi/Segun work.
+  const area = String(ticketPlan.output?.area || 'frontend');
+  const assignee =
+    area === 'backend' ? 'segun' : area === 'both' ? 'remi' : area === 'frontend' ? 'remi' : 'remi';
+  const status = 'awaiting_approval';
+  ticketPlan.output = {
+    ...ticketPlan.output,
+    assignedAgent: assignee,
+    alsoAssign: area === 'both' ? 'segun' : null,
+    requiresOwnerApproval: true,
+  };
 
   const ticket = await createTicketFromResult(strapi, ticketPlan, {
     reporterName: input.reporterName,
@@ -174,34 +165,23 @@ export async function autoHandleFeedback(
     status,
   });
 
-  if (proposal && ticket?.documentId) {
+  if (ticket?.documentId) {
     await strapi.documents('api::support-ticket.support-ticket').update({
       documentId: ticket.documentId,
       data: {
         status: 'awaiting_approval',
-        assignedAgent: proposal.agentId as any,
-        proposedFix: proposal.output as any,
+        assignedAgent: assignee as any,
       },
-    });
-    await logAiJob(strapi, {
-      jobType: proposal.agentId === 'segun' ? 'propose_backend_fix' : 'propose_frontend_fix',
-      result: proposal,
-      message,
-      channel: input.channel || 'system',
-      shopId: input.shopId,
-      ticketId: ticket.documentId,
     });
   }
 
+  const who = assignee === 'segun' ? 'Segun' : area === 'both' ? 'Remi + Segun' : 'Remi';
   return {
     kind: category === 'bug' ? ('bug' as const) : ('improvement' as const),
     triage,
     ticket,
-    proposal,
-    summary:
-      category === 'bug'
-        ? `Fola + Tomi logged a bug. ${proposal?.agentId === 'segun' ? 'Segun' : 'Remi'} proposed a fix — approve, then they local-build and open a PR (merge deploys staging).`
-        : `Fola + Tomi logged an improvement ticket (${category}). No auto-fix — review when ready.`,
+    proposal: null,
+    summary: `Fola + Tomi logged a ${category} ticket for ${who}. Awaiting your approval — staff do not work until you approve.`,
   };
 }
 

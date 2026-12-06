@@ -90,12 +90,7 @@ export function classifyFeedback(message: string, audienceHint?: string) {
 export function feedbackIntake(message: string, audienceHint?: string): JobResult {
   const agent = agentForJob('feedback_intake');
   const triage = classifyFeedback(message, audienceHint);
-  const next =
-    triage.category === 'praise'
-      ? 'none'
-      : triage.category === 'bug'
-        ? 'ticket_and_fix'
-        : 'ticket_only';
+  const next = triage.category === 'praise' ? 'none' : 'ticket_await_owner';
 
   return {
     agentId: agent.id,
@@ -109,7 +104,7 @@ export function feedbackIntake(message: string, audienceHint?: string): JobResul
     summary:
       triage.category === 'praise'
         ? `${agent.name} logged praise from ${triage.audience}. No engineering ticket.`
-        : `${agent.name} logged ${triage.priority} ${triage.category} (${triage.area}) from ${triage.audience}. Auto-routing to Tomi.`,
+        : `${agent.name} logged ${triage.priority} ${triage.category} (${triage.area}) from ${triage.audience}. Ticket for Remi/Segun — owner must approve before they work.`,
     output: {
       ...triage,
       body: message.trim(),
@@ -117,11 +112,9 @@ export function feedbackIntake(message: string, audienceHint?: string): JobResul
       assignedAgent:
         triage.category === 'praise'
           ? 'fola'
-          : triage.area === 'frontend'
-            ? 'remi'
-            : triage.area === 'backend'
-              ? 'segun'
-              : 'tomi',
+          : triage.area === 'backend'
+            ? 'segun'
+            : 'remi',
     },
   };
 }
@@ -130,30 +123,27 @@ export function openTicketPlan(message: string, audienceHint?: string): JobResul
   const agent = agentForJob('open_ticket');
   const triage = classifyFeedback(message, audienceHint);
   const assignee =
-    triage.area === 'frontend' ? 'remi' : triage.area === 'backend' ? 'segun' : triage.area === 'both' ? 'remi' : 'tomi';
+    triage.area === 'frontend' ? 'remi' : triage.area === 'backend' ? 'segun' : triage.area === 'both' ? 'remi' : 'remi';
   return {
     agentId: agent.id,
     status: 'needs_confirm',
     title: triage.category === 'bug' ? 'Bug ticket opened' : 'Improvement ticket opened',
-    summary:
-      triage.category === 'bug'
-        ? `${agent.name} opened a ${triage.area} bug ticket. Remi/Segun will auto-propose a fix for owner approval.`
-        : `${agent.name} opened an improvement ticket (${triage.category}). No auto-code fix — owner reviews the backlog.`,
+    summary: `${agent.name} opened a ${triage.area} ${triage.category} ticket for ${
+      assignee === 'segun' ? 'Segun' : triage.area === 'both' ? 'Remi + Segun' : 'Remi'
+    }. Awaiting owner approval before any work.`,
     output: {
       ...triage,
       body: message.trim(),
-      acceptance:
-        triage.category === 'bug'
-          ? [
-              'Reproduce',
-              'Smallest safe fix',
-              'Owner approves',
-              'Staff local-build + PR',
-              'Merge deploys staging',
-            ]
-          : ['Review suggestion', 'Prioritize with campus goals', 'Owner decides if/when to build'],
+      acceptance: [
+        'Owner approves ticket',
+        'Staff implement on a branch',
+        'Local build must pass',
+        'Open GitHub PR',
+        'Merge deploys staging',
+      ],
       assignedAgent: assignee,
       alsoAssign: triage.area === 'both' ? 'segun' : null,
+      requiresOwnerApproval: true,
     },
   };
 }
