@@ -33,6 +33,9 @@ async function markOrderSquadPaid(
   const existing = await strapi.documents('api::order.order').findOne({
     documentId: order.documentId,
   });
+  if (!existing) return null;
+  if (existing.status === 'paid' || existing.status === 'collected') return existing;
+
   const ops = await getOps(strapi);
   const feePaidBy = existing?.feePaidBy === 'buyer' ? 'buyer' : 'seller';
   const feePercent = Number(ops?.ojaFeePercent ?? 8);
@@ -86,6 +89,37 @@ async function markOrderSquadPaid(
     event: 'order:paid',
     order: updated,
   });
+  return updated;
+}
+
+/** One Squad ref can cover several stall orders from the same cart checkout. */
+async function markAllOrdersSquadPaidByRef(strapi: Core.Strapi, ref: string) {
+  const orders = await strapi.documents('api::order.order').findMany({
+    filters: { squadRef: ref },
+    populate: { shop: true, customer: true },
+    limit: 50,
+  });
+  const updated = [];
+  for (const order of orders as any[]) {
+    if (!order?.documentId) continue;
+    if (order.status === 'paid' || order.status === 'collected') {
+      updated.push(order);
+      continue;
+    }
+    const row = await markOrderSquadPaid(
+      strapi,
+      {
+        documentId: order.documentId,
+        amount: Number(order.amount || 0),
+        code: order.code,
+        buyerName: order.buyerName,
+        shopId: order.shop?.documentId,
+        buyerId: order.customer?.id,
+      },
+      ref,
+    );
+    if (row) updated.push(row);
+  }
   return updated;
 }
 
@@ -355,100 +389,42 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         };
       });
 
-      // Merge into open owed order for this stall (same as cart checkout).
-      const openOrders = await strapi.documents('api::order.order').findMany({
-        filters: {
-          customer: { id: user.id },
-          shop: { documentId: shopId },
+      // Each place/checkout is its own order — never fold into an older owed row.
+      const avatarId = await buyerAvatarId(strapi, user.id);
+      const order = await strapi.documents('api::order.order').create({
+        data: {
+          code: orderCode(),
+          buyerName: user.displayName || user.username,
+          amount,
+          quantity,
           status: 'owed',
+          fulfillmentStatus: 'placed',
+          fulfillment,
+          note,
+          shop: shopId,
+          product: lines[0].productId,
+          customer: user.documentId || user.id,
+          ...(pay === 'squad' && squadEmail ? { buyerEmail: squadEmail } : {}),
+          ...(avatarId ? { buyerAvatar: avatarId } : {}),
+          ...(body.address ? { address: body.address } : {}),
         },
-        populate: { items: { populate: { product: true } } },
-        sort: 'createdAt:desc',
-        limit: 1,
       });
-      const open = openOrders[0] as any;
 
-      let orderDocumentId: string;
-      let notifyAmount = amount;
-      let notifyQty = quantity;
-      let orderCodeLabel = 'new';
-
-      if (open?.documentId) {
-        for (const line of lines) {
-          await consumeStock(strapi, line.productId, line.quantity);
-          const existingLine = (open.items || []).find(
-            (item: any) => item.product?.documentId === line.productId,
-          );
-          if (existingLine?.documentId) {
-            const nextQty = Number(existingLine.quantity || 0) + line.quantity;
-            const nextTotal = Number(existingLine.unitPrice || line.unitPrice) * nextQty;
-            await strapi.documents('api::order-item.order-item').update({
-              documentId: existingLine.documentId,
-              data: { quantity: nextQty, lineTotal: nextTotal },
-            });
-          } else {
-            await strapi.documents('api::order-item.order-item').create({
-              data: {
-                name: line.name,
-                unitPrice: line.unitPrice,
-                quantity: line.quantity,
-                lineTotal: line.lineTotal,
-                product: line.productId,
-                order: open.documentId,
-              },
-            });
-          }
-        }
-        notifyAmount = Number(open.amount || 0) + amount;
-        notifyQty = Number(open.quantity || 0) + quantity;
-        await strapi.documents('api::order.order').update({
-          documentId: open.documentId,
+      for (const line of lines) {
+        await consumeStock(strapi, line.productId, line.quantity);
+        await strapi.documents('api::order-item.order-item').create({
           data: {
-            amount: notifyAmount,
-            quantity: notifyQty,
-            ...(note ? { note } : {}),
-            ...(pay === 'squad' && squadEmail ? { buyerEmail: squadEmail } : {}),
+            name: line.name,
+            unitPrice: line.unitPrice,
+            quantity: line.quantity,
+            lineTotal: line.lineTotal,
+            product: line.productId,
+            order: order.documentId,
           },
         });
-        orderDocumentId = open.documentId;
-        orderCodeLabel = open.code || open.documentId.slice(0, 8);
-      } else {
-        const avatarId = await buyerAvatarId(strapi, user.id);
-        const order = await strapi.documents('api::order.order').create({
-          data: {
-            code: orderCode(),
-            buyerName: user.displayName || user.username,
-            amount,
-            quantity,
-            status: 'owed',
-            fulfillmentStatus: 'placed',
-            fulfillment,
-            note,
-            shop: shopId,
-            product: lines[0].productId,
-            customer: user.documentId || user.id,
-            ...(pay === 'squad' && squadEmail ? { buyerEmail: squadEmail } : {}),
-            ...(avatarId ? { buyerAvatar: avatarId } : {}),
-            ...(body.address ? { address: body.address } : {}),
-          },
-        });
-
-        for (const line of lines) {
-          await consumeStock(strapi, line.productId, line.quantity);
-          await strapi.documents('api::order-item.order-item').create({
-            data: {
-              name: line.name,
-              unitPrice: line.unitPrice,
-              quantity: line.quantity,
-              lineTotal: line.lineTotal,
-              product: line.productId,
-              order: order.documentId,
-            },
-          });
-        }
-        orderDocumentId = order.documentId;
-        orderCodeLabel = order.code || 'new';
       }
+      const orderDocumentId = order.documentId;
+      const orderCodeLabel = order.code || 'new';
 
       await ensureOrderCustomer(strapi, orderDocumentId, user.id);
 
@@ -462,17 +438,17 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       await notifyShop(strapi, {
         shopId,
         kind: 'new_order',
-        title: open ? 'Order updated' : 'New order',
-        body: `${user.displayName || user.username} ordered ₦${notifyAmount.toLocaleString('en-NG')} · ${notifyQty} item(s) · ${orderCodeLabel}`,
+        title: 'New order',
+        body: `${user.displayName || user.username} ordered ₦${amount.toLocaleString('en-NG')} · ${quantity} item(s) · ${orderCodeLabel}`,
         buyerName: user.displayName || user.username || 'Buyer',
-        amountNaira: notifyAmount,
+        amountNaira: amount,
         orderCode: orderCodeLabel,
       });
       await autoOrderDeskJob(strapi, {
         shopId,
         buyerName: user.displayName || user.username || 'Buyer',
-        amount: notifyAmount,
-        quantity: notifyQty,
+        amount,
+        quantity,
         code: orderCodeLabel,
       });
 
@@ -637,9 +613,10 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         ? [noteBase, 'Cash / transfer at pickup'].filter(Boolean).join(' · ')
         : noteBase;
 
-    const created = [];
+    const created: any[] = [];
     const payments: Array<{
       orderId: string;
+      orderIds: string[];
       checkoutUrl: string;
       transactionRef: string;
       checkoutFee: number;
@@ -665,182 +642,66 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           };
         });
 
-        // Fold into an open owed order for this stall instead of creating a sibling unpaid row.
-        const openOrders = await strapi.documents('api::order.order').findMany({
-          filters: {
-            customer: { id: user.id },
-            shop: { documentId: shopId },
+        // Always a fresh order per stall for this checkout — never merge with older owed rows.
+        const avatarId = await buyerAvatarId(strapi, user.id);
+        const order = await strapi.documents('api::order.order').create({
+          data: {
+            code: orderCode(),
+            buyerName: user.displayName || user.username,
+            amount: addAmount,
+            quantity: addQuantity,
             status: 'owed',
+            fulfillmentStatus: 'placed',
+            fulfillment,
+            note,
+            shop: shopId,
+            product: lines[0].productId,
+            customer: user.documentId || user.id,
+            ...(pay === 'squad' && squadEmail ? { buyerEmail: squadEmail } : {}),
+            ...(avatarId ? { buyerAvatar: avatarId } : {}),
+            ...(body.address ? { address: body.address } : {}),
           },
-          populate: { items: { populate: { product: true } } },
-          sort: 'createdAt:desc',
-          limit: 1,
         });
-        const open = openOrders[0] as any;
 
-        let orderDocumentId: string;
-        let notifyAmount = addAmount;
-        let notifyQty = addQuantity;
-        let orderCodeLabel = 'new';
-
-        if (open?.documentId) {
-          for (const line of lines) {
-            await consumeStock(strapi, line.productId, line.quantity);
-            const existingLine = (open.items || []).find(
-              (item: any) => item.product?.documentId === line.productId,
-            );
-            if (existingLine?.documentId) {
-              const nextQty = Number(existingLine.quantity || 0) + line.quantity;
-              const nextTotal = Number(existingLine.unitPrice || line.unitPrice) * nextQty;
-              await strapi.documents('api::order-item.order-item').update({
-                documentId: existingLine.documentId,
-                data: { quantity: nextQty, lineTotal: nextTotal },
-              });
-            } else {
-              await strapi.documents('api::order-item.order-item').create({
-                data: {
-                  name: line.name,
-                  unitPrice: line.unitPrice,
-                  quantity: line.quantity,
-                  lineTotal: line.lineTotal,
-                  product: line.productId,
-                  order: open.documentId,
-                },
-              });
-            }
-          }
-          notifyAmount = Number(open.amount || 0) + addAmount;
-          notifyQty = Number(open.quantity || 0) + addQuantity;
-          await strapi.documents('api::order.order').update({
-            documentId: open.documentId,
+        for (const line of lines) {
+          await consumeStock(strapi, line.productId, line.quantity);
+          await strapi.documents('api::order-item.order-item').create({
             data: {
-              amount: notifyAmount,
-              quantity: notifyQty,
-              ...(note ? { note } : {}),
-              ...(pay === 'squad' && squadEmail ? { buyerEmail: squadEmail } : {}),
+              name: line.name,
+              unitPrice: line.unitPrice,
+              quantity: line.quantity,
+              lineTotal: line.lineTotal,
+              product: line.productId,
+              order: order.documentId,
             },
           });
-          orderDocumentId = open.documentId;
-          orderCodeLabel = open.code || open.documentId.slice(0, 8);
-        } else {
-          const avatarId = await buyerAvatarId(strapi, user.id);
-          const order = await strapi.documents('api::order.order').create({
-            data: {
-              code: orderCode(),
-              buyerName: user.displayName || user.username,
-              amount: addAmount,
-              quantity: addQuantity,
-              status: 'owed',
-              fulfillmentStatus: 'placed',
-              fulfillment,
-              note,
-              shop: shopId,
-              product: lines[0].productId,
-              customer: user.documentId || user.id,
-              ...(pay === 'squad' && squadEmail ? { buyerEmail: squadEmail } : {}),
-              ...(avatarId ? { buyerAvatar: avatarId } : {}),
-              ...(body.address ? { address: body.address } : {}),
-            },
-          });
-
-          for (const line of lines) {
-            await consumeStock(strapi, line.productId, line.quantity);
-            await strapi.documents('api::order-item.order-item').create({
-              data: {
-                name: line.name,
-                unitPrice: line.unitPrice,
-                quantity: line.quantity,
-                lineTotal: line.lineTotal,
-                product: line.productId,
-                order: order.documentId,
-              },
-            });
-          }
-          orderDocumentId = order.documentId;
-          orderCodeLabel = order.code || 'new';
         }
 
-        // Guarantee buyer link — history filters by customer.id.
+        const orderDocumentId = order.documentId;
+        const orderCodeLabel = order.code || 'new';
         await ensureOrderCustomer(strapi, orderDocumentId, user.id);
 
         await notifyShop(strapi, {
           shopId,
           kind: 'new_order',
-          title: open ? 'Order updated' : 'New order',
-          body: `${user.displayName || user.username} ordered ₦${notifyAmount.toLocaleString('en-NG')} · ${notifyQty} item(s) · ${orderCodeLabel}`,
+          title: 'New order',
+          body: `${user.displayName || user.username} ordered ₦${addAmount.toLocaleString('en-NG')} · ${addQuantity} item(s) · ${orderCodeLabel}`,
           buyerName: user.displayName || user.username || 'Buyer',
-          amountNaira: notifyAmount,
+          amountNaira: addAmount,
           orderCode: orderCodeLabel,
         });
         await autoOrderDeskJob(strapi, {
           shopId,
           buyerName: user.displayName || user.username || 'Buyer',
-          amount: notifyAmount,
-          quantity: notifyQty,
+          amount: addAmount,
+          quantity: addQuantity,
           code: orderCodeLabel,
         });
 
-        let populated = await strapi.documents('api::order.order').findOne({
+        const populated = await strapi.documents('api::order.order').findOne({
           documentId: orderDocumentId,
           populate: orderPopulate,
         });
-
-        if (pay === 'squad' && populated) {
-          try {
-            const ops = await getOps(strapi);
-            const itemTotal = Number(populated.amount || 0);
-            const buyerFee = computeBuyerCheckoutFee(itemTotal, ops);
-            const feePaidBy = buyerFee > 0 ? 'buyer' : 'seller';
-            const platformFee =
-              feePaidBy === 'buyer'
-                ? buyerFee
-                : Math.round(itemTotal * (Number(ops?.ojaFeePercent ?? 8) / 100));
-            const chargeAmount = itemTotal + (feePaidBy === 'buyer' ? buyerFee : 0);
-            const ref = `OJA${orderDocumentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 18)}${Date.now().toString().slice(-6)}`;
-            const callbackUrl = withPaidCallback(String(body.callbackUrl || '').trim(), orderDocumentId);
-            const started = await initiatePayment(strapi, {
-              email: squadEmail,
-              amountNaira: chargeAmount,
-              customerName: populated.buyerName || 'Oja buyer',
-              transactionRef: ref,
-              callbackUrl,
-              subMerchantId: (populated as any)?.shop?.squadSubMerchantId || null,
-              metadata: {
-                orderId: orderDocumentId,
-                shopId,
-                product: (populated as any)?.product?.name,
-                itemTotal,
-                checkoutFee: feePaidBy === 'buyer' ? buyerFee : 0,
-                feePaidBy,
-              },
-            });
-            const checkoutUrl =
-              started.checkoutUrl ||
-              String((started.raw as any)?.checkout_url || (started.raw as any)?.checkoutUrl || '');
-            populated = await strapi.documents('api::order.order').update({
-              documentId: orderDocumentId,
-              data: {
-                squadRef: ref,
-                squadCheckoutUrl: checkoutUrl,
-                buyerEmail: squadEmail,
-                platformFee,
-                feePaidBy,
-              },
-              populate: orderPopulate,
-            });
-            if (checkoutUrl) {
-              payments.push({
-                orderId: orderDocumentId,
-                checkoutUrl,
-                transactionRef: ref,
-                checkoutFee: feePaidBy === 'buyer' ? buyerFee : 0,
-                chargeTotal: chargeAmount,
-              });
-            }
-          } catch (err: any) {
-            strapi.log.warn(`Squad start failed for ${orderDocumentId}: ${err?.message || err}`);
-          }
-        }
 
         emitOrderPulse({
           shopId,
@@ -849,6 +710,100 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           order: populated,
         });
         created.push(populated);
+      }
+
+      // One Squad checkout for the whole cart; each stall order is credited after pay.
+      if (pay === 'squad' && created.length) {
+        try {
+          const ops = await getOps(strapi);
+          let itemTotalSum = 0;
+          let checkoutFeeSum = 0;
+          const feePlan: Array<{
+            documentId: string;
+            itemTotal: number;
+            buyerFee: number;
+            platformFee: number;
+            feePaidBy: 'buyer' | 'seller';
+          }> = [];
+
+          for (const row of created) {
+            const itemTotal = Number(row?.amount || 0);
+            const buyerFee = computeBuyerCheckoutFee(itemTotal, ops);
+            const feePaidBy: 'buyer' | 'seller' = buyerFee > 0 ? 'buyer' : 'seller';
+            const platformFee =
+              feePaidBy === 'buyer'
+                ? buyerFee
+                : Math.round(itemTotal * (Number(ops?.ojaFeePercent ?? 8) / 100));
+            itemTotalSum += itemTotal;
+            checkoutFeeSum += feePaidBy === 'buyer' ? buyerFee : 0;
+            feePlan.push({
+              documentId: row.documentId,
+              itemTotal,
+              buyerFee,
+              platformFee,
+              feePaidBy,
+            });
+          }
+
+          const chargeAmount = itemTotalSum + checkoutFeeSum;
+          const primaryId = created[0].documentId as string;
+          const ref = `OJACART${String(user.id)}${Date.now().toString().slice(-10)}`.replace(
+            /[^a-zA-Z0-9]/g,
+            '',
+          );
+          const callbackUrl = withPaidCallback(String(body.callbackUrl || '').trim(), primaryId);
+          // Multi-stall: collect on platform, then wallet-credit each shop. Single stall can use sub-merchant.
+          const subMerchantId =
+            created.length === 1 ? (created[0] as any)?.shop?.squadSubMerchantId || null : null;
+
+          const started = await initiatePayment(strapi, {
+            email: squadEmail,
+            amountNaira: chargeAmount,
+            customerName: created[0]?.buyerName || user.displayName || 'Oja buyer',
+            transactionRef: ref,
+            callbackUrl,
+            subMerchantId,
+            metadata: {
+              orderIds: created.map((row) => row.documentId),
+              stallCount: created.length,
+              itemTotal: itemTotalSum,
+              checkoutFee: checkoutFeeSum,
+              feePaidBy: checkoutFeeSum > 0 ? 'buyer' : 'seller',
+            },
+          });
+          const checkoutUrl =
+            started.checkoutUrl ||
+            String((started.raw as any)?.checkout_url || (started.raw as any)?.checkoutUrl || '');
+
+          for (let i = 0; i < created.length; i += 1) {
+            const plan = feePlan[i];
+            const updated = await strapi.documents('api::order.order').update({
+              documentId: plan.documentId,
+              data: {
+                squadRef: ref,
+                squadCheckoutUrl: checkoutUrl,
+                buyerEmail: squadEmail,
+                platformFee: plan.platformFee,
+                feePaidBy: plan.feePaidBy,
+              },
+              populate: orderPopulate,
+            });
+            created[i] = updated;
+          }
+
+          if (checkoutUrl) {
+            payments.push({
+              orderId: primaryId,
+              orderIds: created.map((row) => row.documentId),
+              checkoutUrl,
+              transactionRef: ref,
+              checkoutFee: checkoutFeeSum,
+              chargeTotal: chargeAmount,
+            });
+          }
+        } catch (err: any) {
+          strapi.log.warn(`Squad cart start failed: ${err?.message || err}`);
+        }
       }
 
       for (const row of rows) {
@@ -1114,19 +1069,11 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       if (status !== 'success') {
         return ctx.badRequest(`Squad status is ${verified?.transaction_status || 'unknown'}`);
       }
-      const updated = await markOrderSquadPaid(
-        strapi,
-        {
-          documentId: order.documentId,
-          amount: Number(order.amount || 0),
-          code: order.code,
-          buyerName: order.buyerName,
-          shopId: order.shop?.documentId,
-          buyerId: order.customer?.id,
-        },
-        ref,
-      );
-      ctx.body = { data: updated, meta: { verified } };
+      // Same Squad ref may cover every stall order from one cart checkout.
+      const batch = await markAllOrdersSquadPaidByRef(strapi, ref);
+      const updated =
+        batch.find((row: any) => row?.documentId === order.documentId) || batch[0] || order;
+      ctx.body = { data: updated, meta: { verified, paidCount: batch.length } };
     } catch (error: any) {
       return ctx.badRequest(error?.message || 'Could not verify Squad payment');
     }
@@ -1147,33 +1094,17 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       ctx.body = { ok: true };
       return;
     }
-    const orders = await strapi.documents('api::order.order').findMany({
-      filters: { squadRef: ref },
-      populate: { shop: true, customer: true },
-      limit: 1,
-    });
-    const order = orders[0];
-    if (order && status === 'success' && order.status !== 'paid' && order.status !== 'collected') {
-      await markOrderSquadPaid(
-        strapi,
-        {
-          documentId: order.documentId,
-          amount: Number(order.amount || 0),
-          code: order.code,
-          buyerName: order.buyerName,
-          shopId: order.shop?.documentId,
-          buyerId: order.customer?.id,
-        },
-        ref,
-      );
-    } else if (status === 'success') {
-      const shops = await strapi.documents('api::shop.shop').findMany({
-        filters: { subscriptionSquadRef: ref },
-        limit: 1,
-      });
-      const shop = shops[0];
-      if (shop && shop.subscriptionStatus !== 'active' && shop.subscriptionStatus !== 'waived') {
-        await activateShopSubscription(strapi, shop, normalizePaidPlan(shop.subscriptionPlan), ref);
+    if (status === 'success') {
+      const batch = await markAllOrdersSquadPaidByRef(strapi, ref);
+      if (!batch.length) {
+        const shops = await strapi.documents('api::shop.shop').findMany({
+          filters: { subscriptionSquadRef: ref },
+          limit: 1,
+        });
+        const shop = shops[0];
+        if (shop && shop.subscriptionStatus !== 'active' && shop.subscriptionStatus !== 'waived') {
+          await activateShopSubscription(strapi, shop, normalizePaidPlan(shop.subscriptionPlan), ref);
+        }
       }
     }
     ctx.body = { ok: true };

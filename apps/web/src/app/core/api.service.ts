@@ -694,6 +694,7 @@ export class ApiService {
         pay?: 'squad' | 'cash';
         payments?: Array<{
           orderId: string;
+          orderIds?: string[];
           checkoutUrl: string;
           transactionRef: string;
           checkoutFee: number;

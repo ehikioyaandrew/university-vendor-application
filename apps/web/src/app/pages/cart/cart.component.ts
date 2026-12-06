@@ -134,25 +134,18 @@ export class CartComponent {
           this.busy = false;
           this.cart = { items: [], subtotal: 0, count: 0, checkoutFee: 0, total: 0 };
           const orders = (response.data || []).filter(Boolean);
-          const payments = (response.meta?.payments || []).filter((p) => p?.checkoutUrl && p?.orderId);
-          if (pay === 'squad' && payments.length) {
-            try {
-              sessionStorage.setItem('oja.pendingSquad', JSON.stringify(payments));
-            } catch {
-              /* ignore */
-            }
+          const payments = (response.meta?.payments || []).filter((p) => p?.checkoutUrl);
+          if (pay === 'squad' && payments[0]?.checkoutUrl) {
             this.notify.ok(
-              payments.length > 1
-                ? `Paying ${payments.length} stalls with Squad — one checkout per shop.`
+              orders.length > 1
+                ? `One Squad payment for ${orders.length} stalls — each shop gets its share after you pay.`
                 : 'Opening Squad — you’ll return here after paying.',
             );
             window.location.assign(payments[0].checkoutUrl);
             return;
           }
           if (pay === 'squad') {
-            this.notify.ok(
-              `${orders.length} order(s) ready — finish Squad from My orders.`,
-            );
+            this.notify.ok(`${orders.length} order(s) ready — finish Squad from My orders.`);
           } else {
             this.notify.ok(
               `${orders.length} order(s) placed for cash / transfer at pickup. Track them on My orders.`,
