@@ -156,6 +156,26 @@ export interface AiJob {
   shop?: Shop | null;
 }
 
+export interface WaChatThread {
+  waFrom: string;
+  contactName: string;
+  preview: string;
+  lastAt: string;
+  messageCount: number;
+  failed: boolean;
+}
+
+export interface WaChatMessage {
+  id: string;
+  direction: 'inbound' | 'outbound';
+  body: string;
+  at: string;
+  status?: string;
+  contactName?: string;
+  waMessageId?: string;
+  source: 'bode' | 'ops';
+}
+
 export interface SupportTicket {
   documentId: string;
   code: string;

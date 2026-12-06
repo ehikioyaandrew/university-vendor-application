@@ -1,0 +1,125 @@
+<header class="top">
+  <div>
+    <p class="eyebrow">WhatsApp</p>
+    <h1>Chats</h1>
+    <p class="muted">
+      Bode replies and your ops messages — same customer-care window as Cloud API.
+      Configure credentials in
+      <a routerLink="/ops/settings">Squad</a>.
+    </p>
+  </div>
+  <p-button
+    label="Refresh"
+    icon="pi pi-refresh"
+    severity="secondary"
+    [outlined]="true"
+    [loading]="loadingList"
+    (onClick)="loadThreads()"
+  />
+</header>
+
+<div class="wa-shell">
+  <aside class="threads">
+    <div class="search">
+      <input
+        pInputText
+        type="search"
+        [(ngModel)]="filter"
+        placeholder="Search name or number"
+        aria-label="Search chats"
+      />
+    </div>
+
+    <div class="thread-list">
+      @for (thread of filteredThreads; track thread.waFrom) {
+        <button
+          type="button"
+          class="thread"
+          [class.on]="active?.waFrom === thread.waFrom"
+          (click)="openThread(thread.waFrom)"
+        >
+          <span class="avatar">{{ initials(thread) }}</span>
+          <span class="thread-body">
+            <span class="thread-top">
+              <strong>{{ displayName(thread) }}</strong>
+              @if (thread.lastAt) {
+                <time>{{ thread.lastAt | date: 'd MMM HH:mm' }}</time>
+              }
+            </span>
+            <span class="preview" [class.fail]="thread.failed">{{ thread.preview }}</span>
+          </span>
+        </button>
+      } @empty {
+        <p class="empty" [class.fail]="!!loadError">
+          @if (loadingList) {
+            Loading chats…
+          } @else if (loadError) {
+            {{ loadError }}
+          } @else {
+            No WhatsApp chats yet. When someone messages Bode, the thread shows up here.
+          }
+        </p>
+      }
+    </div>
+  </aside>
+
+  <section class="pane">
+    @if (!active) {
+      <div class="idle">
+        <i class="pi pi-whatsapp"></i>
+        <p>Pick a conversation to read replies like a normal chat.</p>
+      </div>
+    } @else {
+      <header class="pane-head">
+        <span class="avatar lg">{{ initials(active) }}</span>
+        <div>
+          <strong>{{ displayName(active) }}</strong>
+          <span>{{ formatPhone(active.waFrom) }}</span>
+        </div>
+      </header>
+
+      <div class="scroll" #scrollPane>
+        @if (loadingChat) {
+          <p class="empty mid">Loading…</p>
+        } @else {
+          @for (msg of messages; track msg.id) {
+            <article
+              class="bubble"
+              [class.in]="msg.direction === 'inbound'"
+              [class.out]="msg.direction === 'outbound'"
+              [class.fail]="msg.status === 'failed'"
+            >
+              <p>{{ msg.body }}</p>
+              <footer>
+                @if (msg.direction === 'outbound') {
+                  <span>{{ msg.source === 'ops' ? 'You' : 'Bode' }}</span>
+                }
+                <time>{{ msg.at | date: 'd MMM, HH:mm' }}</time>
+              </footer>
+            </article>
+          } @empty {
+            <p class="empty mid">No messages in this thread yet.</p>
+          }
+        }
+      </div>
+
+      <form class="composer" (ngSubmit)="send()">
+        <input
+          pInputText
+          [(ngModel)]="draft"
+          name="draft"
+          placeholder="Reply in the open session window…"
+          autocomplete="off"
+          [disabled]="sending"
+        />
+        <p-button
+          type="submit"
+          icon="pi pi-send"
+          [loading]="sending"
+          [disabled]="!draft.trim()"
+          aria-label="Send reply"
+        />
+      </form>
+    }
+  </section>
+</div>

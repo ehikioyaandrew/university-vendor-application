@@ -31,6 +31,7 @@ import { AdminAuditComponent } from './pages/admin/audit/admin-audit.component';
 import { AdminPeekComponent } from './pages/admin/peek/admin-peek.component';
 import { AdminAiComponent } from './pages/admin/ai/admin-ai.component';
 import { AdminTicketsComponent } from './pages/admin/tickets/admin-tickets.component';
+import { AdminWhatsappComponent } from './pages/admin/whatsapp/admin-whatsapp.component';
 
 export const routes: Routes = [
   { path: '', component: LandingComponent },
@@ -58,6 +59,7 @@ export const routes: Routes = [
       { path: 'notifications', component: AdminNotificationsComponent },
       { path: 'tickets', component: AdminTicketsComponent },
       { path: 'messages', component: AdminMessagesComponent },
+      { path: 'whatsapp', component: AdminWhatsappComponent },
       { path: 'audit', component: AdminAuditComponent },
       { path: 'peek/:id', component: AdminPeekComponent },
       { path: 'settings', component: AdminSettingsComponent },

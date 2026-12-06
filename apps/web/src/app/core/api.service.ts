@@ -55,6 +55,8 @@ import {
   SquadSettings,
   StallPlans,
   University,
+  WaChatMessage,
+  WaChatThread,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -307,6 +309,27 @@ export class ApiService {
     return this.http.post<{ data: { messageId?: string; to?: string; waMe?: string; template?: string } }>(
       `${this.base}/api/admin/whatsapp/test`,
       { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminWhatsAppChats(token: string) {
+    return this.http.get<{ data: WaChatThread[] }>(`${this.base}/api/admin/whatsapp/chats`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminWhatsAppChat(token: string, waFrom: string) {
+    return this.http.get<{ data: { thread: WaChatThread; messages: WaChatMessage[] } }>(
+      `${this.base}/api/admin/whatsapp/chats/${encodeURIComponent(waFrom)}`,
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminWhatsAppChatReply(token: string, waFrom: string, message: string) {
+    return this.http.post<{ data: { messageId?: string; to?: string; messages: WaChatMessage[] } }>(
+      `${this.base}/api/admin/whatsapp/chats/${encodeURIComponent(waFrom)}/reply`,
+      { data: { message } },
       { headers: this.auth(token) },
     );
   }

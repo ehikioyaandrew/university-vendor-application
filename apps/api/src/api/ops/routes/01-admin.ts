@@ -92,6 +92,24 @@ export default {
     },
     {
       method: 'GET',
+      path: '/admin/whatsapp/chats',
+      handler: 'ops.whatsappChats',
+      config: { auth: {} },
+    },
+    {
+      method: 'GET',
+      path: '/admin/whatsapp/chats/:waFrom',
+      handler: 'ops.whatsappChat',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
+      path: '/admin/whatsapp/chats/:waFrom/reply',
+      handler: 'ops.whatsappChatReply',
+      config: { auth: {} },
+    },
+    {
+      method: 'GET',
       path: '/whatsapp/webhook',
       handler: 'ops.whatsappWebhookVerify',
       config: { auth: false },

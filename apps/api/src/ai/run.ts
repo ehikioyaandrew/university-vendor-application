@@ -551,6 +551,7 @@ async function maybeLlmPolish(agentId: AgentId, userText: string, base: JobResul
   if (!agent) return base;
 
   const listingMode = agentId === 'kemi' || base.output?.confirmRequired === true;
+  const whatsappMode = agentId === 'bode' || typeof base.output?.reply === 'string';
   const hit = await completeChat(
     [
       { role: 'system', content: agent.training },
@@ -558,14 +559,25 @@ async function maybeLlmPolish(agentId: AgentId, userText: string, base: JobResul
         role: 'user',
         content: listingMode
           ? `Seller note:\n${userText}\n\nHeuristic draft:\n${JSON.stringify(base.output)}\n\nReturn ONLY JSON with keys: name, price (whole naira int, realistic Nigerian campus price), categoryHint (short market aisle name such as Food, Drinks, Fashion, Beauty, Gadgets, Print — use Drinks for Fanta/Coke/water/malt/juice), description, unit, summary (1 short sentence). Do not invent fake brands. If seller typed a price, keep it.`
-          : `User request:\n${userText}\n\nDraft system result JSON:\n${JSON.stringify(base.output)}\n\nReturn a short improved summary (2 sentences max) only as plain text.`,
+          : whatsappMode
+            ? `Incoming WhatsApp message:\n${userText}\n\nHeuristic draft reply:\n${String(base.output?.reply || '')}\n\nWrite ONE short WhatsApp reply (max 2 short sentences, warm Nigerian English). No markdown. No fake payment links. Plain text only.`
+            : `User request:\n${userText}\n\nDraft system result JSON:\n${JSON.stringify(base.output)}\n\nReturn a short improved summary (2 sentences max) only as plain text.`,
       },
     ],
-    { temperature: listingMode ? 0.3 : 0.4 },
+    { temperature: listingMode ? 0.3 : whatsappMode ? 0.5 : 0.4 },
   );
   if (!hit) return base;
 
   const content = hit.text;
+  if (whatsappMode && !listingMode) {
+    const reply = content.replace(/^["']|["']$/g, '').trim().slice(0, 900);
+    if (!reply) return base;
+    return {
+      ...base,
+      summary: `${agent.name}: ${reply.slice(0, 160)}`,
+      output: { ...base.output, reply, llmProvider: hit.provider },
+    };
+  }
   if (listingMode) {
     const parsed = extractJsonObject(content);
     if (!parsed) return { ...base, summary: content.slice(0, 280) };

@@ -118,11 +118,22 @@ export class AdminSettingsComponent {
       return;
     }
     this.testingWa = true;
+    const template = this.testTemplate.trim();
+    // oja_order_paid body: stall, buyer, amount, ref — Meta rejects the send if these are missing.
+    const bodyParams = template
+      ? ['Test Stall', 'Test Buyer', '1,500', 'OJA-TEST']
+      : undefined;
     this.api
       .adminTestWhatsApp(token, {
         phone: this.testPhone.trim(),
         message: this.testMessage.trim(),
-        ...(this.testTemplate.trim() ? { template: this.testTemplate.trim() } : {}),
+        ...(template
+          ? {
+              template,
+              language: this.settings?.whatsappTemplateLanguage || 'en',
+              bodyParams,
+            }
+          : {}),
       })
       .subscribe({
         next: (response) => {

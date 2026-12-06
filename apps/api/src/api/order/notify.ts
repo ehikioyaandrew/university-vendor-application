@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { logAiJob } from '../../ai/auto';
 import { emitAdminPulse, emitToShop } from '../../realtime/socket';
 import { getOps } from '../ops/squad';
 import { sendWhatsAppTemplate, whatsappConfigured } from '../ops/whatsapp';
@@ -77,7 +78,7 @@ async function maybeWhatsAppNewOrder(
 
   // Meta: variables cannot start or end the body.
   // "New paid order on Oja for {{1}}. Buyer {{2}} paid NGN {{3}}. Ref {{4}}. Open the Oja app."
-  await sendWhatsAppTemplate(strapi, {
+  const sent = await sendWhatsAppTemplate(strapi, {
     to: phone,
     template,
     language,
@@ -95,4 +96,28 @@ async function maybeWhatsAppNewOrder(
       shop: input.shopId,
     },
   });
+
+  const waFrom = String(sent.to || '').replace(/\D/g, '');
+  if (waFrom) {
+    await logAiJob(strapi, {
+      jobType: 'whatsapp_ops_reply',
+      message: `Order template → ${waFrom}`,
+      channel: 'whatsapp',
+      shopId: input.shopId,
+      result: {
+        agentId: 'pawpaw',
+        status: 'done',
+        title: 'WhatsApp order alert',
+        summary: `Order ping → ${waFrom}`,
+        output: {
+          reply: `[template ${template}] ${stall} · ${buyer} · NGN ${amount} · ${code}`,
+          waFrom,
+          waOutMessageId: sent.messageId,
+          manual: true,
+          template,
+          auto: false,
+        },
+      },
+    }).catch(() => undefined);
+  }
 }

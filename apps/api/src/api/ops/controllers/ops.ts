@@ -22,6 +22,9 @@ import {
   verifyWhatsAppWebhook,
   waMeLink,
 } from '../whatsapp';
+import { handleWhatsAppInbound } from '../../../ai/bode-whatsapp';
+import { logAiJob } from '../../../ai/auto';
+import { buildMessages, buildThreads, loadWhatsAppJobs } from '../whatsapp-chats';
 
 function slugify(value: string) {
   return value
@@ -486,6 +489,34 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
             bodyParams: Array.isArray(body.bodyParams) ? body.bodyParams.map(String) : undefined,
           })
         : await sendWhatsAppText(strapi, { to: phone, body: message });
+      const waFrom = String(result.to || '').replace(/\D/g, '');
+      const reply = template
+        ? `[template ${template}] ${
+            Array.isArray(body.bodyParams) && body.bodyParams.length
+              ? body.bodyParams.map(String).join(' · ')
+              : message
+          }`
+        : message;
+      await logAiJob(strapi, {
+        jobType: 'whatsapp_ops_reply',
+        message: `Smoke test → ${waFrom}`,
+        channel: 'whatsapp',
+        result: {
+          agentId: 'pawpaw',
+          status: 'done',
+          title: template ? 'WhatsApp smoke template' : 'WhatsApp smoke test',
+          summary: `Smoke test sent → ${waFrom}`,
+          output: {
+            reply,
+            waFrom,
+            waOutMessageId: result.messageId,
+            manual: true,
+            smoke: true,
+            template: template || undefined,
+            auto: false,
+          },
+        },
+      }).catch(() => undefined);
       ctx.body = {
         data: {
           ...result,
@@ -497,6 +528,75 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     }
   },
 
+  /** Bode + ops WhatsApp threads (from ai_jobs), chat-style for the control room. */
+  async whatsappChats(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const jobs = await loadWhatsAppJobs(strapi);
+    ctx.body = { data: buildThreads(jobs) };
+  },
+
+  async whatsappChat(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const waFrom = String(ctx.params.waFrom || '').replace(/\D/g, '');
+    if (!waFrom) return ctx.badRequest('Missing WhatsApp number');
+    const jobs = await loadWhatsAppJobs(strapi);
+    const thread = buildThreads(jobs).find((row) => row.waFrom === waFrom) || {
+      waFrom,
+      contactName: '',
+      preview: '',
+      lastAt: '',
+      messageCount: 0,
+      failed: false,
+    };
+    ctx.body = {
+      data: {
+        thread,
+        messages: buildMessages(jobs, waFrom),
+      },
+    };
+  },
+
+  /** Manual session reply from ops (same customer-care window as Bode). */
+  async whatsappChatReply(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const waFrom = String(ctx.params.waFrom || '').replace(/\D/g, '');
+    const body = ctx.request.body?.data ?? {};
+    const message = String(body.message || '').trim().slice(0, 900);
+    if (!waFrom) return ctx.badRequest('Missing WhatsApp number');
+    if (!message) return ctx.badRequest('Type a reply');
+    try {
+      const sent = await sendWhatsAppText(strapi, { to: waFrom, body: message });
+      await logAiJob(strapi, {
+        jobType: 'whatsapp_ops_reply',
+        message: `Ops reply → ${waFrom}`,
+        channel: 'whatsapp',
+        result: {
+          agentId: 'pawpaw',
+          status: 'done',
+          title: 'Ops WhatsApp reply',
+          summary: `You replied on WhatsApp → ${sent.to}`,
+          output: {
+            reply: message,
+            waFrom,
+            waOutMessageId: sent.messageId,
+            manual: true,
+            auto: false,
+          },
+        },
+      });
+      const jobs = await loadWhatsAppJobs(strapi);
+      ctx.body = {
+        data: {
+          messageId: sent.messageId,
+          to: sent.to,
+          messages: buildMessages(jobs, waFrom),
+        },
+      };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'WhatsApp reply failed');
+    }
+  },
+
   async whatsappWebhookVerify(ctx) {
     const challenge = await verifyWhatsAppWebhook(strapi, ctx.query || {});
     if (!challenge) return ctx.forbidden('WhatsApp verify token mismatch');
@@ -505,9 +605,20 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
   },
 
   async whatsappWebhook(ctx) {
-    // Step 1: acknowledge delivery; Bode inbound handling comes in a later step.
-    strapi.log.info(`WhatsApp webhook: ${JSON.stringify(ctx.request.body || {}).slice(0, 500)}`);
+    const payload = ctx.request.body || {};
+    // Ack fast — Meta retries if we linger. Bode replies in the background.
     ctx.body = { data: { ok: true } };
+    setImmediate(() => {
+      handleWhatsAppInbound(strapi, payload)
+        .then((result) => {
+          if (result.handled) {
+            strapi.log.info(`Bode WhatsApp handled ${result.handled} message(s)`);
+          }
+        })
+        .catch((err) => {
+          strapi.log.warn(`Bode WhatsApp webhook error: ${(err as Error)?.message || err}`);
+        });
+    });
   },
 
   async homepageSlides(ctx) {
