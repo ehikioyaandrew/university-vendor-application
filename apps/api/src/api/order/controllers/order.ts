@@ -770,11 +770,11 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
               customerName: populated.buyerName || 'Oja buyer',
               transactionRef: ref,
               callbackUrl,
-              subMerchantId: (populated.shop as any)?.squadSubMerchantId || null,
+              subMerchantId: (populated as any)?.shop?.squadSubMerchantId || null,
               metadata: {
                 orderId: orderDocumentId,
                 shopId,
-                product: (populated.product as any)?.name,
+                product: (populated as any)?.product?.name,
                 itemTotal,
                 checkoutFee: feePaidBy === 'buyer' ? buyerFee : 0,
                 feePaidBy,
