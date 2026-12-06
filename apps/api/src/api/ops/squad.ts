@@ -36,7 +36,7 @@ const BUYER_FEE_DEFAULTS = {
 export async function ensureOps(strapi: Core.Strapi) {
   const existing = await getOps(strapi);
   if (!existing) {
-    return strapi.documents('api::ops.ops').create({
+    const created = await strapi.documents('api::ops.ops').create({
       data: {
         squadEnabled: false,
         squadMode: 'sandbox',
@@ -47,6 +47,8 @@ export async function ensureOps(strapi: Core.Strapi) {
         squadWebhookHint: '/api/payments/squad/webhook',
       },
     });
+    if (!created) throw new Error('Could not create ops settings');
+    return created;
   }
 
   // Apply campus fee pack once when still on the old flat-only defaults.
@@ -55,7 +57,7 @@ export async function ensureOps(strapi: Core.Strapi) {
   const cap = Number(existing.buyerFeeCapNaira ?? 500);
   const needsFeePack = existing.buyerFeeEnabled !== false && percent === 0 && flat === 30 && cap <= 500;
   if (needsFeePack) {
-    return strapi.documents('api::ops.ops').update({
+    const updated = await strapi.documents('api::ops.ops').update({
       documentId: existing.documentId,
       data: {
         buyerFeeFlatNaira: BUYER_FEE_DEFAULTS.buyerFeeFlatNaira,
@@ -64,6 +66,8 @@ export async function ensureOps(strapi: Core.Strapi) {
         buyerFeeMinNetNaira: BUYER_FEE_DEFAULTS.buyerFeeMinNetNaira,
       },
     });
+    if (!updated) throw new Error('Could not update ops fee pack');
+    return updated;
   }
   return existing;
 }

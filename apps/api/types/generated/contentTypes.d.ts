@@ -855,7 +855,7 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
         },
         number
       > &
-      Schema.Attribute.DefaultTo<0>;
+      Schema.Attribute.DefaultTo<2>;
     buyerFeeCapNaira: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
@@ -864,6 +864,14 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
         number
       > &
       Schema.Attribute.DefaultTo<500>;
+    buyerFeeMinNetNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<20>;
     publishedAt: Schema.Attribute.DateTime;
     squadEnabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     squadMode: Schema.Attribute.Enumeration<['sandbox', 'live']> &
