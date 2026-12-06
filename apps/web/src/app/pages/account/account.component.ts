@@ -1,10 +1,9 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, LowerCasePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
-import { Cart, Order } from '../../core/models';
+import { Cart, Order, Product } from '../../core/models';
 import { assetUrl } from '../../core/media';
 import { SessionService } from '../../core/session.service';
 import { avatarInitials, avatarPaint } from '../../shell/avatar/avatar.component';
@@ -13,7 +12,7 @@ import { SiteFooterComponent } from '../../shell/site-footer/site-footer.compone
 
 @Component({
   selector: 'app-account',
-  imports: [HeaderComponent, SiteFooterComponent, RouterLink, DecimalPipe, DatePipe, TagModule],
+  imports: [HeaderComponent, SiteFooterComponent, RouterLink, DecimalPipe, DatePipe, LowerCasePipe],
   templateUrl: './account.component.html',
   styleUrl: './account.component.scss',
 })
@@ -27,6 +26,7 @@ export class AccountComponent {
   orders: Order[] = [];
   loading = true;
   avatarBroken = false;
+  private thumbCache = new Map<string, string>();
 
   get name() {
     const user = this.session.user();
@@ -99,6 +99,7 @@ export class AccountComponent {
       next: (response) => {
         this.orders = response.data ?? [];
         this.loading = false;
+        this.hydrateThumbs(this.orders);
       },
       error: (err) => {
         this.loading = false;
@@ -107,22 +108,79 @@ export class AccountComponent {
     });
   }
 
-  statusSeverity(status: string | undefined) {
-    switch (status) {
-      case 'paid':
-      case 'ready':
-        return 'success' as const;
-      case 'owed':
-        return 'warn' as const;
-      case 'cancelled':
-        return 'danger' as const;
-      default:
-        return 'secondary' as const;
+  statusLabel(order: Order) {
+    if (order.status === 'owed') return 'Awaiting payment';
+    if (order.status === 'cancelled') return 'Cancelled';
+    if (order.status === 'paid' || order.status === 'collected') return 'Paid';
+    return order.status;
+  }
+
+  fulfillmentLabel(order: Order) {
+    const value = order.fulfillmentStatus || 'placed';
+    if (value === 'placed') return 'Placed';
+    if (value === 'accepted') return 'Accepted';
+    if (value === 'preparing') return 'Preparing';
+    if (value === 'ready') return 'Ready for pickup';
+    if (value === 'collected') return 'Collected';
+    if (value === 'cancelled') return 'Cancelled';
+    return value;
+  }
+
+  showFulfillmentChip(order: Order) {
+    const pay = this.statusLabel(order).toLowerCase();
+    const ful = this.fulfillmentLabel(order).toLowerCase();
+    return pay !== ful;
+  }
+
+  orderRowState(order: Order) {
+    if (order.status === 'owed') return 'owed';
+    if (order.status === 'cancelled') return 'cancelled';
+    if (order.fulfillmentStatus === 'ready') return 'ready';
+    if (order.status === 'collected' || order.fulfillmentStatus === 'collected') return 'collected';
+    return 'paid';
+  }
+
+  buyerFee(order: Order) {
+    if (order.feePaidBy === 'buyer') return Number(order.platformFee || 0);
+    return 0;
+  }
+
+  itemLabel(order: Order) {
+    if (order.items?.length) {
+      if (order.items.length === 1) {
+        const line = order.items[0];
+        return `${line.name}${line.quantity > 1 ? ` ×${line.quantity}` : ''}`;
+      }
+      return `${order.items[0].name} +${order.items.length - 1}`;
+    }
+    if (order.product?.name) {
+      return `${order.product.name}${Number(order.quantity || 1) > 1 ? ` ×${order.quantity}` : ''}`;
+    }
+    return 'Order';
+  }
+
+  productThumb(order: Order) {
+    const ids = [
+      ...(order.items || []).map((line) => line.product?.documentId),
+      order.product?.documentId,
+    ].filter(Boolean) as string[];
+    for (const id of ids) {
+      if (this.thumbCache.has(id)) return this.thumbCache.get(id)!;
+    }
+    const fromLines = order.items?.map((line) => assetUrl(line.product?.image)).find(Boolean);
+    return fromLines || assetUrl(order.product?.image);
+  }
+
+  private hydrateThumbs(orders: Order[]) {
+    for (const order of orders) {
+      const consider = (product?: Product | null) => {
+        if (!product?.documentId) return;
+        const url = assetUrl(product.image);
+        if (url) this.thumbCache.set(product.documentId, url);
+      };
+      consider(order.product);
+      for (const line of order.items || []) consider(line.product);
     }
   }
 
-  logout() {
-    this.session.clear();
-    void this.router.navigateByUrl('/');
-  }
 }

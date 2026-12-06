@@ -34,9 +34,9 @@ import { RouterLink } from '@angular/router';
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem 1rem;
-      width: min(1180px, calc(100% - 1.5rem));
+      width: min(1120px, calc(100% - 3rem));
       margin: 0 auto;
-      padding: 0.85rem 0;
+      padding: 0.875rem 0;
     }
 
     .site-footer__brand {
@@ -56,6 +56,12 @@ import { RouterLink } from '@angular/router';
 
     .site-footer__cta:hover {
       text-decoration: underline;
+    }
+
+    @media (max-width: 639px) {
+      .site-footer__inner {
+        width: min(1120px, calc(100% - 2rem));
+      }
     }
   `,
 })

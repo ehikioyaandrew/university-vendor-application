@@ -1,164 +1,153 @@
-<app-header />
+<div class="page-shell">
+  <app-header />
 
-<main class="desk-shell mx-auto w-[min(1040px,calc(100%-1.5rem))] pb-16 pt-6 sm:pt-8">
-  <section class="desk-hero mb-6 px-5 pb-5 pt-6 sm:px-7 sm:pb-6 sm:pt-7">
-    <div class="relative z-[1] flex flex-wrap items-start gap-5 sm:gap-6">
-      <div
-        class="desk-portrait"
-        [style.background]="showAvatar ? '#1a120c' : paint.bg"
-        [style.color]="paint.fg"
-      >
-        @if (showAvatar) {
-          <img
-            [src]="avatarUrl!"
-            [alt]="name"
-            width="112"
-            height="112"
-            decoding="async"
-            fetchpriority="high"
-            (error)="avatarBroken = true"
-          />
-        } @else {
-          <div class="desk-portrait__fallback">{{ initials }}</div>
-        }
-      </div>
-
-      <div class="min-w-0 flex-1 self-center">
-        <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/70">
-          Student desk
-        </p>
-        <h1
-          class="mb-2 mt-1.5 font-display text-[clamp(34px,5vw,52px)] leading-[0.92] tracking-tighter text-white"
-        >
-          Hi, {{ name }}
+  <main class="page-shell__main">
+    <div class="account mx-auto w-[min(1120px,calc(100%-4rem))] max-sm:w-[min(1120px,calc(100%-2rem))] pb-12 pt-2 sm:pt-4">
+      <header class="account-hero">
+        <p class="account-eyebrow">Student desk</p>
+        <h1 class="account-brand">
+          Oja
+          <span>· {{ name }}</span>
         </h1>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-white/85">
-          @if (campus) {
-            <span>{{ campus }}</span>
-          }
-          @if (campus && phone) {
-            <span class="text-white/40" aria-hidden="true">·</span>
-          }
-          @if (phone) {
-            <span class="tabular-nums">{{ phone }}</span>
-          }
+        <p class="account-lead">
+          Cart, open orders, and recent stalls in one place. Squad pay and Ready status live on My orders.
+        </p>
+
+        <div class="profile-strip">
+          <div
+            class="profile-strip__avatar"
+            [style.background]="showAvatar ? 'var(--chalk)' : paint.bg"
+            [style.color]="paint.fg"
+          >
+            @if (showAvatar) {
+              <img [src]="avatarUrl!" [alt]="name" width="72" height="72" decoding="async" (error)="avatarBroken = true" />
+            } @else {
+              <em>{{ initials }}</em>
+            }
+          </div>
+          <div class="profile-strip__copy">
+            <strong>{{ name }}</strong>
+            <span>
+              @if (campus) {
+                {{ campus }}
+              }
+              @if (campus && phone) {
+                ·
+              }
+              @if (phone) {
+                {{ phone }}
+              }
+              @if (!campus && !phone) {
+                Student on Oja
+              }
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <section class="desk-jumps" aria-label="Shortcuts">
+        <a routerLink="/cart" class="desk-jump">
+          <p>Cart</p>
+          <strong>{{ cart.count || 0 }}</strong>
+          <span>
+            @if (cart.count) {
+              ₦{{ (cart.total ?? cart.subtotal) | number }} ready
+            } @else {
+              Empty for now
+            }
+          </span>
+        </a>
+        <a routerLink="/orders" class="desk-jump">
+          <p>Open orders</p>
+          <strong>{{ openOrders }}</strong>
+          <span>Pickup &amp; Squad pay</span>
+        </a>
+        <a routerLink="/market" class="desk-jump desk-jump--accent">
+          <p>Campus market</p>
+          <strong>Browse</strong>
+          <span>Find stalls near you →</span>
+        </a>
+      </section>
+
+      <section class="account-activity" aria-label="Recent orders">
+        <div class="account-activity__head">
+          <div>
+            <p class="account-eyebrow">Activity</p>
+            <h2>Recent orders</h2>
+          </div>
+          <a routerLink="/orders">See all</a>
+        </div>
+
+        @if (loading) {
+          <p class="account-empty">Loading your orders…</p>
+        } @else if (!orders.length) {
+          <div class="account-empty account-empty--box">
+            <h3>No orders yet</h3>
+            <p>When you buy from a stall, pickup status and Squad pay show up here.</p>
+            <a routerLink="/market" class="account-empty__cta">Start shopping</a>
+          </div>
+        } @else {
+          <div class="account-orders">
+            @for (order of recentOrders; track order.documentId) {
+              <article class="order-row" [attr.data-state]="orderRowState(order)">
+                <a routerLink="/orders" [queryParams]="{ pay: order.documentId }" class="order-thumb">
+                  @if (productThumb(order); as src) {
+                    <img [src]="src" [alt]="" loading="lazy" decoding="async" />
+                  } @else {
+                    <em>{{ itemLabel(order).trim().slice(0, 1).toUpperCase() || '?' }}</em>
+                  }
+                </a>
+                <a routerLink="/orders" [queryParams]="{ pay: order.documentId }" class="order-row__meta">
+                  <span class="order-row__top">
+                    <strong>{{ order.shop?.name || 'Stall' }}</strong>
+                    <time [attr.datetime]="order.createdAt">
+                      {{ order.createdAt | date: 'd MMM' }} · {{ order.createdAt | date: 'h:mm a' | lowercase }}
+                    </time>
+                  </span>
+                  <span class="order-row__items">{{ itemLabel(order) }}</span>
+                  <span class="order-row__chips">
+                    <span class="chip pay">{{ statusLabel(order) }}</span>
+                    @if (showFulfillmentChip(order)) {
+                      <span class="chip ful">{{ fulfillmentLabel(order) }}</span>
+                    }
+                  </span>
+                </a>
+                <div class="order-row__actions">
+                  <strong>₦{{ order.amount | number }}</strong>
+                  @if (buyerFee(order) > 0) {
+                    <span class="order-row__fee">+₦{{ buyerFee(order) | number }} fee</span>
+                  }
+                  @if (order.status === 'owed') {
+                    <a routerLink="/orders" [queryParams]="{ pay: order.documentId }" class="order-pay">Pay with Squad</a>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <div class="account-trust" aria-label="How Oja works">
+        <div>
+          <strong>Squad</strong>
+          <span>Pay online, collect on campus</span>
+        </div>
+        <div>
+          <strong>Pickup</strong>
+          <span>Ready alerts from your stalls</span>
+        </div>
+        <div>
+          <strong>One desk</strong>
+          <span>Cart, orders, and profile here</span>
         </div>
       </div>
 
-      <button
-        type="button"
-        class="ml-auto rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-sm font-extrabold text-white backdrop-blur-sm transition hover:bg-white/18"
-        (click)="logout()"
-      >
-        Log out
-      </button>
+      <p class="account-seller">
+        Selling on campus?
+        <a routerLink="/login">Open stall desk</a>
+      </p>
     </div>
+  </main>
 
-    <div class="desk-rail relative z-[1] mt-7 grid gap-2.5 sm:grid-cols-3">
-      <a
-        routerLink="/cart"
-        class="rounded-2xl bg-white/[0.14] px-4 py-4 text-white no-underline backdrop-blur-md ring-1 ring-white/20 hover:bg-white/[0.2]"
-      >
-        <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/65">Cart</p>
-        <p class="mb-1 mt-2 font-display text-[36px] leading-none tracking-tighter">
-          {{ cart.count || 0 }}
-        </p>
-        <p class="m-0 text-sm font-semibold text-white/80">
-          @if (cart.count) {
-            ₦{{ (cart.total ?? cart.subtotal) | number }} ready
-          } @else {
-            Empty for now
-          }
-        </p>
-      </a>
-
-      <a
-        routerLink="/orders"
-        class="rounded-2xl bg-white/[0.14] px-4 py-4 text-white no-underline backdrop-blur-md ring-1 ring-white/20 hover:bg-white/[0.2]"
-      >
-        <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/65">
-          Open orders
-        </p>
-        <p class="mb-1 mt-2 font-display text-[36px] leading-none tracking-tighter">
-          {{ openOrders }}
-        </p>
-        <p class="m-0 text-sm font-semibold text-white/80">Pickup &amp; Squad pay</p>
-      </a>
-
-      <a
-        routerLink="/market"
-        class="desk-browse rounded-2xl bg-white px-4 py-4 text-oja-ink no-underline shadow-[0_14px_28px_rgba(90,28,4,0.22)] ring-1 ring-white/60 hover:bg-[#fff7f1]"
-      >
-        <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-oja-muted">
-          Campus market
-        </p>
-        <p class="mb-1 mt-2 font-display text-[36px] leading-none tracking-tighter text-oja-deep">
-          Browse
-        </p>
-        <p class="m-0 text-sm font-semibold text-oja-ink/70">Find stalls near you →</p>
-      </a>
-    </div>
-  </section>
-
-  <section class="desk-activity">
-    <div class="mb-4 flex items-end justify-between gap-3">
-      <div>
-        <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-oja-muted">Activity</p>
-        <h2 class="m-0 font-display text-[30px] tracking-tight text-oja-ink">Recent orders</h2>
-      </div>
-      <a class="shrink-0 text-sm font-extrabold text-oja-deep" routerLink="/orders">See all</a>
-    </div>
-
-    @if (loading) {
-      <div
-        class="rounded-[24px] border border-oja-ink/[0.06] bg-white px-5 py-10 text-center font-semibold text-oja-muted shadow-[0_18px_40px_rgba(18,20,26,0.04)]"
-      >
-        Loading your orders…
-      </div>
-    } @else if (!orders.length) {
-      <div
-        class="desk-empty grid justify-items-start gap-3 rounded-[28px] border border-oja-ink/[0.06] px-6 py-10 shadow-[0_18px_40px_rgba(18,20,26,0.04)] sm:px-8"
-      >
-        <p class="m-0 font-display text-[28px] tracking-tight text-oja-ink">No orders yet</p>
-        <p class="m-0 max-w-[40ch] text-[15px] font-semibold leading-relaxed text-oja-muted">
-          When you buy from a stall, pickup status and Squad pay show up here.
-        </p>
-        <a
-          routerLink="/market"
-          class="mt-2 inline-flex rounded-xl bg-oja px-4 py-2.5 text-sm font-extrabold text-white no-underline shadow-[0_10px_24px_rgba(255,92,20,0.28)] transition hover:bg-oja-deep"
-        >
-          Start shopping
-        </a>
-      </div>
-    } @else {
-      <div class="grid gap-2.5">
-        @for (order of recentOrders; track order.documentId) {
-          <article
-            class="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-oja-ink/[0.06] bg-white px-4 py-3.5 shadow-[0_10px_28px_rgba(18,20,26,0.04)] transition hover:-translate-y-0.5"
-          >
-            <div class="min-w-0">
-              <strong class="block truncate text-oja-ink">{{ order.code || order.documentId }}</strong>
-              <p class="m-0 text-sm font-semibold text-oja-muted">
-                {{ order.createdAt | date: 'mediumDate' }}
-                @if (order.shop?.name) {
-                  · {{ order.shop?.name }}
-                }
-              </p>
-            </div>
-            <div class="flex items-center gap-3">
-              <p-tag [value]="order.status || '—'" [severity]="statusSeverity(order.status)" />
-              <b class="tabular-nums text-oja-ink">₦{{ order.amount | number }}</b>
-            </div>
-          </article>
-        }
-      </div>
-    }
-  </section>
-
-  <p class="mt-10 text-center text-sm font-semibold text-oja-muted">
-    Selling on campus?
-    <a class="font-extrabold text-oja-deep" routerLink="/login">Open stall desk</a>
-  </p>
-</main>
-
-<app-site-footer />
+  <app-site-footer />
+</div>

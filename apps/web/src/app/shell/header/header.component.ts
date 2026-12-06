@@ -11,6 +11,7 @@ import { AvatarComponent } from '../avatar/avatar.component';
   selector: 'app-header',
   imports: [RouterLink, FormsModule, AvatarComponent, InputTextModule],
   templateUrl: './header.component.html',
+  styleUrl: './header.component.scss',
 })
 export class HeaderComponent {
   protected readonly session = inject(SessionService);
@@ -32,7 +33,7 @@ export class HeaderComponent {
   }
 
   get deskLabel() {
-    return this.session.isBuyer() ? 'My desk' : 'Desk';
+    return this.session.isBuyer() ? 'Student desk' : 'Desk';
   }
 
   search() {

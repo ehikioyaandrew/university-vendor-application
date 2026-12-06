@@ -81,6 +81,7 @@ async function markOrderSquadPaid(
       buyerName: order.buyerName || 'Buyer',
       amountNaira: Number(order.amount) || 0,
       orderCode: label,
+      paymentConfirmed: true,
     });
   }
   emitOrderPulse({
@@ -936,12 +937,40 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       if (!data.paidAt && !saved.paidAt) data.paidAt = new Date().toISOString();
     }
 
+    const wasUnpaid = saved.status === 'owed' || !saved.paidAt;
+    const nextStatus = data.status ?? (data.paymentMethod && saved.status === 'owed' ? 'paid' : saved.status);
+    const becamePaid =
+      wasUnpaid &&
+      (nextStatus === 'paid' || nextStatus === 'collected') &&
+      Boolean(data.paymentMethod || saved.paymentMethod);
+
     const order = await strapi.documents('api::order.order').update({
       documentId: saved.documentId,
       data,
       populate: orderPopulate,
     });
     const buyerId = (order as { customer?: { id?: number } } | null)?.customer?.id;
+
+    if (becamePaid) {
+      const label = (order as { code?: string | null })?.code || saved.documentId.slice(0, 8);
+      const amount = Number((order as { amount?: number })?.amount ?? (saved as { amount?: number }).amount ?? 0);
+      const buyerName =
+        (order as { buyerName?: string | null })?.buyerName ||
+        (saved as { buyerName?: string | null }).buyerName ||
+        'Buyer';
+      const method = data.paymentMethod || saved.paymentMethod || 'cash';
+      await notifyShop(strapi, {
+        shopId: shop.documentId,
+        kind: 'new_order',
+        title: 'Order paid',
+        body: `${buyerName} cleared ₦${amount.toLocaleString('en-NG')} · ${method} · ${label} — start preparing`,
+        buyerName,
+        amountNaira: amount,
+        orderCode: label,
+        paymentConfirmed: true,
+      });
+    }
+
     emitOrderPulse({
       shopId: shop.documentId,
       buyerId,

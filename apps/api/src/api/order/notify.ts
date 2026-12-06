@@ -15,6 +15,8 @@ export async function notifyShop(
     buyerName?: string;
     amountNaira?: number;
     orderCode?: string;
+    /** WhatsApp order template only after Squad success or cash/transfer clear. */
+    paymentConfirmed?: boolean;
   },
 ) {
   const row = await strapi.documents('api::notification.notification').create({
@@ -32,16 +34,67 @@ export async function notifyShop(
   emitToShop(input.shopId, 'stall:refresh', { reason: input.kind || 'new_order', at: Date.now() });
   emitAdminPulse('notification');
 
-  if ((input.kind || 'new_order') === 'new_order') {
-    await maybeWhatsAppNewOrder(strapi, input).catch((err) => {
-      strapi.log.warn(`WhatsApp new-order skip: ${(err as Error)?.message || err}`);
+  if ((input.kind || 'new_order') === 'new_order' && input.paymentConfirmed) {
+    await maybeWhatsAppPaidOrder(strapi, input).catch((err) => {
+      strapi.log.warn(`WhatsApp paid-order skip: ${(err as Error)?.message || err}`);
     });
   }
 
   return row;
 }
 
-async function maybeWhatsAppNewOrder(
+async function claimWhatsAppPaidOrder(
+  strapi: Core.Strapi,
+  shopId: string,
+  orderCode: string,
+  title: string,
+  body: string,
+) {
+  const code = String(orderCode || '').trim();
+  if (!code || code === 'new') return null;
+
+  const prior = await strapi.documents('api::notification.notification').findMany({
+    filters: {
+      channel: 'whatsapp',
+      kind: 'new_order',
+      shop: { documentId: shopId },
+      body: { $containsi: code },
+    },
+    limit: 1,
+  });
+  if (prior.length) return null;
+
+  // Claim first so Squad verify + webhook racing only one Meta send.
+  const claim = await strapi.documents('api::notification.notification').create({
+    data: {
+      channel: 'whatsapp',
+      kind: 'new_order',
+      title,
+      body: `${body} (WhatsApp claim · ${code})`,
+      status: 'queued',
+      shop: shopId,
+    },
+  });
+
+  const claims = await strapi.documents('api::notification.notification').findMany({
+    filters: {
+      channel: 'whatsapp',
+      kind: 'new_order',
+      shop: { documentId: shopId },
+      body: { $containsi: code },
+    },
+    sort: 'createdAt:asc',
+    limit: 5,
+  });
+  const winner = claims[0];
+  if (!winner || winner.documentId !== claim.documentId) {
+    strapi.log.info(`WhatsApp skipped for ${code}: lost claim race`);
+    return null;
+  }
+  return claim;
+}
+
+async function maybeWhatsAppPaidOrder(
   strapi: Core.Strapi,
   input: {
     shopId: string;
@@ -54,6 +107,16 @@ async function maybeWhatsAppNewOrder(
 ) {
   if (!(await whatsappConfigured(strapi))) return;
 
+  const code = String(input.orderCode || '').slice(0, 40) || 'new';
+  const claim = await claimWhatsAppPaidOrder(
+    strapi,
+    input.shopId,
+    code,
+    input.title,
+    input.body,
+  );
+  if (!claim) return;
+
   const shop = await strapi.documents('api::shop.shop').findOne({
     documentId: input.shopId,
     populate: { owner: true },
@@ -62,6 +125,10 @@ async function maybeWhatsAppNewOrder(
   const phone = String(owner?.phone || '').trim();
   if (!phone) {
     strapi.log.info(`WhatsApp skipped for shop ${input.shopId}: no owner phone`);
+    await strapi.documents('api::notification.notification').update({
+      documentId: claim.documentId,
+      data: { status: 'failed', body: `${input.body} (WhatsApp skipped · no owner phone · ${code})` },
+    });
     return;
   }
 
@@ -74,50 +141,57 @@ async function maybeWhatsAppNewOrder(
     input.amountNaira != null && Number.isFinite(Number(input.amountNaira))
       ? Math.round(Number(input.amountNaira)).toLocaleString('en-NG')
       : '—';
-  const code = String(input.orderCode || '').slice(0, 40) || 'new';
 
   // Meta: variables cannot start or end the body.
   // "New paid order on Oja for {{1}}. Buyer {{2}} paid NGN {{3}}. Ref {{4}}. Open the Oja app."
-  const sent = await sendWhatsAppTemplate(strapi, {
-    to: phone,
-    template,
-    language,
-    bodyParams: [stall, buyer, amount, code],
-  });
+  try {
+    const sent = await sendWhatsAppTemplate(strapi, {
+      to: phone,
+      template,
+      language,
+      bodyParams: [stall, buyer, amount, code],
+    });
 
-  await strapi.documents('api::notification.notification').create({
-    data: {
-      channel: 'whatsapp',
-      kind: 'new_order',
-      title: input.title,
-      body: `${input.body} (WhatsApp ${template})`,
-      status: 'sent',
-      sentAt: new Date().toISOString(),
-      shop: input.shopId,
-    },
-  });
-
-  const waFrom = String(sent.to || '').replace(/\D/g, '');
-  if (waFrom) {
-    await logAiJob(strapi, {
-      jobType: 'whatsapp_ops_reply',
-      message: `Order template → ${waFrom}`,
-      channel: 'whatsapp',
-      shopId: input.shopId,
-      result: {
-        agentId: 'pawpaw',
-        status: 'done',
-        title: 'WhatsApp order alert',
-        summary: `Order ping → ${waFrom}`,
-        output: {
-          reply: `[template ${template}] ${stall} · ${buyer} · NGN ${amount} · ${code}`,
-          waFrom,
-          waOutMessageId: sent.messageId,
-          manual: true,
-          template,
-          auto: false,
-        },
+    await strapi.documents('api::notification.notification').update({
+      documentId: claim.documentId,
+      data: {
+        status: 'sent',
+        sentAt: new Date().toISOString(),
+        body: `${input.body} (WhatsApp ${template} · ${code})`,
       },
-    }).catch(() => undefined);
+    });
+
+    const waFrom = String(sent.to || '').replace(/\D/g, '');
+    if (waFrom) {
+      await logAiJob(strapi, {
+        jobType: 'whatsapp_ops_reply',
+        message: `Order template → ${waFrom}`,
+        channel: 'whatsapp',
+        shopId: input.shopId,
+        result: {
+          agentId: 'pawpaw',
+          status: 'done',
+          title: 'WhatsApp order alert',
+          summary: `Order ping → ${waFrom}`,
+          output: {
+            reply: `[template ${template}] ${stall} · ${buyer} · NGN ${amount} · ${code}`,
+            waFrom,
+            waOutMessageId: sent.messageId,
+            manual: true,
+            template,
+            auto: false,
+          },
+        },
+      }).catch(() => undefined);
+    }
+  } catch (err) {
+    await strapi.documents('api::notification.notification').update({
+      documentId: claim.documentId,
+      data: {
+        status: 'failed',
+        body: `${input.body} (WhatsApp failed · ${code}: ${(err as Error)?.message || err})`,
+      },
+    });
+    throw err;
   }
 }

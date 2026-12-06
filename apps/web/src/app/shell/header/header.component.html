@@ -1,106 +1,57 @@
-<header
-  class="sticky top-0 z-40 border-b border-[color:var(--line)] bg-[color:var(--ground)]/90 backdrop-blur-xl"
->
-  <div class="mx-auto flex min-h-[72px] w-[min(1180px,calc(100%-1.5rem))] items-center gap-3 sm:gap-4">
-    <a
-      routerLink="/"
-      class="shrink-0 font-sans text-[26px] font-extrabold tracking-tight text-oja sm:text-[28px]"
-      aria-label="Oja home"
-      >Oja</a
-    >
+<header class="site-header">
+  <div class="site-header__bar">
+    <a routerLink="/" class="site-header__brand" aria-label="Oja home">Oja</a>
 
-    <form
-      class="hidden min-w-0 flex-1 items-stretch overflow-hidden rounded-xl border border-[color:var(--line)] bg-oja-surface shadow-[0_1px_0_rgba(18,20,26,0.04)] md:flex"
-      (ngSubmit)="search()"
-    >
+    <form class="site-header__search site-header__search--desktop" (ngSubmit)="search()">
       <input
         pInputText
         name="q"
-        class="min-w-0 flex-1 border-0 bg-transparent px-4 py-2.5 text-sm font-semibold text-oja-ink shadow-none placeholder:text-oja-muted"
+        class="site-header__input"
         [(ngModel)]="query"
         placeholder="Search food, wigs, chargers, binding"
       />
-      <button
-        type="submit"
-        class="shrink-0 bg-oja px-4 text-sm font-extrabold text-white transition hover:bg-oja-deep"
-      >
-        Search
-      </button>
+      <button type="submit" class="site-header__search-btn">Search</button>
     </form>
 
-    <nav class="ml-auto flex items-center gap-1 sm:gap-1.5" aria-label="Account">
+    <nav class="site-header__actions" aria-label="Account">
       <button
         type="button"
-        class="inline-flex h-11 w-11 items-center justify-center rounded-xl text-oja-ink transition hover:bg-oja-ink/[0.06]"
+        class="site-header__icon"
         (click)="theme.toggle()"
         [attr.aria-label]="theme.mode() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
         [attr.title]="theme.mode() === 'dark' ? 'Light mode' : 'Dark mode'"
       >
-        <i class="pi text-[1.05rem]" [class.pi-sun]="theme.mode() === 'dark'" [class.pi-moon]="theme.mode() === 'light'"></i>
+        <i class="pi" [class.pi-sun]="theme.mode() === 'dark'" [class.pi-moon]="theme.mode() === 'light'"></i>
       </button>
-      <a
-        routerLink="/cart"
-        class="group relative inline-flex h-11 w-11 items-center justify-center rounded-xl text-oja-ink transition hover:bg-oja-ink/[0.05]"
-        aria-label="Cart"
-        title="Cart"
-      >
-        <i class="pi pi-shopping-cart text-[1.05rem]"></i>
-      </a>
-      <a
-        routerLink="/orders"
-        class="group relative inline-flex h-11 w-11 items-center justify-center rounded-xl text-oja-ink transition hover:bg-oja-ink/[0.05]"
-        aria-label="Orders"
-        title="Orders"
-      >
-        <i class="pi pi-receipt text-[1.05rem]"></i>
-      </a>
 
       @if (session.token()) {
-        <a
-          [routerLink]="deskLink"
-          class="ml-1 inline-flex items-center gap-2 rounded-xl bg-oja-ink/[0.05] py-1.5 pl-1.5 pr-3 text-sm font-extrabold text-oja-ink transition hover:bg-oja-ink/[0.08]"
-        >
+        <a routerLink="/cart" class="site-header__icon" aria-label="Cart" title="Cart">
+          <i class="pi pi-shopping-cart"></i>
+        </a>
+        <a routerLink="/orders" class="site-header__icon" aria-label="Orders" title="Orders">
+          <i class="pi pi-receipt"></i>
+        </a>
+        <a [routerLink]="deskLink" class="site-header__desk">
           <app-avatar [name]="name" [src]="avatarSrc" size="sm" />
-          <span class="hidden sm:inline">{{ deskLabel }}</span>
+          <span class="site-header__desk-label">{{ deskLabel }}</span>
         </a>
-        <button
-          type="button"
-          class="hidden rounded-xl px-3 py-2 text-sm font-extrabold text-oja-muted transition hover:bg-oja-ink/[0.05] hover:text-oja-ink sm:inline-flex"
-          (click)="logout()"
-        >
-          Log out
-        </button>
+        <button type="button" class="site-header__logout" (click)="logout()">Log out</button>
       } @else {
-        <a
-          routerLink="/buy"
-          class="ml-1 hidden rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-oja-ink transition hover:bg-oja-ink/[0.05] sm:inline-flex"
-        >
-          Student log in
-        </a>
-        <a
-          routerLink="/login"
-          class="hidden rounded-xl px-3 py-2.5 text-sm font-extrabold text-oja-muted transition hover:bg-oja-ink/[0.05] hover:text-oja-ink sm:inline-flex"
-        >
-          Sell
-        </a>
-        <a
-          routerLink="/signup"
-          class="inline-flex rounded-xl bg-oja px-3.5 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(255,106,0,0.28)] transition hover:bg-oja-deep"
-        >
-          Open stall
-        </a>
+        <a routerLink="/buy" class="site-header__text-link site-header__text-link--ink">Student log in</a>
+        <a routerLink="/login" class="site-header__text-link">Sell</a>
+        <a routerLink="/signup" class="site-header__cta">Open stall</a>
       }
     </nav>
   </div>
 
-  <form class="mx-auto flex w-[min(1180px,calc(100%-1.5rem))] gap-2 pb-3 md:hidden" (ngSubmit)="search()">
+  <form class="site-header__search site-header__search--mobile" (ngSubmit)="search()">
     <input
       pInputText
       name="qMobile"
-      class="min-w-0 flex-1 rounded-xl border border-[color:var(--line)] bg-oja-surface px-3 py-2.5 text-sm font-semibold text-oja-ink shadow-none"
+      class="site-header__input site-header__input--boxed"
       [(ngModel)]="query"
       placeholder="Search campus…"
     />
-    <button type="submit" class="rounded-xl bg-oja px-3.5 text-sm font-extrabold text-white">Go</button>
+    <button type="submit" class="site-header__go">Go</button>
   </form>
 </header>
