@@ -18,10 +18,27 @@
           </p>
         </div>
         <nav class="orders-links" aria-label="Quick links">
-          <a routerLink="/cart">← Cart</a>
-          <a routerLink="/market">Keep shopping</a>
+          <a routerLink="/cart" class="orders-link orders-link--ghost">Cart</a>
+          <a routerLink="/market" class="orders-link orders-link--accent">Continue shopping</a>
         </nav>
       </header>
+
+      <section class="orders-feedback" aria-label="Feedback for Fola">
+        <h2>Tell Fola</h2>
+        <p>Bugs, ideas, or praise — Fola logs it for the team. Keep it short and specific.</p>
+        <textarea
+          rows="3"
+          [(ngModel)]="feedback"
+          name="feedback"
+          placeholder="Pickup felt slow at Gate 2…"
+        ></textarea>
+        <p-button
+          label="Send feedback"
+          styleClass="feedback-send"
+          [loading]="feedbackBusy"
+          (onClick)="sendFeedback()"
+        />
+      </section>
 
       @if (!orders.length) {
         <div class="orders-empty">
@@ -330,23 +347,6 @@
           <span>Live pickup<em>Status updates as the stall works</em></span>
         </div>
       }
-
-      <section class="orders-feedback" aria-label="Feedback for Fola">
-        <h2>Tell Fola</h2>
-        <p>Bugs, ideas, or praise — Fola logs it for the team. Keep it short and specific.</p>
-        <textarea
-          rows="3"
-          [(ngModel)]="feedback"
-          name="feedback"
-          placeholder="Pickup felt slow at Gate 2…"
-        ></textarea>
-        <p-button
-          label="Send feedback"
-          styleClass="feedback-send"
-          [loading]="feedbackBusy"
-          (onClick)="sendFeedback()"
-        />
-      </section>
     </div>
   </main>
 

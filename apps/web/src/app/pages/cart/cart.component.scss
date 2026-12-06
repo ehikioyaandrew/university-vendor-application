@@ -62,14 +62,23 @@
   color: var(--muted);
 }
 
-.cart-back {
+.cart-shop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--orange);
+  color: #fff;
   font-size: 0.8125rem;
   font-weight: 800;
-  color: var(--orange-deep);
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(255, 92, 20, 0.22);
 }
 
-.cart-back:hover {
-  text-decoration: underline;
+.cart-shop:hover {
+  filter: brightness(1.05);
 }
 
 .cart-empty {
