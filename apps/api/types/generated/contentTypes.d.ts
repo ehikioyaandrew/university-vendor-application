@@ -536,6 +536,7 @@ export interface ApiAiJobAiJob extends Struct.CollectionTypeSchema {
         'open_ticket',
         'propose_frontend_fix',
         'propose_backend_fix',
+        'implement_ticket',
         'escalate',
       ]
     > &

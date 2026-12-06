@@ -1,6 +1,7 @@
 import { factories } from '@strapi/strapi';
 import type { Core } from '@strapi/strapi';
 import { autoHandleFeedback, autoPulseIfStale } from '../../../ai/auto';
+import { dispatchApprovedTicket } from '../../../ai/crew-dispatch';
 import { publicCrew } from '../../../ai/roster';
 import { runAiJob } from '../../../ai/run';
 import { emitAdminPulse } from '../../../realtime/socket';
@@ -310,6 +311,8 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
     });
     if (!ticket) return ctx.notFound('Ticket not found');
 
+    const wasAwaiting =
+      ticket.status === 'awaiting_approval' || ticket.status === 'fix_proposed' || ticket.status === 'triaged';
     const status = decision === 'approve' ? 'approved' : decision === 'reject' ? 'rejected' : 'done';
     const updated = await strapi.documents('api::support-ticket.support-ticket').update({
       documentId: id,
@@ -318,6 +321,32 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
         ownerNote: String(body.note || ticket.ownerNote || ''),
       },
     });
+
+    let dispatch: Awaited<ReturnType<typeof dispatchApprovedTicket>> | null = null;
+    if (decision === 'approve' && wasAwaiting) {
+      dispatch = await dispatchApprovedTicket(strapi, {
+        documentId: ticket.documentId,
+        code: ticket.code,
+        title: ticket.title,
+        body: ticket.body,
+        area: ticket.area,
+        category: ticket.category,
+        priority: ticket.priority,
+        assignedAgent: ticket.assignedAgent,
+        ownerNote: String(body.note || ticket.ownerNote || ''),
+        proposedFix: ticket.proposedFix,
+      });
+    }
+
+    const who =
+      dispatch?.agents?.map((a) => (a === 'segun' ? 'Segun' : 'Remi')).join(' + ') || 'Remi/Segun';
+    const webhookNote = dispatch?.webhook?.ok
+      ? ' Crew webhook fired.'
+      : dispatch?.webhook?.skipped
+        ? ' Jobs queued (set OJA_CREW_DISPATCH_WEBHOOK_URL to auto-start Cursor).'
+        : dispatch
+          ? ' Jobs queued; webhook failed — check API logs.'
+          : '';
 
     await strapi.documents('api::ai-job.ai-job').create({
       data: {
@@ -329,7 +358,7 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
         input: `${decision}: ${ticket.title}`,
         summary: `Pawpaw recorded your ${decision} on ${ticket.code}. ${
           decision === 'approve'
-            ? 'Cleared for Remi/Segun — they may local-build and open a PR now; merge to main deploys staging.'
+            ? `Queued ${who} implement_ticket job(s) — local-build + PR; merge deploys staging.${webhookNote}`
             : decision === 'reject'
               ? 'Ticket rejected — staff must not work it.'
               : 'Ticket closed.'
@@ -337,10 +366,19 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
         channel: 'admin',
         escalateToOwner: false,
         ticket: ticket.documentId,
+        output: dispatch
+          ? ({
+              dispatch: {
+                agents: dispatch.agents,
+                jobs: dispatch.jobs,
+                webhook: dispatch.webhook,
+              },
+            } as any)
+          : undefined,
       },
     });
 
-    ctx.body = { data: updated };
+    ctx.body = { data: updated, meta: { dispatch } };
   },
 
   async draftListing(ctx) {

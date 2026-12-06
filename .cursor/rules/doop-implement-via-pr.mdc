@@ -7,13 +7,14 @@ alwaysApply: true
 
 ## Flow
 1. **Doop** designs; Remi (FE) / Segun (BE) review and **lock** (`ready_for_dev`) when best.
-2. Staff implement on a **branch from main** (never push straight to `main`).
-3. **Local build required before PR:**
-   - Remi / FE: `npm run crew:build:web`
-   - Segun / BE: `npm run crew:build:api`
-   - Both: `npm run crew:prepr`
-4. Open a **GitHub PR** for the human owner to review and merge.
-5. **Merge to `main`** triggers staging deploy (`deploy-staging.yml`) automatically. Doop approve alone does not deploy.
+2. Owner **approves** a ticket → Strapi queues `implement_ticket` job(s) for Remi/Segun and POSTs `OJA_CREW_DISPATCH_WEBHOOK_URL` when set (Cursor Automation / Cloud Agent).
+3. Staff implement on a **branch from main** (never push straight to `main`).
+4. **Local build required before PR:**
+ - Remi / FE: `npm run crew:build:web`
+ - Segun / BE: `npm run crew:build:api`
+ - Both: `npm run crew:prepr`
+5. Open a **GitHub PR** for the human owner to review and merge.
+6. **Merge to `main`** triggers staging deploy (`deploy-staging.yml`) automatically. Doop approve alone does not deploy.
 
 ## Roles
 - **Remi** — Angular/UI + Doop FE lock + web build + PR

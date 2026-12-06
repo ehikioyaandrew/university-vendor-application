@@ -95,7 +95,7 @@ export class AdminTicketsComponent {
         this.decidingId = '';
         this.notify.ok(
           decision === 'approve'
-            ? `${ticket.code} approved — Remi/Segun may work now (local-build + PR); merge deploys staging.`
+            ? `${ticket.code} approved — Remi/Segun implement jobs queued (webhook if configured); merge still deploys staging.`
             : decision === 'reject'
               ? `${ticket.code} rejected — staff must not work it.`
               : `${ticket.code} closed.`,
