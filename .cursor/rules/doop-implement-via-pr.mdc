@@ -1,0 +1,22 @@
+---
+description: Doop approve is not deploy — implement locked designs on a branch and open a PR for human merge
+alwaysApply: true
+---
+
+# Doop → PR → merge
+
+## What approve means
+- Doop `ready_for_dev` / "Pawpaw recorded your approve" **only locks the design**.
+- It does **not** change code, deploy, or open a PR by itself.
+- Implement **only when the human asks** (e.g. "Lock A and add it", "implement", "ship").
+
+## How to implement
+1. Branch from `main` (never commit straight to `main` for Doop ships unless they explicitly say push to main).
+2. Port the locked frames into Angular/API.
+3. Commit on the branch, push, open a **PR** with summary + test plan.
+4. Stop. Human reviews and merges. No merge, no deploy assumption.
+
+## Do not
+- Auto-deploy or treat approve as a ship signal
+- Push Doop implementation commits to `main` without a PR when this flow is active
+- Implement unapproved / draft exploration frames unless asked
