@@ -200,7 +200,7 @@ export async function autoHandleFeedback(
     proposal,
     summary:
       category === 'bug'
-        ? `Fola + Tomi logged a bug. ${proposal?.agentId === 'segun' ? 'Segun' : 'Remi'} proposed a fix — awaiting your approval.`
+        ? `Fola + Tomi logged a bug. ${proposal?.agentId === 'segun' ? 'Segun' : 'Remi'} proposed a fix — approve, then they local-build and open a PR (merge deploys staging).`
         : `Fola + Tomi logged an improvement ticket (${category}). No auto-fix — review when ready.`,
   };
 }

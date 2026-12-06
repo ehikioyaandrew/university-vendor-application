@@ -96,7 +96,7 @@ export class AdminTicketsComponent {
         this.decidingId = '';
         this.notify.ok(
           decision === 'approve'
-            ? `${ticket.code} approved — implement when you ask (no auto-deploy).`
+            ? `${ticket.code} approved — Remi/Segun will local-build and open a PR; merge deploys staging.`
             : decision === 'reject'
               ? `${ticket.code} rejected.`
               : `${ticket.code} closed.`,

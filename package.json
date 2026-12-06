@@ -11,6 +11,9 @@
     "build": "npm --prefix apps/api run build && npm --prefix apps/web run build -- --configuration=production",
     "build:test": "npm --prefix apps/web run build -- --configuration=test",
     "build:web:staging": "npm --prefix apps/web run build -- --configuration=staging",
+    "crew:build:web": "npm --prefix apps/web run build -- --configuration=staging",
+    "crew:build:api": "npm --prefix apps/api run build",
+    "crew:prepr": "npm run crew:build:api && npm run crew:build:web",
     "start:api:prod": "npm --prefix apps/api run start:prod",
     "db": "docker compose up -d"
   },

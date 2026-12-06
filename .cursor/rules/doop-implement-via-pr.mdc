@@ -1,25 +1,27 @@
 ---
-description: Doop design lock → Remi/Segun staff implement → GitHub PR for owner merge
+description: Remi/Segun lock Doop, local-build, open PR; merge to main deploys staging
 alwaysApply: true
 ---
 
-# Doop → AI crew staff → PR → owner merge
+# Doop → Remi/Segun → local build → PR → merge deploy
 
-## Intended product flow
-1. **Doop** designs (explorations A/B).
-2. **Staff review** the frames (correct if needed), then **lock** (`ready_for_dev`) — staff pick what is best.
-3. On lock / approve, **Remi** (frontend) and/or **Segun** (backend) implement — they know FE vs BE from the ticket/area.
-4. Staff open a **GitHub PR** for the human owner to review and merge.
-5. **No auto-deploy** from Doop approve. Merge (and existing deploy) is the ship gate.
+## Flow
+1. **Doop** designs; Remi (FE) / Segun (BE) review and **lock** (`ready_for_dev`) when best.
+2. Staff implement on a **branch from main** (never push straight to `main`).
+3. **Local build required before PR:**
+   - Remi / FE: `npm run crew:build:web`
+   - Segun / BE: `npm run crew:build:api`
+   - Both: `npm run crew:prepr`
+4. Open a **GitHub PR** for the human owner to review and merge.
+5. **Merge to `main`** triggers staging deploy (`deploy-staging.yml`) automatically. Doop approve alone does not deploy.
 
 ## Roles
-- **Doop / design agents** — frames only; approve locks design, does not ship code.
-- **Remi** — Angular/UI implementation PRs for locked FE work.
-- **Segun** — Strapi/API implementation PRs for locked BE work.
-- **Pawpaw** — routes; does not bypass owner merge.
-- **Cursor chat agent** — if Remi/Segun cannot open the PR yet, implement on a branch + `gh pr create` the same way; never push straight to `main` for these ships.
+- **Remi** — Angular/UI + Doop FE lock + web build + PR
+- **Segun** — Strapi/API + api build + PR
+- **Pawpaw** — routes; does not bypass owner merge
+- **Cursor** acting as Remi/Segun follows the same protocol
 
 ## Do not
-- Treat Doop approve as live code or deploy
-- Skip the PR and push locked-design ships to `main`
-- Apply Remi/Segun proposals without an owner-merged PR
+- Skip local build
+- Push locked-design ships straight to `main`
+- Claim staging/live before the PR is merged

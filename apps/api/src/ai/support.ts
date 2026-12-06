@@ -144,7 +144,13 @@ export function openTicketPlan(message: string, audienceHint?: string): JobResul
       body: message.trim(),
       acceptance:
         triage.category === 'bug'
-          ? ['Reproduce', 'Smallest safe fix', 'Owner approves before ship']
+          ? [
+              'Reproduce',
+              'Smallest safe fix',
+              'Owner approves',
+              'Staff local-build + PR',
+              'Merge deploys staging',
+            ]
           : ['Review suggestion', 'Prioritize with campus goals', 'Owner decides if/when to build'],
       assignedAgent: assignee,
       alsoAssign: triage.area === 'both' ? 'segun' : null,
@@ -158,18 +164,33 @@ export function proposeFrontendFix(message: string): JobResult {
     agentId: agent.id,
     status: 'needs_confirm',
     title: 'Frontend fix proposed',
-    summary: `${agent.name} prepared a UI fix plan. Awaiting your approval — nothing ships yet.`,
+    summary: `${agent.name} prepared a UI plan. After you approve: lock Doop if needed, local build, open PR — merge deploys staging.`,
     output: {
       area: 'frontend',
       plan: [
         'Locate the Angular page/component described in the ticket',
         'Adjust template/SCSS for the reported UX/bug',
-        'Keep PrimeNG patterns consistent',
+        'Keep PrimeNG + Doop locked A patterns consistent',
         'Manual test on mobile + desktop',
       ],
-      likelyFiles: ['apps/web/src/app/pages/**', 'apps/web/src/app/ui/**'],
-      testSteps: ['Reproduce issue', 'Apply proposed UI change', 'Confirm empty/error states'],
+      shipProtocol: [
+        'Lock Doop FE frames when design is best (ready_for_dev)',
+        'Branch from main — never push straight to main',
+        'Local build must pass: npm run crew:build:web',
+        'Open GitHub PR for owner merge',
+        'Merge to main → staging deploy (already automatic)',
+      ],
+      likelyFiles: ['apps/web/src/app/pages/**', 'apps/web/src/app/ui/**', 'apps/web/src/app/shell/**'],
+      testSteps: [
+        'Reproduce issue',
+        'npm run crew:build:web',
+        'Open PR',
+        'Owner merges → confirm staging',
+      ],
       requiresOwnerApproval: true,
+      requiresLocalBuild: true,
+      opensPullRequest: true,
+      mergeDeploysStaging: true,
     },
     escalateToOwner: true,
     escalateReason: `Remi frontend proposal ready for approval: ${message.slice(0, 120)}`,
@@ -182,7 +203,7 @@ export function proposeBackendFix(message: string): JobResult {
     agentId: agent.id,
     status: 'needs_confirm',
     title: 'Backend fix proposed',
-    summary: `${agent.name} prepared an API fix plan. Awaiting your approval — nothing ships yet.`,
+    summary: `${agent.name} prepared an API plan. After you approve: local build, open PR — merge deploys staging.`,
     output: {
       area: 'backend',
       plan: [
@@ -191,9 +212,23 @@ export function proposeBackendFix(message: string): JobResult {
         'Avoid destructive data changes without backup',
         'Hit the endpoint with a tokened request to verify',
       ],
+      shipProtocol: [
+        'Branch from main — never push straight to main',
+        'Local build must pass: npm run crew:build:api',
+        'Open GitHub PR for owner merge',
+        'Merge to main → staging deploy (already automatic)',
+      ],
       likelyFiles: ['apps/api/src/api/**/controllers/**', 'apps/api/src/api/**/routes/**'],
-      testSteps: ['Reproduce via API', 'Patch controller', 'Re-test happy + error path'],
+      testSteps: [
+        'Reproduce via API',
+        'npm run crew:build:api',
+        'Open PR',
+        'Owner merges → confirm staging',
+      ],
       requiresOwnerApproval: true,
+      requiresLocalBuild: true,
+      opensPullRequest: true,
+      mergeDeploysStaging: true,
     },
     escalateToOwner: true,
     escalateReason: `Segun backend proposal ready for approval: ${message.slice(0, 120)}`,
