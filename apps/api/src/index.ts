@@ -16,6 +16,9 @@ const publicActions = [
   'api::category.category.find',
   'api::category.category.findOne',
   'api::homepage-slide.homepage-slide.publicList',
+  // Meta Cloud API callbacks (auth: false on routes; allow list for safety)
+  'api::ops.ops.whatsappWebhook',
+  'api::ops.ops.whatsappWebhookVerify',
 ];
 
 const customerActions = [

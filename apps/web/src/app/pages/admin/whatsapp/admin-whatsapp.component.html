@@ -3,9 +3,10 @@
     <p class="eyebrow">WhatsApp</p>
     <h1>Chats</h1>
     <p class="muted">
-      Bode replies and your ops messages — same customer-care window as Cloud API.
-      Configure credentials in
+      Outbound sends + inbound replies (via Meta webhook).
+      Credentials + webhook setup in
       <a routerLink="/ops/settings">Squad</a>.
+      Past replies before the webhook was live cannot be recovered — ask them to text again.
     </p>
   </div>
   <p-button
@@ -93,6 +94,8 @@
               <footer>
                 @if (msg.direction === 'outbound') {
                   <span>{{ msg.source === 'ops' ? 'You' : 'Bode' }}</span>
+                } @else {
+                  <span>Them</span>
                 }
                 <time>{{ msg.at | date: 'd MMM, HH:mm' }}</time>
               </footer>

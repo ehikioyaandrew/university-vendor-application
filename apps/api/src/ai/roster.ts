@@ -20,6 +20,7 @@ export type JobType =
   | 'listing_draft'
   | 'whatsapp_reply'
   | 'whatsapp_ops_reply'
+  | 'whatsapp_inbound'
   | 'study_explain'
   | 'trust_review'
   | 'pulse_digest'

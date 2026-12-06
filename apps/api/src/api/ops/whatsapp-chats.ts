@@ -8,7 +8,7 @@ export type WaChatMessage = {
   status?: string;
   contactName?: string;
   waMessageId?: string;
-  source: 'bode' | 'ops';
+  source: 'bode' | 'ops' | 'customer';
 };
 
 export type WaChatThread = {
@@ -33,6 +33,8 @@ type JobRow = {
     waOutMessageId?: string;
     contactName?: string;
     manual?: boolean;
+    inboundOnly?: boolean;
+    outboundOnly?: boolean;
   } | null;
 };
 
@@ -52,11 +54,11 @@ function asJob(row: unknown): JobRow {
   return row as JobRow;
 }
 
-export async function loadWhatsAppJobs(strapi: Core.Strapi, limit = 400) {
+export async function loadWhatsAppJobs(strapi: Core.Strapi, limit = 500) {
   const rows = await strapi.documents('api::ai-job.ai-job').findMany({
     filters: {
       channel: 'whatsapp',
-      jobType: { $in: ['whatsapp_reply', 'whatsapp_ops_reply'] },
+      jobType: { $in: ['whatsapp_reply', 'whatsapp_ops_reply', 'whatsapp_inbound'] },
     },
     sort: 'createdAt:desc',
     limit,
@@ -81,12 +83,23 @@ export function buildThreads(jobs: JobRow[]): WaChatThread[] {
     const waFrom = digits(String(job.output?.waFrom || ''));
     if (!waFrom) continue;
 
-    const inbound = inboundBodyFromInput(String(job.input || ''));
+    const inboundOnly =
+      job.jobType === 'whatsapp_inbound' || !!job.output?.inboundOnly;
+    const outboundOnly =
+      !!job.output?.outboundOnly ||
+      job.jobType === 'whatsapp_ops_reply' ||
+      !!job.output?.manual;
+    const inbound =
+      !outboundOnly && String(job.input || '').includes(':\n')
+        ? inboundBodyFromInput(String(job.input || ''))
+        : inboundOnly
+          ? inboundBodyFromInput(String(job.input || ''))
+          : '';
     const reply = String(job.output?.reply || '').trim();
     const at = String(job.createdAt || '');
     const name = String(job.output?.contactName || '').trim();
     const preview = reply || inbound || '(no text)';
-    const turns = (inbound ? 1 : 0) + (reply ? 1 : job.jobType === 'whatsapp_ops_reply' ? 0 : 0) || 1;
+    const turns = (inbound ? 1 : 0) + (reply ? 1 : 0) || 1;
 
     const existing = byPhone.get(waFrom);
     if (!existing) {
@@ -113,6 +126,7 @@ export function buildThreads(jobs: JobRow[]): WaChatThread[] {
 export function buildMessages(jobs: JobRow[], waFrom: string): WaChatMessage[] {
   const phone = digits(waFrom);
   const messages: WaChatMessage[] = [];
+  const seenInbound = new Set<string>();
 
   for (const job of jobs) {
     const from = digits(String(job.output?.waFrom || ''));
@@ -120,21 +134,37 @@ export function buildMessages(jobs: JobRow[], waFrom: string): WaChatMessage[] {
 
     const at = String(job.createdAt || new Date().toISOString());
     const contactName = String(job.output?.contactName || '').trim() || undefined;
-    const inbound = inboundBodyFromInput(String(job.input || ''));
-    const reply = String(job.output?.reply || '').trim();
-    const isOps = job.jobType === 'whatsapp_ops_reply' || !!job.output?.manual;
+    const inboundOnly =
+      job.jobType === 'whatsapp_inbound' || !!job.output?.inboundOnly;
+    const outboundOnly =
+      !!job.output?.outboundOnly ||
+      job.jobType === 'whatsapp_ops_reply' ||
+      !!job.output?.manual;
+    const legacyPair =
+      job.jobType === 'whatsapp_reply' && !inboundOnly && !outboundOnly;
 
-    if (!isOps && inbound) {
-      messages.push({
-        id: `${job.documentId}-in`,
-        direction: 'inbound',
-        body: inbound,
-        at,
-        status: job.status,
-        contactName,
-        waMessageId: job.output?.waMessageId,
-        source: 'bode',
-      });
+    const inbound =
+      inboundOnly || legacyPair
+        ? inboundBodyFromInput(String(job.input || ''))
+        : '';
+    const reply = String(job.output?.reply || '').trim();
+    const waInId = String(job.output?.waMessageId || '').trim();
+
+    if (inbound) {
+      const dedupeKey = waInId || `${from}:${inbound}:${at}`;
+      if (!seenInbound.has(dedupeKey)) {
+        seenInbound.add(dedupeKey);
+        messages.push({
+          id: `${job.documentId}-in`,
+          direction: 'inbound',
+          body: inbound,
+          at,
+          status: job.status,
+          contactName,
+          waMessageId: waInId || undefined,
+          source: 'customer',
+        });
+      }
     }
 
     if (reply) {
@@ -146,9 +176,11 @@ export function buildMessages(jobs: JobRow[], waFrom: string): WaChatMessage[] {
         status: job.status,
         contactName,
         waMessageId: job.output?.waOutMessageId,
-        source: isOps ? 'ops' : 'bode',
+        source: outboundOnly && (job.output?.manual || job.jobType === 'whatsapp_ops_reply')
+          ? 'ops'
+          : 'bode',
       });
-    } else if (job.status === 'failed' && !isOps) {
+    } else if (job.status === 'failed' && (legacyPair || outboundOnly) && !inboundOnly) {
       messages.push({
         id: `${job.documentId}-fail`,
         direction: 'outbound',

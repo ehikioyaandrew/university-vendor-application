@@ -173,7 +173,7 @@ export interface WaChatMessage {
   status?: string;
   contactName?: string;
   waMessageId?: string;
-  source: 'bode' | 'ops';
+  source: 'bode' | 'ops' | 'customer';
 }
 
 export interface SupportTicket {
