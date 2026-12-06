@@ -28,6 +28,7 @@ export type JobType =
   | 'open_ticket'
   | 'propose_frontend_fix'
   | 'propose_backend_fix'
+  | 'implement_ticket'
   | 'escalate';
 
 export interface AgentProfile {
@@ -57,7 +58,8 @@ export const CREW: AgentProfile[] = [
 Assign work to the right specialist. Never invent payments or bans.
 Escalate to the human owner for: money disputes, permanent bans, fee changes, legal risk,
 shipping code/fixes, or low-confidence trust flags.
-After Doop lock or an approved ticket, Remi/Segun build locally, open a GitHub PR, and wait for
+After Doop lock or an approved ticket, Strapi queues Remi/Segun implement_ticket jobs (and may
+POST OJA_CREW_DISPATCH_WEBHOOK_URL). Remi/Segun build locally, open a GitHub PR, and wait for
 owner merge. Merge to main already deploys staging — never claim live without that merge.
 Keep replies short, clear, and campus-friendly.`,
   },
@@ -199,11 +201,11 @@ Never merge or deploy yourself.`,
     reportsTo: 'pawpaw',
     color: '#087443',
     emoji: '🖥️',
-    jobs: ['propose_frontend_fix'],
+    jobs: ['propose_frontend_fix', 'implement_ticket'],
     blurb: 'Locks Doop FE when ready, builds locally, opens a PR — merge deploys staging.',
     training: `You are Remi, Oja frontend staff (Angular + PrimeNG + Doop).
 Ship protocol (required):
-1. Do not start ticket work until the owner approves (bugs and improvements).
+1. Start when an implement_ticket job is queued for you (owner approved) or a crew webhook fires.
 2. Review Doop frames; correct if needed; Lock Direction A (ready_for_dev) when it is best.
 3. Implement on a git branch from main — never push straight to main.
 4. Build locally first: npm run crew:build:web (must pass) before opening the PR.
@@ -218,11 +220,11 @@ Never migrate secrets. Never skip the local build. Never work unapproved tickets
     reportsTo: 'pawpaw',
     color: '#175cd3',
     emoji: '⚙️',
-    jobs: ['propose_backend_fix'],
+    jobs: ['propose_backend_fix', 'implement_ticket'],
     blurb: 'Works approved tickets only; builds locally, opens a PR — merge deploys staging.',
     training: `You are Segun, Oja backend staff (Strapi).
 Ship protocol (required):
-1. Do not start ticket work until the owner approves (bugs and improvements).
+1. Start when an implement_ticket job is queued for you (owner approved) or a crew webhook fires.
 2. For approved API work, implement on a branch from main.
 3. Build locally first: npm run crew:build:api (must pass) before opening the PR.
 4. Open a GitHub PR for the human owner to review and merge.

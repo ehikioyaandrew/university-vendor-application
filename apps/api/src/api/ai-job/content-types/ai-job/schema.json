@@ -27,6 +27,7 @@
         "open_ticket",
         "propose_frontend_fix",
         "propose_backend_fix",
+        "implement_ticket",
         "escalate"
       ],
       "required": true,

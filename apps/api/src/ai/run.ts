@@ -671,6 +671,16 @@ export async function runAiJob(
     case 'propose_backend_fix':
       result = proposeBackendFix(message);
       break;
+    case 'implement_ticket':
+      result = {
+        agentId: (input.agentId as AgentId) || 'remi',
+        status: 'done',
+        title: 'Implement ticket (crew dispatch)',
+        summary:
+          'implement_ticket jobs are for Remi/Segun runners (Cursor Automation). They are not LLM-polished here.',
+        output: { message, runner: 'crew-dispatch' },
+      };
+      break;
     case 'escalate':
       result = {
         agentId: 'pawpaw',
