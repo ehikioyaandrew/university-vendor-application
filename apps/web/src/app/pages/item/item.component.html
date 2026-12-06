@@ -1,323 +1,376 @@
-<app-header />
+<div class="page-shell">
+  <app-header />
 
-<main class="pdp mx-auto w-[min(1180px,calc(100%-1.25rem))] pb-16 pt-4 sm:pt-6">
-  @if (item) {
-    <nav class="mb-5 flex flex-wrap items-center gap-2 text-[13px] font-bold text-oja-muted" aria-label="Breadcrumb">
-      <a routerLink="/" class="hover:text-oja-deep">Home</a>
-      <span aria-hidden="true">/</span>
-      <a routerLink="/market" class="hover:text-oja-deep">Market</a>
-      @if (item.category?.name) {
-        <span aria-hidden="true">/</span>
-        <a
-          class="hover:text-oja-deep"
-          [routerLink]="['/market']"
-          [queryParams]="{ category: item.category?.documentId }"
-        >
-          {{ item.category?.name }}
-        </a>
-      }
-      <span aria-hidden="true">/</span>
-      <span class="text-oja-ink">{{ item.name }}</span>
-    </nav>
+  <main class="page-shell__main">
+    <div class="pdp mx-auto w-[min(1180px,calc(100%-1.25rem))] pb-10 pt-4 sm:pt-6" [class.pdp--sticky-buy]="canBuy">
+      @if (item) {
+        <nav class="pdp-crumb" aria-label="Breadcrumb">
+          <a routerLink="/">Home</a>
+          <span aria-hidden="true">/</span>
+          <a routerLink="/market">Market</a>
+          @if (item.category?.name) {
+            <span aria-hidden="true">/</span>
+            <a [routerLink]="['/market']" [queryParams]="{ category: item.category?.documentId }">
+              {{ item.category?.name }}
+            </a>
+          }
+          <span aria-hidden="true">/</span>
+          <strong>{{ item.name }}</strong>
+        </nav>
 
-    <div class="pdp-top">
-      <section
-        class="pdp-gallery"
-        [class.has-thumbs]="gallery.length > 1"
-        aria-label="Product images"
-      >
-        @if (gallery.length > 1) {
-          <div class="pdp-thumbs" role="list">
-            @for (shot of gallery; track shot.url || shot.id; let i = $index) {
-              <button
-                type="button"
-                class="pdp-thumb"
-                [class.active]="i === activeImage"
-                (click)="pickImage(i)"
-                [attr.aria-label]="'Image ' + (i + 1)"
-              >
-                @if (thumbUrl(shot); as src) {
-                  <img [src]="src" [alt]="item.name + ' view ' + (i + 1)" />
+        <div class="pdp-top">
+          <section class="pdp-gallery" aria-label="Product images">
+            <div
+              class="pdp-stage"
+              [class.pdp-stage--empty]="!activeSrc"
+              [class.zoomed]="zoomed"
+              [style.--zoom-x]="zoomX"
+              [style.--zoom-y]="zoomY"
+              (mouseenter)="startZoom($event)"
+              (mousemove)="moveZoom($event)"
+              (mouseleave)="endZoom()"
+              role="img"
+              [attr.aria-label]="item.name"
+            >
+              @if (saleOff) {
+                <span class="pdp-sale">Sale</span>
+              }
+              @if (activeSrc; as src) {
+                <img class="pdp-stage__photo" [src]="src" [alt]="item.name" decoding="async" />
+              } @else {
+                <div class="pdp-stage__empty">
+                  <span>{{ item.name.trim().slice(0, 1).toUpperCase() }}</span>
+                  <small>Photo coming soon</small>
+                </div>
+              }
+            </div>
+
+            @if (gallery.length > 1) {
+              <div class="pdp-thumbs" role="list">
+                @for (shot of gallery; track shot.url || shot.id; let i = $index) {
+                  <button
+                    type="button"
+                    class="pdp-thumb"
+                    [class.active]="i === activeImage"
+                    (click)="pickImage(i)"
+                    [attr.aria-label]="'Image ' + (i + 1)"
+                  >
+                    @if (thumbUrl(shot); as src) {
+                      <img [src]="src" [alt]="item.name + ' view ' + (i + 1)" />
+                    }
+                  </button>
                 }
-              </button>
-            }
-          </div>
-        }
-
-        <div
-          class="pdp-stage"
-          [class.zoomed]="zoomed"
-          [style.--zoom-x]="zoomX"
-          [style.--zoom-y]="zoomY"
-          (mouseenter)="startZoom($event)"
-          (mousemove)="moveZoom($event)"
-          (mouseleave)="endZoom()"
-          role="img"
-          [attr.aria-label]="item.name"
-        >
-          @if (saleOff) {
-            <span class="pdp-sale">-{{ saleOff }}%</span>
-          }
-          @if (activeSrc; as src) {
-            <img [src]="src" [alt]="item.name" decoding="async" />
-          } @else {
-            <div class="grid h-full place-items-center font-display text-5xl font-extrabold text-oja-muted/35">
-              {{ item.name.trim().slice(0, 1).toUpperCase() }}
-            </div>
-          }
-        </div>
-      </section>
-
-      <section class="pdp-panel">
-        @if (item.category?.name) {
-          <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-oja-muted">
-            {{ item.category?.name }}
-          </p>
-        }
-        <h1 class="mb-2 mt-1 font-display text-[clamp(30px,4vw,44px)] leading-[1.02] tracking-tight text-oja-ink">
-          {{ item.name }}
-        </h1>
-
-        @if (rating) {
-          <p class="mb-3 mt-0 flex flex-wrap items-center gap-2 text-sm font-semibold text-oja-muted">
-            <span class="pdp-stars" [attr.aria-label]="rating.average + ' out of 5'">{{ starLabel }}</span>
-            <span>{{ rating.average }} · {{ rating.count }} reviews</span>
-          </p>
-        }
-
-        <div class="pdp-price mb-3">
-          <strong>₦{{ item.price | number }}</strong>
-          @if (item.compareAtPrice && item.compareAtPrice > item.price) {
-            <s>₦{{ item.compareAtPrice | number }}</s>
-          }
-          @if (item.unit) {
-            <span class="text-sm font-bold text-oja-muted">/ {{ item.unit }}</span>
-          }
-        </div>
-
-        <p class="m-0 text-sm font-extrabold" [class]="soldOut ? 'text-oja-muted' : 'text-[#0f766e]'">
-          {{ soldOut ? 'Sold out' : 'Pickup at the stall' }}
-        </p>
-
-        @if (item.shop) {
-          <a
-            class="mt-2 inline-flex text-sm font-extrabold text-oja-deep hover:underline"
-            [routerLink]="['/shops', item.shop.documentId]"
-          >
-            {{ item.shop.name }} · {{ item.shop.spot }}
-          </a>
-        }
-
-        @if (item.description) {
-          <p class="mt-4 mb-0 max-w-[42ch] text-[15px] font-semibold leading-relaxed text-[#667085]">
-            {{ item.description }}
-          </p>
-        }
-
-        @if (opening && item.shop) {
-          <div class="mt-4">
-            <app-countdown
-              [opensAt]="item.shop.opensAt ?? ''"
-              [startedAt]="item.shop.createdAt ?? ''"
-              [shopName]="item.shop.name"
-              audience="campus"
-            />
-          </div>
-        } @else if (soldOut) {
-          <p class="mt-4 font-semibold text-oja-muted">This item is sold out for now.</p>
-        } @else {
-          <form class="pdp-buy" (ngSubmit)="orderPickup()">
-            @if (!signedIn) {
-              <p class="m-0 text-sm font-semibold text-oja-muted">
-                Sign in or create a student account to order.
-              </p>
-              <app-field label="Your name">
-                <input pInputText name="oja_item_name" [(ngModel)]="name" autocomplete="off" required />
-              </app-field>
-              <app-field label="Email">
-                <input
-                  pInputText
-                  name="oja_item_email"
-                  type="email"
-                  [(ngModel)]="accountEmail"
-                  autocomplete="off"
-                  required
-                  placeholder="you@school.edu"
-                />
-              </app-field>
-              <app-field label="Phone">
-                <input
-                  pInputText
-                  name="oja_item_phone"
-                  [(ngModel)]="phone"
-                  required
-                  inputmode="tel"
-                  autocomplete="off"
-                />
-              </app-field>
-              <app-field label="Password">
-                <p-password
-                  name="oja_item_password"
-                  [(ngModel)]="password"
-                  [feedback]="false"
-                  [toggleMask]="true"
-                  [fluid]="true"
-                  autocomplete="new-password"
-                />
-              </app-field>
-            }
-
-            <div class="pdp-buy-row">
-              <div class="pdp-qty" aria-label="Quantity">
-                <button type="button" [disabled]="quantity <= 1" (click)="bumpQty(-1)" aria-label="Decrease quantity">
-                  <i class="pi pi-minus text-xs"></i>
-                </button>
-                <span>{{ quantity }}</span>
-                <button type="button" [disabled]="!canBumpUp" (click)="bumpQty(1)" aria-label="Increase quantity">
-                  <i class="pi pi-plus text-xs"></i>
-                </button>
               </div>
+            }
+          </section>
 
-              <p-button
-                type="button"
-                label="Add to cart"
-                icon="pi pi-shopping-cart"
-                [loading]="busy"
-                [fluid]="true"
-                (onClick)="addToCart()"
-              />
-
-              <button
-                type="button"
-                class="pdp-wish"
-                [class.on]="saved"
-                (click)="toggleSaved()"
-                [attr.aria-label]="saved ? 'Remove from saved' : 'Save for later'"
-              >
-                <i class="pi" [class.pi-heart-fill]="saved" [class.pi-heart]="!saved"></i>
-              </button>
-            </div>
-
-            @if (stockLeft != null) {
-              <p class="m-0 text-xs font-semibold text-oja-muted">{{ stockLeft }} available</p>
+          <section class="pdp-panel">
+            @if (item.category?.name || item.shop?.university?.name) {
+              <p class="pdp-eyebrow">
+                @if (item.category?.name) {
+                  {{ item.category?.name }}
+                }
+                @if (item.category?.name && item.shop?.university?.name) {
+                  ·
+                }
+                @if (item.shop?.university?.name) {
+                  {{ item.shop?.university?.name }}
+                }
+              </p>
             }
 
-            <app-field label="Email (for Squad pay)">
-              <input pInputText name="email" [(ngModel)]="email" type="email" placeholder="optional for cash pickup" />
-            </app-field>
-            <app-field label="Note (optional)">
-              <input pInputText name="note" [(ngModel)]="note" placeholder="No onions, call when ready…" />
-            </app-field>
+            <h1>{{ item.name }}</h1>
 
-            <p-button
-              type="submit"
-              label="Place order · pay next"
-              icon="pi pi-shopping-bag"
-              severity="secondary"
-              [outlined]="true"
-              [loading]="busy"
-              [fluid]="true"
-            />
-            <p class="m-0 text-xs font-semibold text-oja-muted">
-              Places your pickup order now. Pay with Squad on My orders, or cash/transfer at the stall.
-            </p>
-
-            <div class="flex flex-wrap gap-4 text-sm">
-              <a class="font-semibold text-oja-muted hover:text-oja-deep" routerLink="/cart">Open cart</a>
-              <a class="font-semibold text-oja-muted hover:text-oja-deep" routerLink="/orders">My orders</a>
+            <div class="pdp-meta">
+              @if (rating) {
+                <span class="pdp-stars" [attr.aria-label]="rating.average + ' out of 5'">
+                  <i class="pi pi-star-fill" aria-hidden="true"></i>
+                  {{ rating.average }} · {{ rating.count }} campus reviews
+                </span>
+              }
+              @if (!soldOut && !opening) {
+                <span>Pickup at the stall</span>
+              }
+              @if (soldOut) {
+                <span>Sold out</span>
+              }
             </div>
 
-            @if (order?.status === 'owed') {
-              <p-button
-                type="button"
-                label="Pay with Squad"
-                icon="pi pi-credit-card"
-                severity="secondary"
-                [outlined]="true"
-                [loading]="busy"
-                [fluid]="true"
-                (onClick)="payAgain()"
-              />
-            }
-          </form>
-        }
+            <div class="pdp-price">
+              <strong>₦{{ item.price | number }}</strong>
+              @if (item.compareAtPrice && item.compareAtPrice > item.price) {
+                <s>₦{{ item.compareAtPrice | number }}</s>
+              }
+              @if (item.unit) {
+                <span class="pdp-unit">per {{ item.unit }}</span>
+              }
+            </div>
 
-        <div class="mt-5 grid gap-1 border-t border-oja-ink/[0.08] pt-4 text-[13px] font-semibold text-oja-muted">
-          <p class="m-0">Pickup at stall spot · Squad escrow until collect</p>
-          <p class="m-0">Stall keeps the listed price</p>
+            @if (item.shop) {
+              <p class="pdp-seller">
+                <a [routerLink]="['/shops', item.shop.documentId]">
+                  {{ item.shop.name }}
+                  <span>
+                    · {{ item.shop.spot }}
+                    @if (!opening && !soldOut) {
+                      · Open now
+                    }
+                  </span>
+                </a>
+              </p>
+            }
+
+            @if (item.description) {
+              <p class="pdp-blurb">{{ item.description }}</p>
+            }
+
+            @if (opening && item.shop) {
+              <div class="mt-4">
+                <app-countdown
+                  [opensAt]="item.shop.opensAt ?? ''"
+                  [startedAt]="item.shop.createdAt ?? ''"
+                  [shopName]="item.shop.name"
+                  audience="campus"
+                />
+              </div>
+            } @else if (soldOut) {
+              <p class="pdp-soldout">This item is sold out for now.</p>
+            } @else {
+              <form class="pdp-buy" (ngSubmit)="orderPickup('squad')">
+                @if (!signedIn) {
+                  <div class="pdp-auth">
+                    <p class="pdp-auth-hint">Sign in or create a student account to order.</p>
+                    <app-field label="Your name">
+                      <input pInputText name="oja_item_name" [(ngModel)]="name" autocomplete="off" required />
+                    </app-field>
+                    <app-field label="Email">
+                      <input
+                        pInputText
+                        name="oja_item_email"
+                        type="email"
+                        [(ngModel)]="accountEmail"
+                        autocomplete="off"
+                        required
+                        placeholder="you@school.edu"
+                      />
+                    </app-field>
+                    <app-field label="Phone">
+                      <input
+                        pInputText
+                        name="oja_item_phone"
+                        [(ngModel)]="phone"
+                        required
+                        inputmode="tel"
+                        autocomplete="off"
+                      />
+                    </app-field>
+                    <app-field label="Password">
+                      <p-password
+                        name="oja_item_password"
+                        [(ngModel)]="password"
+                        [feedback]="false"
+                        [toggleMask]="true"
+                        [fluid]="true"
+                        autocomplete="new-password"
+                      />
+                    </app-field>
+                  </div>
+                }
+
+                <div class="pdp-qty" aria-label="Quantity">
+                  <button type="button" [disabled]="quantity <= 1" (click)="bumpQty(-1)" aria-label="Decrease quantity">
+                    −
+                  </button>
+                  <em>{{ quantity }}</em>
+                  <button type="button" [disabled]="!canBumpUp" (click)="bumpQty(1)" aria-label="Increase quantity">
+                    +
+                  </button>
+                </div>
+
+                <div class="pdp-cta-row">
+                  <p-button
+                    type="button"
+                    styleClass="pdp-cta-primary"
+                    label="Add to cart"
+                    [loading]="busy"
+                    (onClick)="addToCart()"
+                  />
+                  <p-button
+                    type="submit"
+                    styleClass="pdp-cta-outline"
+                    label="Pay with Squad"
+                    severity="secondary"
+                    [outlined]="true"
+                    [loading]="busy"
+                  />
+                  <p-button
+                    type="button"
+                    styleClass="pdp-cta-outline"
+                    label="Cash at pickup"
+                    severity="secondary"
+                    [text]="true"
+                    [loading]="busy"
+                    (onClick)="orderPickup('cash')"
+                  />
+                  <button
+                    type="button"
+                    class="pdp-wish"
+                    [class.on]="saved"
+                    (click)="toggleSaved()"
+                    [attr.aria-label]="saved ? 'Remove from saved' : 'Save for later'"
+                  >
+                    <i class="pi" [class.pi-heart-fill]="saved" [class.pi-heart]="!saved"></i>
+                  </button>
+                </div>
+
+                @if (stockLeft != null) {
+                  <p class="pdp-note">{{ stockLeft }} available</p>
+                }
+
+                <p class="pdp-note">Pickup only · Escrow until you collect · Stall keeps this price</p>
+
+                @if (order?.status === 'owed') {
+                  <p-button
+                    type="button"
+                    label="Pay with Squad"
+                    icon="pi pi-credit-card"
+                    severity="secondary"
+                    [outlined]="true"
+                    [loading]="busy"
+                    [fluid]="true"
+                    (onClick)="payAgain()"
+                  />
+                }
+              </form>
+            }
+          </section>
         </div>
-      </section>
-    </div>
 
-    <section class="mt-12 border-t border-oja-ink/[0.08] pt-8">
-      <div class="pdp-tabs" role="tablist">
-        <button type="button" role="tab" [class.active]="tab === 'about'" (click)="setTab('about')">Description</button>
-        <button type="button" role="tab" [class.active]="tab === 'details'" (click)="setTab('details')">
-          Details
-        </button>
-        <button type="button" role="tab" [class.active]="tab === 'reviews'" (click)="setTab('reviews')">
-          Reviews @if (rating) {({{ rating.count }})}
-        </button>
-      </div>
+        <div class="pdp-trust" aria-label="How Oja works">
+          <span>Campus pickup<em>Meet at the stall spot</em></span>
+          <span>Escrow hold<em>Pay releases after collect</em></span>
+          <span>Stall price<em>No marketplace markup</em></span>
+        </div>
 
-      @if (tab === 'about') {
-        <p class="m-0 max-w-[60ch] text-[15px] font-semibold leading-relaxed text-[#475467]">
-          {{ item.description || 'No description yet — ask the stall when you pick up.' }}
-        </p>
-      } @else if (tab === 'details') {
-        @if (item.details?.length) {
-          <ul class="m-0 grid list-none gap-2 p-0 sm:max-w-xl">
-            @for (row of item.details; track row.label + row.value) {
-              <li class="flex justify-between gap-3 border-b border-oja-ink/[0.06] px-0 py-2.5">
-                <span class="text-[13px] font-bold text-oja-muted">{{ row.label }}</span>
-                <strong class="text-[13px] font-extrabold text-oja-ink">{{ row.value }}</strong>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="m-0 font-semibold text-oja-muted">No extra details listed.</p>
+        <section class="pdp-tabs-block">
+          <div class="pdp-tabs" role="tablist">
+            <button type="button" role="tab" [class.active]="tab === 'about'" (click)="setTab('about')">
+              Description
+            </button>
+            <button type="button" role="tab" [class.active]="tab === 'details'" (click)="setTab('details')">
+              Details
+            </button>
+            <button type="button" role="tab" [class.active]="tab === 'reviews'" (click)="setTab('reviews')">
+              Reviews @if (rating) {({{ rating.count }})}
+            </button>
+          </div>
+
+          @if (tab === 'about') {
+            <div class="pdp-tab-panel">
+              <div class="pdp-tab-body">
+                <strong>What’s in the pack</strong>
+                <p>{{ item.description || 'No description yet — ask the stall when you pick up.' }}</p>
+                @if (item.shop) {
+                  <strong>Pickup</strong>
+                  <p>
+                    Show your order code at {{ item.shop.name }}{{ item.shop.spot ? ', ' + item.shop.spot : '' }}.
+                    Collect when the stall marks it ready.
+                  </p>
+                }
+              </div>
+            </div>
+          } @else if (tab === 'details') {
+            <div class="pdp-tab-panel">
+              <div class="pdp-tab-lead">
+                <h3>Item facts</h3>
+                <p>Pickup, campus, and stall info for this listing.</p>
+              </div>
+              <div class="pdp-facts">
+                @for (row of detailFacts; track row.label + row.value) {
+                  <article class="pdp-fact">
+                    <span>{{ row.label }}</span>
+                    <strong>{{ row.value }}</strong>
+                  </article>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="pdp-tab-panel">
+              @if (rating || reviews.length) {
+                <div class="pdp-review-summary">
+                  <div class="pdp-review-score">
+                    <strong>{{ rating?.average ?? '—' }}</strong>
+                    <span>{{ reviewStars(rating?.average ?? 0) }}</span>
+                  </div>
+                  <p>
+                    @if (rating?.count) {
+                      {{ rating?.count }} campus
+                      {{ rating?.count === 1 ? 'review' : 'reviews' }} for this stall
+                    } @else {
+                      Stall reviews from students who collected an order
+                    }
+                  </p>
+                </div>
+              }
+
+              @if (reviews.length) {
+                <div class="pdp-reviews">
+                  @for (row of reviews; track row.documentId) {
+                    <article>
+                      <p class="pdp-review-stars" [attr.aria-label]="(row.stars || 0) + ' stars'">
+                        {{ reviewStars(row.stars) }}
+                      </p>
+                      <p>“{{ row.comment }}”</p>
+                    </article>
+                  }
+                </div>
+              } @else {
+                <div class="pdp-empty-card">
+                  <i class="pi pi-comments" aria-hidden="true"></i>
+                  <h3>No reviews yet</h3>
+                  <p>
+                    Ratings show up after students collect an order from
+                    {{ item.shop?.name || 'this stall' }}. Be one of the first to leave feedback.
+                  </p>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        @if (related.length) {
+          <section class="pdp-related-block">
+            <div class="pdp-related-head">
+              <div>
+                <p class="pdp-eyebrow">Same aisle</p>
+                <h2>You may also like</h2>
+              </div>
+              <a routerLink="/market">See market →</a>
+            </div>
+            <div class="pdp-related">
+              @for (row of related; track row.documentId) {
+                <app-product-card [product]="row" />
+              }
+            </div>
+          </section>
         }
       } @else {
-        @if (reviews.length) {
-          <div class="grid gap-3 sm:grid-cols-2">
-            @for (row of reviews; track row.documentId) {
-              <article class="rounded-[14px] border border-oja-ink/[0.06] bg-white px-4 py-3.5">
-                <p class="m-0 font-extrabold tracking-wider text-oja">
-                  {{ '★'.repeat(row.stars || 0) }}{{ '☆'.repeat(5 - (row.stars || 0)) }}
-                </p>
-                <p class="mb-0 mt-2 text-sm font-semibold text-oja-ink">“{{ row.comment }}”</p>
-              </article>
-            }
-          </div>
-        } @else {
-          <p class="m-0 font-semibold text-oja-muted">
-            No stall reviews yet. Ratings appear after students collect an order.
-          </p>
-        }
+        <p class="pdp-loading">Loading this item…</p>
       }
-    </section>
+    </div>
+  </main>
 
-    @if (related.length) {
-      <section class="mt-12">
-        <div class="mb-4 flex items-end justify-between gap-3">
-          <div>
-            <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.14em] text-oja-muted">You may also like</p>
-            <h2 class="m-0 font-display text-[28px] tracking-tight text-oja-ink">Related on campus</h2>
-          </div>
-          <a routerLink="/market" class="text-sm font-extrabold text-oja-deep">See market</a>
-        </div>
-        <div class="pdp-related">
-          @for (row of related; track row.documentId) {
-            <app-product-card [product]="row" />
-          }
-        </div>
-      </section>
-    }
-  } @else {
-    <p class="rounded-[18px] bg-white px-5 py-10 text-center font-semibold text-oja-muted shadow-[inset_0_0_0_1px_rgba(18,20,26,0.06)]">
-      Loading this item…
-    </p>
+  @if (item && canBuy) {
+    <div class="pdp-sticky-buy" aria-label="Quick buy">
+      <div class="pdp-sticky-buy__price">
+        <strong>₦{{ item.price | number }}</strong>
+        @if (item.compareAtPrice && item.compareAtPrice > item.price) {
+          <s>₦{{ item.compareAtPrice | number }}</s>
+        }
+      </div>
+      <p-button type="button" label="Add to cart" [loading]="busy" [fluid]="true" (onClick)="addToCart()" />
+    </div>
   }
-</main>
 
-<app-site-footer />
+  <app-site-footer />
+</div>

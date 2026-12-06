@@ -122,10 +122,43 @@ export class ItemComponent {
     return !!this.item && this.savedStore.has(this.item.documentId);
   }
 
-  get starLabel() {
-    const avg = this.rating?.average ?? 0;
-    const full = Math.round(avg);
-    return '★'.repeat(Math.max(0, Math.min(5, full))) + '☆'.repeat(Math.max(0, 5 - full));
+  /** Built-in + custom rows for the Details tab (always enough to fill the panel). */
+  get detailFacts() {
+    const item = this.item;
+    if (!item) return [] as { label: string; value: string }[];
+    const rows: { label: string; value: string }[] = [];
+    const push = (label: string, value?: string | number | null) => {
+      const text = value == null ? '' : String(value).trim();
+      if (!text) return;
+      if (rows.some((row) => row.label === label && row.value === text)) return;
+      rows.push({ label, value: text });
+    };
+
+    push('Category', item.category?.name);
+    push('Campus', item.shop?.university?.name);
+    push('Stall', item.shop?.name);
+    push('Pickup spot', item.shop?.spot);
+    push('Unit', item.unit ? `per ${item.unit}` : null);
+    if (item.price != null) push('Price', `₦${Number(item.price).toLocaleString('en-NG')}`);
+    if (item.compareAtPrice && item.compareAtPrice > item.price) {
+      push('Was', `₦${Number(item.compareAtPrice).toLocaleString('en-NG')}`);
+    }
+    if (this.soldOut) push('Availability', 'Sold out');
+    else if (this.opening) push('Availability', 'Opening soon');
+    else push('Availability', 'Open for pickup');
+    if (this.stockLeft != null) push('In stock', String(this.stockLeft));
+    push('Fulfillment', 'Campus pickup');
+    push('Payment', 'Escrow until you collect');
+
+    for (const row of item.details || []) {
+      push(row.label, row.value);
+    }
+    return rows;
+  }
+
+  reviewStars(stars?: number | null) {
+    const n = Math.max(0, Math.min(5, Math.round(Number(stars) || 0)));
+    return '★'.repeat(n) + '☆'.repeat(5 - n);
   }
 
   constructor() {
@@ -262,7 +295,9 @@ export class ItemComponent {
     if (!this.item || !this.canBuy) return;
     this.withBuyer((token) => {
       this.busy = true;
-      this.api.cartUpsert(token, { product: this.item!.documentId, quantity: this.quantity }).subscribe({
+      this.api
+        .cartUpsert(token, { product: this.item!.documentId, quantity: this.quantity, mode: 'add' })
+        .subscribe({
         next: () => {
           this.busy = false;
           this.notify.ok(`Added ${this.quantity} to cart.`);
@@ -275,15 +310,22 @@ export class ItemComponent {
     });
   }
 
-  orderPickup() {
+  orderPickup(pay: 'squad' | 'cash' = 'squad') {
     if (!this.item || !this.canBuy) return;
     this.withBuyer((token) => {
+      const email = this.checkoutEmail();
+      if (pay === 'squad' && !email) {
+        this.notify.fail('Add a real email for the Squad receipt.');
+        return;
+      }
       this.busy = true;
       this.api
         .placeOrder(token, {
           product: this.item!.documentId,
           quantity: this.quantity,
           fulfillment: 'pickup',
+          pay,
+          ...(email ? { email } : {}),
           ...(this.note.trim() ? { note: this.note.trim() } : {}),
         })
         .subscribe({
@@ -298,14 +340,13 @@ export class ItemComponent {
               },
               error: () => undefined,
             });
-            const email = this.email.trim();
             const goOrders = () =>
               void this.router.navigate(['/orders'], {
                 queryParams: { pay: response.data.documentId },
               });
-            if (!email) {
+            if (pay === 'cash') {
               this.busy = false;
-              this.notify.ok('Order placed — finish with Squad on My orders, or pay at the stall.');
+              this.notify.ok('Order placed — pay cash / transfer when you collect.');
               goOrders();
               return;
             }
@@ -313,7 +354,7 @@ export class ItemComponent {
               next: (paid) => {
                 this.busy = false;
                 this.order = paid.data;
-                this.notify.ok('Order placed. Opening Squad checkout…');
+                this.notify.ok('Opening Squad checkout…');
                 const url = paid.meta?.checkoutUrl || paid.data?.squadCheckoutUrl;
                 if (url) window.open(url, '_blank', 'noopener');
                 goOrders();
@@ -322,7 +363,7 @@ export class ItemComponent {
                 this.busy = false;
                 this.notify.warn(
                   err?.error?.error?.message ||
-                    'Order placed, but Squad checkout failed — pay from My orders or at the stall.',
+                    'Order saved, but Squad failed — pay from My orders or cash at the stall.',
                 );
                 goOrders();
               },
@@ -336,12 +377,20 @@ export class ItemComponent {
     });
   }
 
+  private checkoutEmail() {
+    const fromForm = this.email.trim() || this.accountEmail.trim();
+    if (fromForm) return fromForm;
+    const userEmail = String(this.session.user()?.email || '').trim();
+    if (userEmail && !userEmail.includes('@buyers.oja.local')) return userEmail;
+    return this.order?.buyerEmail?.trim() || '';
+  }
+
   payAgain() {
     const token = this.session.token();
     if (!token || !this.order) return;
-    const email = this.email.trim() || this.order.buyerEmail || '';
+    const email = this.checkoutEmail();
     if (!email) {
-      this.notify.fail('Add an email to open Squad checkout.');
+      this.notify.fail('Add an email on My orders to open Squad checkout.');
       return;
     }
     this.busy = true;

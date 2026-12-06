@@ -14,7 +14,8 @@ import { SiteFooterComponent } from '../../shell/site-footer/site-footer.compone
 @Component({
   selector: 'app-cart',
   imports: [HeaderComponent, SiteFooterComponent, RouterLink, FormsModule, DecimalPipe, ButtonModule],
-  templateUrl: './cart.component.html'
+  templateUrl: './cart.component.html',
+  styleUrl: './cart.component.scss',
 })
 export class CartComponent {
   private readonly api = inject(ApiService);
@@ -23,9 +24,12 @@ export class CartComponent {
   private readonly notify = inject(NotifyService);
   cart: Cart = { items: [], subtotal: 0, count: 0, checkoutFee: 0, total: 0 };
   note = '';
+  email = '';
   busy = false;
 
   constructor() {
+    const saved = localStorage.getItem('oja.squadEmail') || '';
+    if (saved.includes('@') && !saved.toLowerCase().endsWith('@oja.local')) this.email = saved;
     this.reload();
   }
 
@@ -94,23 +98,63 @@ export class CartComponent {
     });
   }
 
-  checkout() {
+  private squadEmail() {
+    const typed = this.email.trim();
+    if (typed.includes('@') && !typed.toLowerCase().endsWith('@oja.local')) return typed;
+    const saved = localStorage.getItem('oja.squadEmail') || '';
+    if (saved.includes('@') && !saved.toLowerCase().endsWith('@oja.local')) return saved.trim();
+    const account = String(this.session.user()?.email || '').trim();
+    if (account.includes('@') && !account.toLowerCase().endsWith('@oja.local')) return account;
+    return '';
+  }
+
+  checkout(pay: 'squad' | 'cash') {
     const token = this.session.token();
-    if (!token) return;
+    if (!token || this.busy) return;
+    const email = this.squadEmail();
+    if (pay === 'squad' && !email) {
+      this.notify.fail('Add a real email for the Squad receipt.');
+      return;
+    }
+    if (email) {
+      this.email = email;
+      localStorage.setItem('oja.squadEmail', email);
+    }
     this.busy = true;
-    this.api.checkoutCart(token, { fulfillment: 'pickup', note: this.note.trim() || undefined }).subscribe({
-      next: (response) => {
-        this.busy = false;
-        this.cart = { items: [], subtotal: 0, count: 0, checkoutFee: 0, total: 0 };
-        this.notify.ok(
-          `${response.data.length} order(s) placed. Pay with Squad from My orders — a small checkout fee may apply so the stall keeps the item price.`,
-        );
-        this.router.navigateByUrl('/orders');
-      },
-      error: (err) => {
-        this.busy = false;
-        this.notify.fail(err?.error?.error?.message || 'Checkout failed.');
-      },
-    });
+    const callbackUrl = `${window.location.origin}/orders`;
+    this.api
+      .checkoutCart(token, {
+        fulfillment: 'pickup',
+        note: this.note.trim() || undefined,
+        pay,
+        ...(pay === 'squad' ? { email, callbackUrl } : {}),
+      })
+      .subscribe({
+        next: (response) => {
+          this.busy = false;
+          this.cart = { items: [], subtotal: 0, count: 0, checkoutFee: 0, total: 0 };
+          const orders = response.data || [];
+          const payments = response.meta?.payments || [];
+          if (pay === 'squad') {
+            const firstUrl = payments.map((p) => p.checkoutUrl).find(Boolean) || orders[0]?.squadCheckoutUrl;
+            if (firstUrl) window.open(firstUrl, '_blank', 'noopener');
+            this.notify.ok(
+              payments.length
+                ? `Opened Squad for ${payments.length} stall order(s). Pay there, then track pickup on My orders.`
+                : `${orders.length} order(s) ready — finish Squad from My orders if the window did not open.`,
+            );
+          } else {
+            this.notify.ok(
+              `${orders.length} order(s) placed for cash / transfer at pickup. Track them on My orders.`,
+            );
+          }
+          const payId = orders[0]?.documentId;
+          void this.router.navigate(['/orders'], payId ? { queryParams: { pay: payId } } : {});
+        },
+        error: (err) => {
+          this.busy = false;
+          this.notify.fail(err?.error?.error?.message || 'Checkout failed.');
+        },
+      });
   }
 }

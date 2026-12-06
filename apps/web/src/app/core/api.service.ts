@@ -644,6 +644,8 @@ export class ApiService {
       fulfillment: 'pickup' | 'delivery';
       address?: string;
       note?: string;
+      pay?: 'squad' | 'cash';
+      email?: string;
     },
   ) {
     return this.http.post<{ data: Order }>(
@@ -657,7 +659,7 @@ export class ApiService {
     return this.http.get<{ data: Cart }>(`${this.base}/api/cart`, { headers: this.auth(token) });
   }
 
-  cartUpsert(token: string, input: { product: string; quantity: number }) {
+  cartUpsert(token: string, input: { product: string; quantity: number; mode?: 'add' | 'set' }) {
     return this.http.put<{ data: Cart }>(
       `${this.base}/api/cart/items`,
       { data: input },
@@ -677,13 +679,28 @@ export class ApiService {
 
   checkoutCart(
     token: string,
-    input: { fulfillment: 'pickup' | 'delivery'; address?: string; note?: string },
+    input: {
+      fulfillment: 'pickup' | 'delivery';
+      address?: string;
+      note?: string;
+      pay: 'squad' | 'cash';
+      email?: string;
+      callbackUrl?: string;
+    },
   ) {
-    return this.http.post<{ data: Order[] }>(
-      `${this.base}/api/cart/checkout`,
-      { data: input },
-      { headers: this.auth(token) },
-    );
+    return this.http.post<{
+      data: Order[];
+      meta?: {
+        pay?: 'squad' | 'cash';
+        payments?: Array<{
+          orderId: string;
+          checkoutUrl: string;
+          transactionRef: string;
+          checkoutFee: number;
+          chargeTotal: number;
+        }>;
+      };
+    }>(`${this.base}/api/cart/checkout`, { data: input }, { headers: this.auth(token) });
   }
 
   orderHistory(token: string) {

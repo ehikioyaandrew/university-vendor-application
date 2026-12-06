@@ -3,13 +3,8 @@ import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-import { TextareaModule } from 'primeng/textarea';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { ApiService } from '../../core/api.service';
@@ -18,6 +13,7 @@ import { NotifyService } from '../../core/notify.service';
 import { Order, OrderItem, Product } from '../../core/models';
 import { RealtimeService } from '../../core/realtime.service';
 import { SessionService } from '../../core/session.service';
+import { ThemeService } from '../../core/theme.service';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
 
@@ -33,12 +29,7 @@ type VendorOption = { label: string; value: string };
     DecimalPipe,
     DatePipe,
     ButtonModule,
-    CardModule,
     DatePickerModule,
-    InputTextModule,
-    TextareaModule,
-    TagModule,
-    TableModule,
     SelectModule,
   ],
   templateUrl: './buyer-orders.component.html',
@@ -51,6 +42,7 @@ export class BuyerOrdersComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly realtime = inject(RealtimeService);
   private readonly notify = inject(NotifyService);
+  private readonly theme = inject(ThemeService);
   orders: Order[] = [];
   email = '';
   needEmail = false;
@@ -69,6 +61,8 @@ export class BuyerOrdersComponent {
   private knownStatus = new Map<string, string>();
 
   constructor() {
+    // Locked Orders A ships dark; header toggle can still switch after.
+    queueMicrotask(() => this.theme.set('dark'));
     this.focusPayId = this.route.snapshot.queryParamMap.get('pay') || '';
     if (this.focusPayId) this.expandedRows = { [this.focusPayId]: true };
     this.email = this.rememberedEmail();
@@ -291,6 +285,23 @@ export class BuyerOrdersComponent {
       }
       if (changed) this.orders = [...this.orders];
     });
+  }
+
+  orderRowState(order: Order) {
+    if (order.status === 'owed') return 'owed';
+    if (order.status === 'cancelled') return 'cancelled';
+    if (order.fulfillmentStatus === 'ready') return 'ready';
+    if (order.status === 'collected' || order.fulfillmentStatus === 'collected') return 'collected';
+    return 'paid';
+  }
+
+  payAmountLabel(order: Order) {
+    const total = Number(order.amount || 0) + this.buyerFee(order);
+    return `Pay ₦${total.toLocaleString('en-NG')} with Squad`;
+  }
+
+  isExpanded(order: Order) {
+    return !!this.expandedRows[order.documentId];
   }
 
   toggleExpand(order: Order) {

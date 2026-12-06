@@ -1,384 +1,325 @@
-<app-header />
+<div class="page-shell">
+  <app-header />
 
-<main class="orders-shell mx-auto w-[min(1100px,calc(100%-1.25rem))] pb-14 pt-5 sm:pt-6">
-  <header class="orders-hero">
-    <div>
-      <p class="eyebrow">Student desk</p>
-      <h1>My orders</h1>
-      <p class="muted">
-        Filter by date or stall, track spend, and pay unpaid rows here. Live updates arrive when the stall changes
-        status.
-      </p>
-    </div>
-    <div class="flex flex-wrap gap-3">
-      <a class="text-sm font-extrabold text-oja-deep" routerLink="/cart">Cart</a>
-      <a class="text-sm font-extrabold text-oja-deep" routerLink="/market">Keep shopping</a>
-    </div>
-  </header>
-
-  @if (!orders.length) {
-    <p-card styleClass="board">
-      <div class="orders-empty">
-        <p class="m-0 font-display text-2xl tracking-tight text-oja-ink">No orders yet</p>
-        <p class="m-0 font-semibold text-oja-muted">
-          Add to cart to pay later in bulk, or Place order on an item to reserve it now.
-        </p>
-        <a
-          routerLink="/market"
-          class="inline-flex rounded-xl bg-oja px-4 py-2.5 text-sm font-extrabold text-white no-underline"
-        >
-          Browse market
-        </a>
-      </div>
-    </p-card>
-  } @else {
-    <p-card styleClass="board filters-board">
-      <ng-template pTemplate="header">
-        <div class="board-head">
-          <div>
-            <h2>Filters</h2>
-            <p>Date range and stall</p>
-          </div>
-          <p-button label="Clear" icon="pi pi-filter-slash" [text]="true" (onClick)="clearFilters()" />
-        </div>
-      </ng-template>
-
-      <div class="filters-grid">
-        <label>
-          <span>From</span>
-          <p-datepicker
-            [(ngModel)]="dateFrom"
-            name="dateFrom"
-            dateFormat="dd M yy"
-            [showIcon]="true"
-            [showClear]="true"
-            placeholder="Any start"
-            styleClass="w-full"
-            inputStyleClass="w-full"
-          />
-        </label>
-        <label>
-          <span>To</span>
-          <p-datepicker
-            [(ngModel)]="dateTo"
-            name="dateTo"
-            dateFormat="dd M yy"
-            [showIcon]="true"
-            [showClear]="true"
-            placeholder="Any end"
-            styleClass="w-full"
-            inputStyleClass="w-full"
-          />
-        </label>
-        <label>
-          <span>Stall</span>
-          <p-select
-            [options]="vendorOptions"
-            [(ngModel)]="vendorId"
-            optionLabel="label"
-            optionValue="value"
-            placeholder="All stalls"
-            [showClear]="true"
-            styleClass="w-full"
-          />
-        </label>
-      </div>
-    </p-card>
-
-    <div class="spend-grid">
-      <p-card styleClass="board spend-card spend-total">
-        <ng-template pTemplate="header">
-          <div class="board-head">
-            <div>
-              <h2>Spent in view</h2>
-              <p>{{ filteredOrders.length }} order(s) after filters</p>
-            </div>
-          </div>
-        </ng-template>
-        <div class="spend-body">
-          <strong class="spend-figure">₦{{ spendTotal | number }}</strong>
-        </div>
-      </p-card>
-
-      <p-card styleClass="board spend-card spend-stalls">
-        <ng-template pTemplate="header">
-          <div class="board-head">
-            <div>
-              <h2>By stall</h2>
-              <p>Tap a stall to filter</p>
-            </div>
-          </div>
-        </ng-template>
-        <div class="spend-body">
-          <div class="spend-vendors">
-            @for (row of spendByVendor; track row.id) {
-              <p-button
-                [label]="row.name + ' · ₦' + (row.total | number)"
-                [outlined]="vendorId !== row.id"
-                [severity]="vendorId === row.id ? 'warn' : 'secondary'"
-                size="small"
-                (onClick)="filterVendor(row.id)"
-              />
-            } @empty {
-              <p class="empty">No paid spend in this filter yet.</p>
+  <main class="page-shell__main">
+    <div class="orders mx-auto w-[min(1120px,calc(100%-4rem))] max-sm:w-[min(1120px,calc(100%-2rem))] pb-12 pt-2 sm:pt-4">
+      <header class="orders-head">
+        <div>
+          <p class="orders-eyebrow">Student desk</p>
+          <h1>
+            My orders
+            @if (filteredOrders.length) {
+              <em>({{ filteredOrders.length }})</em>
             }
-          </div>
+          </h1>
+          <p class="orders-lead">
+            Pay unpaid stall orders with Squad, track pickup live, and rate after you collect. One order per
+            stall.
+          </p>
         </div>
-      </p-card>
-    </div>
+        <nav class="orders-links" aria-label="Quick links">
+          <a routerLink="/cart">← Cart</a>
+          <a routerLink="/market">Keep shopping</a>
+        </nav>
+      </header>
 
-    <p-card styleClass="board">
-      <ng-template pTemplate="header">
-        <div class="board-head">
-          <div>
-            <h2>Order ledger</h2>
-            <p>Expand a row for payment, items, and pickup progress</p>
-          </div>
-          <p-tag
-            [value]="filteredOrders.length + (filteredOrders.length === 1 ? ' order' : ' orders')"
-            severity="secondary"
-            [rounded]="true"
-          />
+      @if (!orders.length) {
+        <div class="orders-empty">
+          <h2>No orders yet</h2>
+          <p>Pay with Squad or cash from the cart / product page — orders land here to track pickup.</p>
+          <a routerLink="/market" class="orders-empty__cta">Browse market</a>
         </div>
-      </ng-template>
+      } @else {
+        <div class="orders-filters" aria-label="Filter orders">
+          <label class="orders-field">
+            <span>From</span>
+            <p-datepicker
+              [(ngModel)]="dateFrom"
+              name="dateFrom"
+              dateFormat="dd M yy"
+              [showIcon]="true"
+              [showClear]="true"
+              placeholder="Any start"
+              styleClass="orders-datepicker"
+              inputStyleClass="orders-datepicker-input"
+            />
+          </label>
+          <label class="orders-field">
+            <span>To</span>
+            <p-datepicker
+              [(ngModel)]="dateTo"
+              name="dateTo"
+              dateFormat="dd M yy"
+              [showIcon]="true"
+              [showClear]="true"
+              placeholder="Any end"
+              styleClass="orders-datepicker"
+              inputStyleClass="orders-datepicker-input"
+            />
+          </label>
+          <label class="orders-field">
+            <span>Stall</span>
+            <p-select
+              [options]="vendorOptions"
+              [(ngModel)]="vendorId"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="All stalls"
+              [showClear]="true"
+              styleClass="orders-select"
+            />
+          </label>
+          <button type="button" class="orders-clear" (click)="clearFilters()">Clear</button>
+        </div>
 
-      <p-table
-        [value]="filteredOrders"
-        dataKey="documentId"
-        [expandedRowKeys]="expandedRows"
-        [paginator]="filteredOrders.length > 8"
-        [rows]="8"
-        [showCurrentPageReport]="true"
-        currentPageReportTemplate="Showing {first}–{last} of {totalRecords} orders"
-        [rowHover]="true"
-        styleClass="p-datatable-sm orders-table"
-        responsiveLayout="scroll"
-      >
-        <ng-template pTemplate="header">
-          <tr>
-            <th style="width: 3.25rem"></th>
-            <th>When</th>
-            <th>Stall</th>
-            <th>Item</th>
-            <th>Amount</th>
-            <th>Payment</th>
-            <th>Pickup</th>
-            <th style="width: 7rem"></th>
-          </tr>
-        </ng-template>
-
-        <ng-template pTemplate="body" let-order let-expanded="expanded">
-          <tr
-            [class.owed-row]="order.status === 'owed'"
-            [class.focus-row]="focusPayId === order.documentId"
-          >
-            <td>
-              <div class="order-thumb">
-                @if (productThumb(order); as src) {
-                  <img [src]="src" [alt]="itemLabel(order)" />
-                } @else {
-                  <span>{{ itemLabel(order).trim().slice(0, 1).toUpperCase() }}</span>
+        <div class="orders-stats">
+          <article class="spend-stat">
+            <p class="spend-stat__label">Spent in view</p>
+            <strong class="spend-stat__value">₦{{ spendTotal | number }}</strong>
+            <span class="spend-stat__detail"
+              >{{ filteredOrders.length }} orders · includes checkout fees</span
+            >
+          </article>
+          <article class="spend-stat">
+            <p class="spend-stat__label">By stall</p>
+            @if (spendByVendor.length) {
+              <strong class="spend-stat__value"
+                >{{ spendByVendor[0].name }} ₦{{ spendByVendor[0].total | number }}</strong
+              >
+              <div class="spend-stat__stalls">
+                @for (row of spendByVendor; track row.id) {
+                  <button
+                    type="button"
+                    class="stall-chip"
+                    [class.on]="vendorId === row.id"
+                    (click)="filterVendor(row.id)"
+                  >
+                    {{ row.name }} ₦{{ row.total | number }}
+                  </button>
                 }
               </div>
-            </td>
-            <td>
-              <strong class="block">{{ order.createdAt | date: 'd MMM' }}</strong>
-              <small class="muted">{{ order.createdAt | date: 'HH:mm' }}</small>
-            </td>
-            <td>
-              <strong class="block truncate">{{ order.shop?.name || 'Stall' }}</strong>
-              @if (order.shop?.spot) {
-                <small class="muted">{{ order.shop?.spot }}</small>
-              }
-            </td>
-            <td>
-              <strong class="block">{{ itemLabel(order) }}</strong>
-              <small class="muted">{{ order.code || order.documentId }}</small>
-            </td>
-            <td class="tabular-nums">
-              <strong>₦{{ order.amount | number }}</strong>
-              @if (buyerFee(order) > 0) {
-                <small class="block muted">+₦{{ buyerFee(order) | number }} fee</small>
-              }
-            </td>
-            <td>
-              <p-tag [value]="statusLabel(order)" [severity]="statusSeverity(order)" [rounded]="true" />
-            </td>
-            <td>
-              <p-tag [value]="fulfillmentLabel(order)" severity="secondary" [rounded]="true" />
-            </td>
-            <td class="acts">
-              @if (order.status === 'owed') {
-                <p-button
-                  label="Pay"
-                  icon="pi pi-credit-card"
-                  size="small"
-                  [loading]="busyId === order.documentId"
-                  (onClick)="expandOrder(order); pay(order)"
-                />
-              }
-              <p-button
-                [icon]="expanded ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
-                [rounded]="true"
-                [text]="true"
-                severity="secondary"
-                (onClick)="toggleExpand(order)"
-                ariaLabel="Toggle details"
-              />
-            </td>
-          </tr>
-        </ng-template>
+            } @else {
+              <strong class="spend-stat__value">—</strong>
+              <span class="spend-stat__detail">No paid spend in this filter yet</span>
+            }
+          </article>
+        </div>
 
-        <ng-template pTemplate="expandedrow" let-order>
-          <tr>
-            <td colspan="8">
-              <div class="order-detail">
-                @if (order.status === 'owed') {
-                  <p-card styleClass="pay-card">
-                    <p class="pay-copy">Payment still due — Squad online, or cash / transfer when you collect.</p>
-                    <label class="pay-email" [class.need]="needEmail && !email.trim()">
-                      <span>Receipt email</span>
-                      <input
-                        pInputText
-                        class="w-full"
-                        [ngModel]="email"
-                        [name]="'email-' + order.documentId"
-                        type="email"
-                        autocomplete="email"
-                        placeholder="you@campus.edu"
-                        (ngModelChange)="onEmailChange($event)"
-                      />
-                    </label>
-                    <div class="flex flex-wrap gap-2">
+        <div class="ledger-head">
+          <h2>Order ledger</h2>
+          <span>Owed first · newest within each band</span>
+        </div>
+
+        <section class="orders-ledger" aria-label="Orders">
+          @if (!filteredOrders.length) {
+            <p class="ledger-empty">No orders match these filters.</p>
+          } @else {
+            @for (order of filteredOrders; track order.documentId) {
+              <article
+                class="order-row"
+                [attr.data-state]="orderRowState(order)"
+                [class.order-row--focus]="focusPayId === order.documentId"
+                [class.order-row--open]="isExpanded(order)"
+              >
+                <div class="order-row__main">
+                  <button type="button" class="order-thumb" (click)="toggleExpand(order)" [attr.aria-label]="'Toggle ' + (order.shop?.name || 'order')">
+                    @if (productThumb(order); as src) {
+                      <img [src]="src" [alt]="" loading="lazy" decoding="async" />
+                    } @else {
+                      <em>{{ itemLabel(order).trim().slice(0, 1).toUpperCase() || '?' }}</em>
+                    }
+                  </button>
+
+                  <button type="button" class="order-row__meta" (click)="toggleExpand(order)">
+                    <span class="order-row__top">
+                      <strong>{{ order.shop?.name || 'Stall' }}</strong>
+                      <time [attr.datetime]="order.createdAt">
+                        {{ order.createdAt | date: 'd MMM' }} · {{ order.createdAt | date: 'h:mm a' }}
+                      </time>
+                    </span>
+                    <span class="order-row__items">
+                      {{ itemLabel(order) }}
+                      @if (order.shop?.spot) {
+                        <span> · {{ order.shop?.spot }}</span>
+                      }
+                    </span>
+                    <span class="order-row__chips">
+                      <span class="chip pay">{{ statusLabel(order) }}</span>
+                      <span class="chip ful">{{ fulfillmentLabel(order) }}</span>
+                    </span>
+                  </button>
+
+                  <div class="order-row__actions">
+                    <strong>₦{{ order.amount | number }}</strong>
+                    @if (buyerFee(order) > 0) {
+                      <span class="order-row__fee">+₦{{ buyerFee(order) | number }} fee</span>
+                    } @else {
+                      <span class="order-row__fee order-row__fee--pad"></span>
+                    }
+                    @if (order.status === 'owed') {
                       <p-button
                         label="Pay with Squad"
-                        icon="pi pi-credit-card"
+                        styleClass="order-pay"
                         [loading]="busyId === order.documentId"
-                        (onClick)="pay(order)"
+                        (onClick)="expandOrder(order); pay(order)"
                       />
-                      @if (order.squadRef) {
-                        <p-button
-                          label="I’ve paid — verify"
-                          icon="pi pi-verified"
-                          severity="secondary"
-                          [outlined]="true"
-                          [loading]="busyId === order.documentId"
-                          (onClick)="verify(order)"
-                        />
-                      }
-                    </div>
-                  </p-card>
-                }
+                    }
+                  </div>
+                </div>
 
-                @if (order.items?.length) {
-                  <div class="order-lines">
-                    @for (line of order.items; track line.documentId) {
-                      <div class="order-line">
-                        <div class="order-thumb">
-                          @if (lineThumb(line); as src) {
-                            <img [src]="src" [alt]="line.name" />
-                          } @else {
-                            <span>{{ (line.name || '?').trim().slice(0, 1).toUpperCase() }}</span>
+                @if (isExpanded(order)) {
+                  <div class="order-expand">
+                    <div class="order-expand__grid">
+                      @if (order.status === 'owed') {
+                        <div class="order-panel">
+                          <h3>Pay with Squad</h3>
+                          <p>
+                            Payment still due — Squad online, or cash / transfer when you collect. Receipt needs
+                            a real campus email.
+                          </p>
+                          <label class="orders-field" [class.need]="needEmail && !email.trim()">
+                            <span>Squad receipt email</span>
+                            <input
+                              type="email"
+                              [ngModel]="email"
+                              [name]="'email-' + order.documentId"
+                              autocomplete="email"
+                              placeholder="you@campus.edu"
+                              (ngModelChange)="onEmailChange($event)"
+                            />
+                          </label>
+                          <p-button
+                            [label]="payAmountLabel(order)"
+                            styleClass="order-pay order-pay--full"
+                            [loading]="busyId === order.documentId"
+                            (onClick)="pay(order)"
+                          />
+                          @if (order.squadRef || order.squadCheckoutUrl) {
+                            <p-button
+                              label="I’ve paid — verify"
+                              severity="secondary"
+                              [outlined]="true"
+                              styleClass="order-verify"
+                              [loading]="busyId === order.documentId"
+                              (onClick)="verify(order)"
+                            />
                           }
                         </div>
-                        <div class="min-w-0">
-                          <strong class="block truncate">{{ line.name }}</strong>
-                          <small class="muted">Qty {{ line.quantity }}</small>
-                        </div>
-                        <b class="tabular-nums">₦{{ line.lineTotal | number }}</b>
-                      </div>
-                    }
-                  </div>
-                }
-
-                @if (order.status !== 'cancelled') {
-                  <ol class="order-progress" aria-label="Pickup progress">
-                    @for (step of progressSteps(order); track step.id) {
-                      <li [class.done]="step.state === 'done'" [class.on]="step.state === 'on'">
-                        {{ step.label }}
-                      </li>
-                    }
-                  </ol>
-                }
-
-                @if (rated.has(order.documentId)) {
-                  <p class="empty">You rated this stall. Thanks.</p>
-                } @else if (canRate(order)) {
-                  <div class="rate-box">
-                    <p class="m-0 text-[13px] font-extrabold text-oja-ink">Rate this stall</p>
-                    <div class="flex gap-1" role="group" [attr.aria-label]="'Rate ' + (order.shop?.name || 'stall')">
-                      @for (n of [1, 2, 3, 4, 5]; track n) {
-                        <p-button
-                          [label]="'★'"
-                          [text]="true"
-                          [severity]="(rateStars[order.documentId] || 0) >= n ? 'warn' : 'secondary'"
-                          (onClick)="setStars(order.documentId, n)"
-                        />
                       }
+
+                      <div class="order-panel">
+                        <h3>Line items</h3>
+                        <div class="order-lines">
+                          @if (order.items?.length) {
+                            @for (line of order.items; track line.documentId) {
+                              <div class="order-line">
+                                @if (lineThumb(line); as src) {
+                                  <img [src]="src" [alt]="line.name" />
+                                } @else {
+                                  <span class="order-line__initial">{{
+                                    (line.name || '?').trim().slice(0, 1).toUpperCase()
+                                  }}</span>
+                                }
+                                <span>{{ line.name }} × {{ line.quantity }}</span>
+                                <b>₦{{ line.lineTotal | number }}</b>
+                              </div>
+                            }
+                          } @else {
+                            <div class="order-line">
+                              <span>{{ itemLabel(order) }}</span>
+                              <b>₦{{ order.amount | number }}</b>
+                            </div>
+                          }
+                          @if (buyerFee(order) > 0) {
+                            <div class="order-line">
+                              <span></span>
+                              <span>Checkout fee</span>
+                              <b>₦{{ buyerFee(order) | number }}</b>
+                            </div>
+                          }
+                        </div>
+
+                        @if (order.status !== 'cancelled') {
+                          <h3 class="pickup-title">Pickup</h3>
+                          <ol class="pickup-track" aria-label="Pickup progress">
+                            @for (step of progressSteps(order); track step.id) {
+                              <li [class.on]="step.state === 'on'" [class.done]="step.state === 'done'">
+                                <i aria-hidden="true"></i>
+                                <span>{{ step.label }}</span>
+                              </li>
+                            }
+                          </ol>
+                        }
+
+                        @if (rated.has(order.documentId)) {
+                          <p class="detail-note">You rated this stall. Thanks.</p>
+                        } @else if (canRate(order)) {
+                          <div class="rate-box">
+                            <p class="rate-title">Rate this stall</p>
+                            <div class="rate-stars" role="group">
+                              @for (n of [1, 2, 3, 4, 5]; track n) {
+                                <button
+                                  type="button"
+                                  class="rate-star"
+                                  [class.on]="(rateStars[order.documentId] || 0) >= n"
+                                  (click)="setStars(order.documentId, n)"
+                                >
+                                  ★
+                                </button>
+                              }
+                            </div>
+                            <textarea
+                              rows="2"
+                              [ngModel]="rateComment[order.documentId] || ''"
+                              (ngModelChange)="rateComment[order.documentId] = $event"
+                              [name]="'rate' + order.documentId"
+                              placeholder="How was pickup / the item?"
+                            ></textarea>
+                            <p-button
+                              label="Submit rating"
+                              size="small"
+                              styleClass="order-rate"
+                              [loading]="busyId === order.documentId"
+                              (onClick)="rate(order)"
+                            />
+                          </div>
+                        } @else if (order.status === 'paid') {
+                          <p class="detail-note">Paid — wait for the stall to mark Ready, then collect.</p>
+                        }
+                      </div>
                     </div>
-                    <textarea
-                      pTextarea
-                      class="w-full"
-                      rows="2"
-                      [ngModel]="rateComment[order.documentId] || ''"
-                      (ngModelChange)="rateComment[order.documentId] = $event"
-                      [name]="'rate' + order.documentId"
-                      placeholder="How was pickup / the item?"
-                    ></textarea>
-                    <p-button
-                      label="Submit rating"
-                      icon="pi pi-star"
-                      size="small"
-                      [loading]="busyId === order.documentId"
-                      [disabled]="busyId === order.documentId"
-                      (onClick)="rate(order)"
-                    />
                   </div>
-                } @else if (order.status === 'paid') {
-                  <p class="empty">Paid — wait for the stall to mark Ready, then collect.</p>
                 }
-              </div>
-            </td>
-          </tr>
-        </ng-template>
+              </article>
+            }
+          }
+        </section>
 
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td colspan="8" class="empty">No orders match these filters.</td>
-          </tr>
-        </ng-template>
-      </p-table>
-    </p-card>
-  }
-
-  <p-card styleClass="board feedback-board">
-    <ng-template pTemplate="header">
-      <div class="board-head">
-        <div>
-          <h2>Feedback</h2>
-          <p>Bugs, ideas, or praise — Fola logs it for the team</p>
+        <div class="orders-trust" aria-label="How Oja works">
+          <span>One order / stall<em>Multi-stall cart splits cleanly</em></span>
+          <span>Squad escrow<em>Pay releases after collect</em></span>
+          <span>Live pickup<em>Status updates as the stall works</em></span>
         </div>
-      </div>
-    </ng-template>
-    <textarea
-      pTextarea
-      rows="2"
-      class="w-full"
-      [(ngModel)]="feedback"
-      name="feedback"
-      placeholder="e.g. Pay button failed · or · Pickup was super fast"
-    ></textarea>
-    <div class="mt-2">
-      <p-button
-        label="Send feedback"
-        icon="pi pi-send"
-        size="small"
-        [loading]="feedbackBusy"
-        [disabled]="feedbackBusy"
-        (onClick)="sendFeedback()"
-      />
-    </div>
-  </p-card>
-</main>
+      }
 
-<app-site-footer />
+      <section class="orders-feedback" aria-label="Feedback for Fola">
+        <h2>Tell Fola</h2>
+        <p>Bugs, ideas, or praise — Fola logs it for the team. Keep it short and specific.</p>
+        <textarea
+          rows="3"
+          [(ngModel)]="feedback"
+          name="feedback"
+          placeholder="Pickup felt slow at Gate 2…"
+        ></textarea>
+        <p-button
+          label="Send feedback"
+          styleClass="feedback-send"
+          [loading]="feedbackBusy"
+          (onClick)="sendFeedback()"
+        />
+      </section>
+    </div>
+  </main>
+
+  <app-site-footer />
+</div>
