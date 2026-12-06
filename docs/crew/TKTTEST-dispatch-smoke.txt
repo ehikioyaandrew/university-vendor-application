@@ -1,0 +1,3 @@
+TKTTEST — Remi dispatch smoke
+
+Owner-approved smoke ticket. No product behavior change. This note exists so the crew webhook can open a reviewable pull request and stop.
