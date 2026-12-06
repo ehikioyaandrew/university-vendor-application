@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { emitAdminPulse } from '../realtime/socket';
 import { runAiJob } from './run';
 import type { JobResult } from './support';
 
@@ -8,6 +9,12 @@ function jobCode() {
 
 function ticketCode() {
   return `TKT${Date.now().toString(36).toUpperCase().slice(-6)}`;
+}
+
+function developerAssignee(area: string) {
+  if (area === 'backend') return 'segun' as const;
+  if (area === 'both') return 'remi' as const;
+  return 'remi' as const;
 }
 
 export async function logAiJob(
@@ -48,31 +55,42 @@ export async function createTicketFromResult(
     reporterRole?: string;
     shopId?: string;
     status?: string;
+    fallbackBody?: string;
   },
 ) {
   const out = result.output || {};
-  const body = String(out.body || '');
-  if (!body) return null;
+  const body = String(out.body || meta.fallbackBody || '').trim();
+  if (!body) {
+    strapi.log.warn('createTicketFromResult skipped: empty body');
+    return null;
+  }
   const assigned = String(out.assignedAgent || 'tomi');
-  return strapi.documents('api::support-ticket.support-ticket').create({
-    data: {
-      code: ticketCode(),
-      title: String(out.title || result.title || 'Campus ticket'),
-      body,
-      audience: (out.audience as any) || 'unknown',
-      category: (out.category as any) || 'other',
-      area: (out.area as any) || 'other',
-      priority: (out.priority as any) || 'medium',
-      status: (meta.status as any) || 'triaged',
-      assignedAgent: (['fola', 'tomi', 'remi', 'segun', 'pawpaw', 'none'].includes(assigned)
-        ? assigned
-        : 'tomi') as any,
-      proposedFix: out.proposedFix as any,
-      reporterName: meta.reporterName || '',
-      reporterRole: meta.reporterRole || '',
-      ...(meta.shopId ? { shop: meta.shopId } : {}),
-    },
-  });
+  const category = String(out.category || 'other');
+  const area = String(out.area || 'frontend');
+  try {
+    return await strapi.documents('api::support-ticket.support-ticket').create({
+      data: {
+        code: ticketCode(),
+        title: String(out.title || result.title || 'Campus ticket').slice(0, 120),
+        body,
+        audience: (out.audience as any) || 'unknown',
+        category: (category as any) || 'other',
+        area: (area as any) || 'frontend',
+        priority: (out.priority as any) || 'medium',
+        status: (meta.status as any) || 'awaiting_approval',
+        assignedAgent: (['fola', 'tomi', 'remi', 'segun', 'pawpaw', 'none'].includes(assigned)
+          ? assigned
+          : 'remi') as any,
+        proposedFix: out.proposedFix as any,
+        reporterName: meta.reporterName || '',
+        reporterRole: meta.reporterRole || '',
+        ...(meta.shopId ? { shop: meta.shopId } : {}),
+      },
+    });
+  } catch (err) {
+    strapi.log.error(`createTicketFromResult failed: ${(err as Error)?.message || err}`);
+    throw err;
+  }
 }
 
 /** Full automatic feedback pipeline: Fola → Tomi → Remi/Segun when needed. */
@@ -117,7 +135,9 @@ export async function autoHandleFeedback(
       reporterRole: input.reporterRole,
       shopId: input.shopId,
       status: 'done',
+      fallbackBody: message,
     });
+    emitAdminPulse('ticket:praise');
     return {
       kind: 'praise' as const,
       triage,
@@ -127,81 +147,57 @@ export async function autoHandleFeedback(
   }
 
   const ticketPlan = await runAiJob(strapi, { jobType: 'open_ticket', message });
-  // Keep Fola's category if Tomi re-classified weakly
+  // Keep Fola's category if Tomi re-classified weakly. Always keep the raw message as body.
+  const area = String(triage.output?.area || ticketPlan.output?.area || 'frontend');
+  const assignee = developerAssignee(area);
   ticketPlan.output = {
     ...ticketPlan.output,
-    category: triage.output?.category || ticketPlan.output?.category,
-    priority: triage.output?.priority || ticketPlan.output?.priority,
-    audience: triage.output?.audience || ticketPlan.output?.audience,
-    area: triage.output?.area || ticketPlan.output?.area,
-    title: triage.output?.title || ticketPlan.output?.title,
+    category: triage.output?.category || ticketPlan.output?.category || 'improvement',
+    priority: triage.output?.priority || ticketPlan.output?.priority || 'medium',
+    audience: triage.output?.audience || ticketPlan.output?.audience || 'unknown',
+    area,
+    title: String(triage.output?.title || ticketPlan.output?.title || message).slice(0, 72),
     body: message,
+    assignedAgent: assignee,
+    alsoAssign: area === 'both' ? 'segun' : null,
+    requiresOwnerApproval: true,
   };
 
-  await logAiJob(strapi, {
-    jobType: 'open_ticket',
-    result: ticketPlan,
-    message,
-    channel: input.channel || 'system',
-    shopId: input.shopId,
-  });
-
-  let status = 'triaged';
-  let proposal: JobResult | null = null;
-
-  if (category === 'bug') {
-    const area = String(ticketPlan.output?.area || 'frontend');
-    const jobType = area === 'backend' ? 'propose_backend_fix' : 'propose_frontend_fix';
-    proposal = await runAiJob(strapi, { jobType, message });
-    status = 'awaiting_approval';
-    ticketPlan.output = {
-      ...ticketPlan.output,
-      assignedAgent: proposal.agentId,
-      proposedFix: proposal.output,
-    };
-  } else if (category === 'improvement' || category === 'idea' || category === 'ux') {
-    status = 'triaged';
-    ticketPlan.output = {
-      ...ticketPlan.output,
-      assignedAgent: 'tomi',
-    };
-  }
-
+  // Every non-praise item is a developer ticket. Owner must approve before Remi/Segun work.
   const ticket = await createTicketFromResult(strapi, ticketPlan, {
     reporterName: input.reporterName,
     reporterRole: input.reporterRole,
     shopId: input.shopId,
-    status,
+    status: 'awaiting_approval',
+    fallbackBody: message,
   });
 
-  if (proposal && ticket?.documentId) {
-    await strapi.documents('api::support-ticket.support-ticket').update({
-      documentId: ticket.documentId,
-      data: {
-        status: 'awaiting_approval',
-        assignedAgent: proposal.agentId as any,
-        proposedFix: proposal.output as any,
-      },
-    });
-    await logAiJob(strapi, {
-      jobType: proposal.agentId === 'segun' ? 'propose_backend_fix' : 'propose_frontend_fix',
-      result: proposal,
-      message,
-      channel: input.channel || 'system',
-      shopId: input.shopId,
-      ticketId: ticket.documentId,
-    });
+  if (!ticket?.documentId) {
+    throw new Error('Could not create the support ticket — try again.');
   }
 
+  await logAiJob(strapi, {
+    jobType: 'open_ticket',
+    result: {
+      ...ticketPlan,
+      summary: `Ticket ${ticket.code} opened for ${assignee} — awaiting owner approval.`,
+    },
+    message,
+    channel: input.channel || 'system',
+    shopId: input.shopId,
+    ticketId: ticket.documentId,
+  });
+
+  emitAdminPulse('ticket:awaiting');
+
+  const who = assignee === 'segun' ? 'Segun' : area === 'both' ? 'Remi + Segun' : 'Remi';
+  const kindLabel = category === 'bug' ? 'bug' : 'improvement';
   return {
     kind: category === 'bug' ? ('bug' as const) : ('improvement' as const),
     triage,
     ticket,
-    proposal,
-    summary:
-      category === 'bug'
-        ? `Fola + Tomi logged a bug. ${proposal?.agentId === 'segun' ? 'Segun' : 'Remi'} proposed a fix — approve, then they local-build and open a PR (merge deploys staging).`
-        : `Fola + Tomi logged an improvement ticket (${category}). No auto-fix — review when ready.`,
+    proposal: null,
+    summary: `Fola + Tomi opened ${ticket.code} (${kindLabel}) for ${who}. Awaiting your approval — staff do not work until you approve.`,
   };
 }
 

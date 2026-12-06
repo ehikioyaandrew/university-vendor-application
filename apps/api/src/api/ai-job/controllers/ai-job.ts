@@ -142,11 +142,11 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
     });
     const awaiting = tickets.filter((row) => row.status === 'awaiting_approval');
     const praise = tickets.filter((row) => row.category === 'praise');
+    // Approved improvements still open (staff working / PR pending).
     const improvements = tickets.filter(
       (row) =>
         (row.category === 'improvement' || row.category === 'idea' || row.category === 'ux') &&
-        row.status !== 'done' &&
-        row.status !== 'rejected',
+        row.status === 'approved',
     );
     ctx.body = {
       data: {
@@ -268,23 +268,33 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
     const audienceHint = roleType === 'customer' ? 'student' : 'vendor';
     const shop = roleType === 'customer' ? null : await ownedShop(strapi, user);
 
-    const handled = await autoHandleFeedback(strapi, {
-      message,
-      audienceHint,
-      reporterName: full?.displayName || full?.username || 'User',
-      reporterRole: audienceHint,
-      shopId: shop?.documentId,
-      channel: audienceHint === 'student' ? 'buyer' : 'seller',
-    });
+    try {
+      const handled = await autoHandleFeedback(strapi, {
+        message,
+        audienceHint,
+        reporterName: full?.displayName || full?.username || 'User',
+        reporterRole: audienceHint,
+        shopId: shop?.documentId,
+        channel: audienceHint === 'student' ? 'buyer' : 'seller',
+      });
 
-    ctx.body = {
-      data: {
-        ok: true,
-        kind: handled.kind,
-        ticket: handled.ticket,
-        summary: handled.summary,
-      },
-    };
+      if (handled.kind !== 'praise' && !handled.ticket?.documentId) {
+        return ctx.badRequest('Feedback was classified but no ticket was created. Try again.');
+      }
+
+      emitAdminPulse('ticket:awaiting');
+      ctx.body = {
+        data: {
+          ok: true,
+          kind: handled.kind,
+          ticket: handled.ticket,
+          summary: handled.summary,
+        },
+      };
+    } catch (err) {
+      strapi.log.error(`submitFeedback failed: ${(err as Error)?.message || err}`);
+      return ctx.badRequest((err as Error)?.message || 'Could not log that feedback as a ticket.');
+    }
   },
 
   async decideTicket(ctx) {
@@ -319,9 +329,9 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
         input: `${decision}: ${ticket.title}`,
         summary: `Pawpaw recorded your ${decision} on ${ticket.code}. ${
           decision === 'approve'
-            ? 'Remi/Segun build locally, open a PR; merge to main deploys staging.'
+            ? 'Cleared for Remi/Segun — they may local-build and open a PR now; merge to main deploys staging.'
             : decision === 'reject'
-              ? 'Proposal rejected.'
+              ? 'Ticket rejected — staff must not work it.'
               : 'Ticket closed.'
         }`,
         channel: 'admin',
