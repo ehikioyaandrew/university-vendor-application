@@ -55,14 +55,15 @@ export function classifyFeedback(message: string, audienceHint?: string) {
   // Map soft UX to improvement for routing (still keep ux label when clearly UI-only wording without "improve")
   if (category === 'ux' && /confus|hard to|slow|unclear/.test(t)) category = 'improvement';
 
-  let area: TicketArea = 'other';
+  let area: TicketArea = 'frontend';
   if (category === 'praise') area = 'product';
   else if (/api|strapi|backend|server|database|endpoint|500|401/.test(t)) area = 'backend';
   else if (/angular|ui|page|button|css|frontend|screen|mobile|layout/.test(t)) area = 'frontend';
   else if (category === 'bug' && /pay|order|stock|login|auth|cart|checkout/.test(t)) area = 'both';
-  else if (category === 'bug') area = 'frontend';
-  else if (category === 'improvement' || category === 'idea') area = 'product';
   else if (category === 'payment' || category === 'stall') area = 'both';
+  else if (category === 'bug' || category === 'improvement' || category === 'idea' || category === 'ux') {
+    area = 'frontend';
+  }
 
   let priority: TicketPriority = 'medium';
   if (category === 'praise') priority = 'low';
