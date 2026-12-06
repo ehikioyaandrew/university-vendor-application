@@ -145,7 +145,9 @@
                     </span>
                     <span class="order-row__chips">
                       <span class="chip pay">{{ statusLabel(order) }}</span>
-                      <span class="chip ful">{{ fulfillmentLabel(order) }}</span>
+                      @if (showFulfillmentChip(order)) {
+                        <span class="chip ful">{{ fulfillmentLabel(order) }}</span>
+                      }
                     </span>
                   </button>
 
@@ -168,9 +170,9 @@
                 </div>
 
                 @if (isExpanded(order)) {
-                  <div class="order-expand">
-                    <div class="order-expand__grid">
-                      @if (order.status === 'owed') {
+                  <div class="order-expand" [class.order-expand--paid]="order.status !== 'owed'">
+                    @if (order.status === 'owed') {
+                      <div class="order-expand__grid">
                         <div class="order-panel">
                           <h3>Pay with Squad</h3>
                           <p>
@@ -205,41 +207,36 @@
                             />
                           }
                         </div>
-                      }
-
-                      <div class="order-panel">
-                        <h3>Line items</h3>
-                        <div class="order-lines">
-                          @if (order.items?.length) {
-                            @for (line of order.items; track line.documentId) {
-                              <div class="order-line">
-                                @if (lineThumb(line); as src) {
-                                  <img [src]="src" [alt]="line.name" />
-                                } @else {
-                                  <span class="order-line__initial">{{
-                                    (line.name || '?').trim().slice(0, 1).toUpperCase()
-                                  }}</span>
-                                }
-                                <span>{{ line.name }} × {{ line.quantity }}</span>
-                                <b>₦{{ line.lineTotal | number }}</b>
+                        <div class="order-panel">
+                          <h3>Line items</h3>
+                          <div class="order-lines">
+                            @if (order.items?.length) {
+                              @for (line of order.items; track line.documentId) {
+                                <div class="order-line">
+                                  @if (lineThumb(line); as src) {
+                                    <img [src]="src" [alt]="line.name" />
+                                  } @else {
+                                    <span class="order-line__initial">{{
+                                      (line.name || '?').trim().slice(0, 1).toUpperCase()
+                                    }}</span>
+                                  }
+                                  <span>{{ line.name }} × {{ line.quantity }}</span>
+                                  <b>₦{{ line.lineTotal | number }}</b>
+                                </div>
+                              }
+                            } @else {
+                              <div class="order-line order-line--bare">
+                                <span>{{ itemLabel(order) }}</span>
+                                <b>₦{{ order.amount | number }}</b>
                               </div>
                             }
-                          } @else {
-                            <div class="order-line">
-                              <span>{{ itemLabel(order) }}</span>
-                              <b>₦{{ order.amount | number }}</b>
-                            </div>
-                          }
-                          @if (buyerFee(order) > 0) {
-                            <div class="order-line">
-                              <span></span>
-                              <span>Checkout fee</span>
-                              <b>₦{{ buyerFee(order) | number }}</b>
-                            </div>
-                          }
-                        </div>
-
-                        @if (order.status !== 'cancelled') {
+                            @if (buyerFee(order) > 0) {
+                              <div class="order-line order-line--bare">
+                                <span>Checkout fee</span>
+                                <b>₦{{ buyerFee(order) | number }}</b>
+                              </div>
+                            }
+                          </div>
                           <h3 class="pickup-title">Pickup</h3>
                           <ol class="pickup-track" aria-label="Pickup progress">
                             @for (step of progressSteps(order); track step.id) {
@@ -249,6 +246,40 @@
                               </li>
                             }
                           </ol>
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="order-panel order-panel--soft">
+                        @if (order.status !== 'cancelled') {
+                          <h3>Pickup</h3>
+                          <ol class="pickup-track" aria-label="Pickup progress">
+                            @for (step of progressSteps(order); track step.id) {
+                              <li [class.on]="step.state === 'on'" [class.done]="step.state === 'done'">
+                                <i aria-hidden="true"></i>
+                                <span>{{ step.label }}</span>
+                              </li>
+                            }
+                          </ol>
+                          @if (pickupHint(order); as hint) {
+                            <p class="detail-note">{{ hint }}</p>
+                          }
+                        }
+
+                        @if ((order.items?.length || 0) > 1 || buyerFee(order) > 0) {
+                          <div class="order-lines order-lines--quiet">
+                            @for (line of order.items || []; track line.documentId) {
+                              <div class="order-line order-line--bare">
+                                <span>{{ line.name }} × {{ line.quantity }}</span>
+                                <b>₦{{ line.lineTotal | number }}</b>
+                              </div>
+                            }
+                            @if (buyerFee(order) > 0) {
+                              <div class="order-line order-line--bare">
+                                <span>Checkout fee</span>
+                                <b>₦{{ buyerFee(order) | number }}</b>
+                              </div>
+                            }
+                          </div>
                         }
 
                         @if (rated.has(order.documentId)) {
@@ -283,11 +314,9 @@
                               (onClick)="rate(order)"
                             />
                           </div>
-                        } @else if (order.status === 'paid') {
-                          <p class="detail-note">Paid — wait for the stall to mark Ready, then collect.</p>
                         }
                       </div>
-                    </div>
+                    }
                   </div>
                 }
               </article>

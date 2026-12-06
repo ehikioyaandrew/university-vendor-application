@@ -173,6 +173,37 @@ async function buyerAvatarId(strapi: any, userId: number | string) {
   return avatar.id || null;
 }
 
+/** Squad return URL must identify which stall order was just paid (multi-shop cart). */
+function withPaidCallback(base: string, orderDocumentId: string) {
+  const trimmed = String(base || '').trim();
+  if (!trimmed) return undefined;
+  try {
+    const url = new URL(trimmed);
+    url.searchParams.set('paid', orderDocumentId);
+    return url.toString();
+  } catch {
+    const join = trimmed.includes('?') ? '&' : '?';
+    return `${trimmed}${join}paid=${encodeURIComponent(orderDocumentId)}`;
+  }
+}
+
+/** Documents API sometimes drops the user relation — pin customer by numeric id. */
+async function ensureOrderCustomer(strapi: Core.Strapi, orderDocumentId: string, userId: number) {
+  const row = await strapi.documents('api::order.order').findOne({
+    documentId: orderDocumentId,
+    populate: { customer: true },
+  });
+  if (row?.customer?.id === userId) return;
+  try {
+    await strapi.db.query('api::order.order').update({
+      where: { documentId: orderDocumentId },
+      data: { customer: userId },
+    });
+  } catch (err) {
+    strapi.log.warn(`Could not pin customer on ${orderDocumentId}: ${(err as Error)?.message || err}`);
+  }
+}
+
 export default factories.createCoreController('api::order.order', ({ strapi }) => ({
   async create(ctx) {
     const user = ctx.state.user;
@@ -395,7 +426,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
             note,
             shop: shopId,
             product: lines[0].productId,
-            customer: user.documentId,
+            customer: user.documentId || user.id,
             ...(pay === 'squad' && squadEmail ? { buyerEmail: squadEmail } : {}),
             ...(avatarId ? { buyerAvatar: avatarId } : {}),
             ...(body.address ? { address: body.address } : {}),
@@ -418,6 +449,8 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         orderDocumentId = order.documentId;
         orderCodeLabel = order.code || 'new';
       }
+
+      await ensureOrderCustomer(strapi, orderDocumentId, user.id);
 
       // Buy now / direct place must clear matching cart lines so checkout can't double-order.
       await removeOrderedFromCart(
@@ -703,7 +736,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
               note,
               shop: shopId,
               product: lines[0].productId,
-              customer: user.documentId,
+              customer: user.documentId || user.id,
               ...(pay === 'squad' && squadEmail ? { buyerEmail: squadEmail } : {}),
               ...(avatarId ? { buyerAvatar: avatarId } : {}),
               ...(body.address ? { address: body.address } : {}),
@@ -726,6 +759,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           orderDocumentId = order.documentId;
           orderCodeLabel = order.code || 'new';
         }
+
+        // Guarantee buyer link — history filters by customer.id.
+        await ensureOrderCustomer(strapi, orderDocumentId, user.id);
 
         await notifyShop(strapi, {
           shopId,
@@ -761,9 +797,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
                 : Math.round(itemTotal * (Number(ops?.ojaFeePercent ?? 8) / 100));
             const chargeAmount = itemTotal + (feePaidBy === 'buyer' ? buyerFee : 0);
             const ref = `OJA${orderDocumentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 18)}${Date.now().toString().slice(-6)}`;
-            const callbackUrl =
-              String(body.callbackUrl || '').trim() ||
-              undefined;
+            const callbackUrl = withPaidCallback(String(body.callbackUrl || '').trim(), orderDocumentId);
             const started = await initiatePayment(strapi, {
               email: squadEmail,
               amountNaira: chargeAmount,
@@ -794,13 +828,15 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
               },
               populate: orderPopulate,
             });
-            payments.push({
-              orderId: orderDocumentId,
-              checkoutUrl,
-              transactionRef: ref,
-              checkoutFee: feePaidBy === 'buyer' ? buyerFee : 0,
-              chargeTotal: chargeAmount,
-            });
+            if (checkoutUrl) {
+              payments.push({
+                orderId: orderDocumentId,
+                checkoutUrl,
+                transactionRef: ref,
+                checkoutFee: feePaidBy === 'buyer' ? buyerFee : 0,
+                chargeTotal: chargeAmount,
+              });
+            }
           } catch (err: any) {
             strapi.log.warn(`Squad start failed for ${orderDocumentId}: ${err?.message || err}`);
           }
@@ -838,6 +874,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       filters: { customer: { id: user.id } },
       populate: orderPopulate,
       sort: 'createdAt:desc',
+      limit: 500,
     });
     ctx.body = { data: orders };
   },
@@ -997,7 +1034,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     if (!email || email.endsWith('@oja.local')) {
       return ctx.badRequest('Enter a real email for the Squad receipt');
     }
-    const callbackUrl = String(body.callbackUrl || '').trim() || undefined;
+    const callbackUrl = withPaidCallback(String(body.callbackUrl || '').trim(), order.documentId);
     const ref = `OJA${order.documentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 18)}${Date.now().toString().slice(-6)}`;
     try {
       const ops = await getOps(strapi);

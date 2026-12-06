@@ -133,15 +133,25 @@ export class CartComponent {
         next: (response) => {
           this.busy = false;
           this.cart = { items: [], subtotal: 0, count: 0, checkoutFee: 0, total: 0 };
-          const orders = response.data || [];
-          const payments = response.meta?.payments || [];
-          if (pay === 'squad') {
-            const firstUrl = payments.map((p) => p.checkoutUrl).find(Boolean) || orders[0]?.squadCheckoutUrl;
-            if (firstUrl) window.open(firstUrl, '_blank', 'noopener');
+          const orders = (response.data || []).filter(Boolean);
+          const payments = (response.meta?.payments || []).filter((p) => p?.checkoutUrl && p?.orderId);
+          if (pay === 'squad' && payments.length) {
+            try {
+              sessionStorage.setItem('oja.pendingSquad', JSON.stringify(payments));
+            } catch {
+              /* ignore */
+            }
             this.notify.ok(
-              payments.length
-                ? `Opened Squad for ${payments.length} stall order(s). Pay there, then track pickup on My orders.`
-                : `${orders.length} order(s) ready — finish Squad from My orders if the window did not open.`,
+              payments.length > 1
+                ? `Paying ${payments.length} stalls with Squad — one checkout per shop.`
+                : 'Opening Squad — you’ll return here after paying.',
+            );
+            window.location.assign(payments[0].checkoutUrl);
+            return;
+          }
+          if (pay === 'squad') {
+            this.notify.ok(
+              `${orders.length} order(s) ready — finish Squad from My orders.`,
             );
           } else {
             this.notify.ok(
@@ -149,7 +159,10 @@ export class CartComponent {
             );
           }
           const payId = orders[0]?.documentId;
-          void this.router.navigate(['/orders'], payId ? { queryParams: { pay: payId } } : {});
+          void this.router.navigate(['/orders'], {
+            queryParams: payId ? { pay: payId } : {},
+            state: { freshOrders: orders },
+          });
         },
         error: (err) => {
           this.busy = false;

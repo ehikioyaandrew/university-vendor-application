@@ -13,11 +13,19 @@ import { NotifyService } from '../../core/notify.service';
 import { Order, OrderItem, Product } from '../../core/models';
 import { RealtimeService } from '../../core/realtime.service';
 import { SessionService } from '../../core/session.service';
-import { ThemeService } from '../../core/theme.service';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
 
 type VendorOption = { label: string; value: string };
+type PendingSquadPay = {
+  orderId: string;
+  checkoutUrl: string;
+  transactionRef?: string;
+  checkoutFee?: number;
+  chargeTotal?: number;
+};
+
+const PENDING_SQUAD_KEY = 'oja.pendingSquad';
 
 @Component({
   selector: 'app-buyer-orders',
@@ -42,7 +50,6 @@ export class BuyerOrdersComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly realtime = inject(RealtimeService);
   private readonly notify = inject(NotifyService);
-  private readonly theme = inject(ThemeService);
   orders: Order[] = [];
   email = '';
   needEmail = false;
@@ -59,18 +66,37 @@ export class BuyerOrdersComponent {
   feedback = '';
   feedbackBusy = false;
   private knownStatus = new Map<string, string>();
+  private verifyingReturn = false;
 
   constructor() {
-    // Locked Orders A ships dark; header toggle can still switch after.
-    queueMicrotask(() => this.theme.set('dark'));
-    this.focusPayId = this.route.snapshot.queryParamMap.get('pay') || '';
+    const nav = this.router.getCurrentNavigation();
+    const fresh =
+      (nav?.extras?.state as { freshOrders?: Order[] } | undefined)?.freshOrders ||
+      (history.state as { freshOrders?: Order[] } | null)?.freshOrders;
+    if (fresh?.length) {
+      this.orders = fresh;
+      this.rememberStatuses(fresh);
+      this.hydrateThumbs(fresh);
+    }
+
+    this.focusPayId =
+      this.route.snapshot.queryParamMap.get('pay') ||
+      this.route.snapshot.queryParamMap.get('paid') ||
+      '';
     if (this.focusPayId) this.expandedRows = { [this.focusPayId]: true };
     this.email = this.rememberedEmail();
     this.reload(() => this.afterOrdersLoad());
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') this.reload();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     if (!this.session.token()) return;
     this.realtime.connect();
     const off = this.realtime.onOrderPulse((payload) => this.onSocketOrder(payload));
     inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('visibilitychange', onVisible);
       off();
       this.realtime.release();
     });
@@ -142,6 +168,41 @@ export class BuyerOrdersComponent {
     this.reload();
   }
 
+  private readPendingSquad(): PendingSquadPay[] {
+    try {
+      const raw = sessionStorage.getItem(PENDING_SQUAD_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as PendingSquadPay[];
+      return Array.isArray(parsed) ? parsed.filter((p) => p?.orderId && p?.checkoutUrl) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private writePendingSquad(rows: PendingSquadPay[]) {
+    if (!rows.length) {
+      sessionStorage.removeItem(PENDING_SQUAD_KEY);
+      return;
+    }
+    sessionStorage.setItem(PENDING_SQUAD_KEY, JSON.stringify(rows));
+  }
+
+  /** After one stall is paid, continue Squad for the next stall from the same cart checkout. */
+  private continuePendingSquad(justPaidId?: string) {
+    const pending = this.readPendingSquad().filter((p) => p.orderId !== justPaidId);
+    const next = pending.find((p) => {
+      const order = this.orders.find((o) => o.documentId === p.orderId);
+      return !order || order.status === 'owed';
+    });
+    const rest = pending.filter((p) => p.orderId !== next?.orderId);
+    this.writePendingSquad(next ? [next, ...rest] : rest);
+    if (!next?.checkoutUrl) return;
+    this.notify.info('Next stall payment — finishing Squad for the other shop.');
+    window.setTimeout(() => {
+      window.location.assign(next.checkoutUrl);
+    }, 600);
+  }
+
   private afterOrdersLoad() {
     if (!this.email) {
       const fromOrder = this.orders.map((o) => o.buyerEmail || '').find((v) => this.isRealEmail(v));
@@ -160,14 +221,45 @@ export class BuyerOrdersComponent {
         : undefined) ||
       (ref ? this.orders.find((o) => o.squadRef === ref && o.status === 'owed') : undefined);
 
-    if (target?.squadRef) {
-      this.verify(target, true);
+    if (paidId) {
+      this.focusPayId = paidId;
+      this.expandedRows = { ...this.expandedRows, [paidId]: true };
+    }
+
+    if (target?.squadRef && !this.verifyingReturn) {
+      this.verifyingReturn = true;
+      this.verify(target, true, (ok) => {
+        this.verifyingReturn = false;
+        if (ok) this.continuePendingSquad(target.documentId);
+      });
       void this.router.navigate([], {
         relativeTo: this.route,
         queryParams: {},
         replaceUrl: true,
       });
+      return;
     }
+
+    // Already paid via webhook before this page loaded — still chain next stall.
+    if (paidId) {
+      const paid = this.orders.find((o) => o.documentId === paidId);
+      if (paid && paid.status !== 'owed') {
+        this.continuePendingSquad(paidId);
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: {},
+          replaceUrl: true,
+        });
+        return;
+      }
+    }
+
+    // Drop finished / unknown pending Squad rows so we don't loop forever.
+    const stillDue = this.readPendingSquad().filter((p) => {
+      const order = this.orders.find((o) => o.documentId === p.orderId);
+      return order?.status === 'owed';
+    });
+    this.writePendingSquad(stillDue);
   }
 
   get filteredOrders() {
@@ -354,6 +446,7 @@ export class BuyerOrdersComponent {
             ? 'Sign in as a buyer to see My orders (seller Dash login cannot load this list yet).'
             : msg,
         );
+        done?.();
       },
     });
   }
@@ -364,10 +457,25 @@ export class BuyerOrdersComponent {
 
   statusLabel(order: Order) {
     if (order.status === 'owed') return 'Awaiting payment';
-    if (order.status === 'paid') return 'Paid';
-    if (order.status === 'collected') return 'Collected';
     if (order.status === 'cancelled') return 'Cancelled';
+    // Payment axis stays Paid once money cleared — pickup status is the other chip.
+    if (order.status === 'paid' || order.status === 'collected') return 'Paid';
     return order.status;
+  }
+
+  showFulfillmentChip(order: Order) {
+    const pay = this.statusLabel(order).toLowerCase();
+    const ful = this.fulfillmentLabel(order).toLowerCase();
+    return pay !== ful;
+  }
+
+  pickupHint(order: Order) {
+    const ful = order.fulfillmentStatus || 'placed';
+    if (order.status === 'cancelled' || ful === 'cancelled') return '';
+    if (ful === 'ready') return 'Ready for pickup — collect at the stall spot.';
+    if (ful === 'collected' || order.status === 'collected') return '';
+    if (order.status === 'paid') return 'Paid — stall is preparing. We’ll mark Ready when you can collect.';
+    return '';
   }
 
   statusSeverity(order: Order): 'warn' | 'success' | 'info' | 'danger' | 'secondary' {
@@ -486,7 +594,7 @@ export class BuyerOrdersComponent {
     });
   }
 
-  verify(order: Order, quiet = false) {
+  verify(order: Order, quiet = false, done?: (ok: boolean) => void) {
     const token = this.session.token();
     if (!token) return;
     this.busyId = order.documentId;
@@ -494,15 +602,17 @@ export class BuyerOrdersComponent {
       next: () => {
         this.busyId = '';
         this.notify.ok('Payment verified.');
-        this.reload();
+        this.reload(() => done?.(true));
       },
       error: (err) => {
         this.busyId = '';
         if (quiet) {
           this.notify.info('Payment not confirmed yet — tap I’ve paid — verify after Squad finishes.');
+          done?.(false);
           return;
         }
         this.notify.fail(err?.error?.error?.message || 'Verify failed.');
+        done?.(false);
       },
     });
   }
