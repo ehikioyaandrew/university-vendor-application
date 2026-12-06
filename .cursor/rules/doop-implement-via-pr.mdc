@@ -1,22 +1,25 @@
 ---
-description: Doop approve is not deploy — implement locked designs on a branch and open a PR for human merge
+description: Doop design lock → Remi/Segun staff implement → GitHub PR for owner merge
 alwaysApply: true
 ---
 
-# Doop → PR → merge
+# Doop → AI crew staff → PR → owner merge
 
-## What approve means
-- Doop `ready_for_dev` / "Pawpaw recorded your approve" **only locks the design**.
-- It does **not** change code, deploy, or open a PR by itself.
-- Implement **only when the human asks** (e.g. "Lock A and add it", "implement", "ship").
+## Intended product flow
+1. **Doop** designs (explorations A/B).
+2. **Staff review** the frames (correct if needed), then **lock** (`ready_for_dev`) — staff pick what is best.
+3. On lock / approve, **Remi** (frontend) and/or **Segun** (backend) implement — they know FE vs BE from the ticket/area.
+4. Staff open a **GitHub PR** for the human owner to review and merge.
+5. **No auto-deploy** from Doop approve. Merge (and existing deploy) is the ship gate.
 
-## How to implement
-1. Branch from `main` (never commit straight to `main` for Doop ships unless they explicitly say push to main).
-2. Port the locked frames into Angular/API.
-3. Commit on the branch, push, open a **PR** with summary + test plan.
-4. Stop. Human reviews and merges. No merge, no deploy assumption.
+## Roles
+- **Doop / design agents** — frames only; approve locks design, does not ship code.
+- **Remi** — Angular/UI implementation PRs for locked FE work.
+- **Segun** — Strapi/API implementation PRs for locked BE work.
+- **Pawpaw** — routes; does not bypass owner merge.
+- **Cursor chat agent** — if Remi/Segun cannot open the PR yet, implement on a branch + `gh pr create` the same way; never push straight to `main` for these ships.
 
 ## Do not
-- Auto-deploy or treat approve as a ship signal
-- Push Doop implementation commits to `main` without a PR when this flow is active
-- Implement unapproved / draft exploration frames unless asked
+- Treat Doop approve as live code or deploy
+- Skip the PR and push locked-design ships to `main`
+- Apply Remi/Segun proposals without an owner-merged PR
