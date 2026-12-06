@@ -1,0 +1,27 @@
+---
+description: Remi/Segun lock Doop, local-build, open PR; merge to main deploys staging
+alwaysApply: true
+---
+
+# Doop → Remi/Segun → local build → PR → merge deploy
+
+## Flow
+1. **Doop** designs; Remi (FE) / Segun (BE) review and **lock** (`ready_for_dev`) when best.
+2. Staff implement on a **branch from main** (never push straight to `main`).
+3. **Local build required before PR:**
+   - Remi / FE: `npm run crew:build:web`
+   - Segun / BE: `npm run crew:build:api`
+   - Both: `npm run crew:prepr`
+4. Open a **GitHub PR** for the human owner to review and merge.
+5. **Merge to `main`** triggers staging deploy (`deploy-staging.yml`) automatically. Doop approve alone does not deploy.
+
+## Roles
+- **Remi** — Angular/UI + Doop FE lock + web build + PR
+- **Segun** — Strapi/API + api build + PR
+- **Pawpaw** — routes; does not bypass owner merge
+- **Cursor** acting as Remi/Segun follows the same protocol
+
+## Do not
+- Skip local build
+- Push locked-design ships straight to `main`
+- Claim staging/live before the PR is merged

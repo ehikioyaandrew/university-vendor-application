@@ -319,7 +319,7 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
         input: `${decision}: ${ticket.title}`,
         summary: `Pawpaw recorded your ${decision} on ${ticket.code}. ${
           decision === 'approve'
-            ? 'Staff may implement when you ask — still no auto-deploy.'
+            ? 'Remi/Segun build locally, open a PR; merge to main deploys staging.'
             : decision === 'reject'
               ? 'Proposal rejected.'
               : 'Ticket closed.'
