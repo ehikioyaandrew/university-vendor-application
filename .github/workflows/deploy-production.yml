@@ -61,6 +61,14 @@ jobs:
           script: |
             set -euo pipefail
             APP_PATH="${{ secrets.EC2_APP_PATH_PRODUCTION }}"
+            # Strapi admin build needs more than ~1GB RAM — use swap + larger heap
+            if ! swapon --show | grep -q .; then
+              sudo dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+              sudo chmod 600 /swapfile
+              sudo mkswap /swapfile
+              sudo swapon /swapfile
+            fi
+            export NODE_OPTIONS=--max-old-space-size=2048
             cd "$APP_PATH"
             git fetch origin main
             git reset --hard origin/main
@@ -69,6 +77,19 @@ jobs:
             rm -rf node_modules
             npm ci
             node scripts/patch-s3-acl-default.cjs || true
+            # Free RAM during admin build (t2.micro-sized boxes OOM otherwise)
+            pm2 stop oja-api || true
             npm run build
             pm2 restart oja-api || pm2 restart all
             pm2 save
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              if curl -sf "http://127.0.0.1:1337/_health" >/dev/null 2>&1 || curl -sf "http://127.0.0.1:1337/admin" >/dev/null; then
+                echo "API health OK"
+                exit 0
+              fi
+              echo "Waiting for Strapi... ($i)"
+              sleep 5
+            done
+            echo "API health check failed"
+            pm2 logs oja-api --lines 40 --nostream || true
+            exit 1
