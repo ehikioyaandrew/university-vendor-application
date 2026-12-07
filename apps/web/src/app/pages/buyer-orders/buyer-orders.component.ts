@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
+import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -29,6 +30,7 @@ type VendorOption = { label: string; value: string };
     DatePipe,
     ButtonModule,
     DatePickerModule,
+    DialogModule,
     SelectModule,
   ],
   templateUrl: './buyer-orders.component.html',
@@ -56,6 +58,7 @@ export class BuyerOrdersComponent {
   rated = new Set<string>();
   feedback = '';
   feedbackBusy = false;
+  filterOpen = false;
   private knownStatus = new Map<string, string>();
   private verifyingReturn = false;
 
@@ -345,6 +348,10 @@ export class BuyerOrdersComponent {
 
   expandOrder(order: Order) {
     this.expandedRows = { ...this.expandedRows, [order.documentId]: true };
+  }
+
+  get filtersActive() {
+    return !!(this.dateFrom || this.dateTo || this.vendorId);
   }
 
   clearFilters() {
