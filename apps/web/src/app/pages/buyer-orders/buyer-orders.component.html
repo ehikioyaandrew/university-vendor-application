@@ -18,6 +18,23 @@
           </p>
         </div>
         <nav class="orders-links" aria-label="Quick links">
+          @if (orders.length) {
+            <button
+              type="button"
+              class="orders-config"
+              [class.orders-config--on]="filtersActive"
+              (click)="filterOpen = true"
+              aria-haspopup="dialog"
+              [attr.aria-expanded]="filterOpen"
+              aria-label="Order filters"
+              title="Filter orders"
+            >
+              <i class="pi pi-cog" aria-hidden="true"></i>
+              @if (filtersActive) {
+                <span class="orders-config__dot" aria-hidden="true"></span>
+              }
+            </button>
+          }
           <a routerLink="/cart" class="orders-link orders-link--ghost">Cart</a>
           <a routerLink="/market" class="orders-link orders-link--accent">Continue shopping</a>
         </nav>
@@ -47,47 +64,63 @@
           <a routerLink="/market" class="orders-empty__cta">Browse market</a>
         </div>
       } @else {
-        <div class="orders-filters" aria-label="Filter orders">
-          <label class="orders-field">
-            <span>From</span>
-            <p-datepicker
-              [(ngModel)]="dateFrom"
-              name="dateFrom"
-              dateFormat="dd M yy"
-              [showIcon]="true"
-              [showClear]="true"
-              placeholder="Any start"
-              styleClass="orders-datepicker"
-              inputStyleClass="orders-datepicker-input"
-            />
-          </label>
-          <label class="orders-field">
-            <span>To</span>
-            <p-datepicker
-              [(ngModel)]="dateTo"
-              name="dateTo"
-              dateFormat="dd M yy"
-              [showIcon]="true"
-              [showClear]="true"
-              placeholder="Any end"
-              styleClass="orders-datepicker"
-              inputStyleClass="orders-datepicker-input"
-            />
-          </label>
-          <label class="orders-field">
-            <span>Stall</span>
-            <p-select
-              [options]="vendorOptions"
-              [(ngModel)]="vendorId"
-              optionLabel="label"
-              optionValue="value"
-              placeholder="All stalls"
-              [showClear]="true"
-              styleClass="orders-select"
-            />
-          </label>
-          <button type="button" class="orders-clear" (click)="clearFilters()">Clear</button>
-        </div>
+        <p-dialog
+          header="Filter orders"
+          [(visible)]="filterOpen"
+          [modal]="true"
+          [draggable]="false"
+          [resizable]="false"
+          [style]="{ width: 'min(28rem, calc(100vw - 2rem))' }"
+          styleClass="orders-filter-dialog"
+        >
+          <div class="orders-filters" aria-label="Filter orders">
+            <label class="orders-field">
+              <span>From</span>
+              <p-datepicker
+                [(ngModel)]="dateFrom"
+                name="dateFrom"
+                dateFormat="dd M yy"
+                [showIcon]="true"
+                [showClear]="true"
+                placeholder="Any start"
+                styleClass="orders-datepicker"
+                inputStyleClass="orders-datepicker-input"
+                appendTo="body"
+              />
+            </label>
+            <label class="orders-field">
+              <span>To</span>
+              <p-datepicker
+                [(ngModel)]="dateTo"
+                name="dateTo"
+                dateFormat="dd M yy"
+                [showIcon]="true"
+                [showClear]="true"
+                placeholder="Any end"
+                styleClass="orders-datepicker"
+                inputStyleClass="orders-datepicker-input"
+                appendTo="body"
+              />
+            </label>
+            <label class="orders-field">
+              <span>Stall</span>
+              <p-select
+                [options]="vendorOptions"
+                [(ngModel)]="vendorId"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="All stalls"
+                [showClear]="true"
+                styleClass="orders-select"
+                appendTo="body"
+              />
+            </label>
+            <div class="orders-filter-actions">
+              <button type="button" class="orders-clear" (click)="clearFilters()">Clear</button>
+              <button type="button" class="orders-link orders-link--accent" (click)="filterOpen = false">Done</button>
+            </div>
+          </div>
+        </p-dialog>
 
         <div class="orders-stats">
           <article class="spend-stat">

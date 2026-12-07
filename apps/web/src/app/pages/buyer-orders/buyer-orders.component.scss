@@ -135,15 +135,43 @@
   font-weight: 800;
 }
 
-.orders-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.625rem;
-  align-items: end;
-  margin-bottom: 1rem;
-  padding: 0.875rem;
+.orders-config {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
   border: 1px solid var(--line);
-  background: var(--surface-solid);
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.orders-config--on {
+  color: var(--orange-deep);
+  border-color: var(--orange);
+}
+
+.orders-config__dot {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+.orders-filters {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.orders-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 .orders-field {
