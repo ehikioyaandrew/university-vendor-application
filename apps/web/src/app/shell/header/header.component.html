@@ -24,6 +24,17 @@
         <i class="pi" [class.pi-sun]="theme.mode() === 'dark'" [class.pi-moon]="theme.mode() === 'light'"></i>
       </button>
 
+      <button
+        type="button"
+        class="site-header__icon"
+        [class.site-header__icon--on]="!!campusId"
+        (click)="campusOpen = true"
+        [attr.aria-label]="campusAria"
+        [attr.title]="campusName || 'Campus'"
+      >
+        <i class="pi pi-cog"></i>
+      </button>
+
       @if (session.token()) {
         <a routerLink="/cart" class="site-header__icon" aria-label="Cart" title="Cart">
           <i class="pi pi-shopping-cart"></i>
@@ -55,3 +66,40 @@
     <button type="submit" class="site-header__go">Go</button>
   </form>
 </header>
+
+<p-dialog
+  header="Campus"
+  [(visible)]="campusOpen"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(420px, 92vw)' }"
+>
+  <p class="campus-dialog__lead">Pick a campus. Stalls and items on the market follow this choice.</p>
+  <div class="campus-dialog__list" role="listbox" aria-label="Campus">
+    <button
+      type="button"
+      role="option"
+      class="campus-dialog__option"
+      [class.campus-dialog__option--on]="!campusId"
+      [attr.aria-selected]="!campusId"
+      (click)="setCampus('')"
+    >
+      <strong>Every campus</strong>
+      <span>All live stalls</span>
+    </button>
+    @for (campus of universities; track campus.documentId) {
+      <button
+        type="button"
+        role="option"
+        class="campus-dialog__option"
+        [class.campus-dialog__option--on]="campusId === campus.documentId"
+        [attr.aria-selected]="campusId === campus.documentId"
+        (click)="setCampus(campus.documentId)"
+      >
+        <strong>{{ campus.name }}</strong>
+        <span>{{ campus.location || 'Campus stalls' }}</span>
+      </button>
+    }
+  </div>
+</p-dialog>

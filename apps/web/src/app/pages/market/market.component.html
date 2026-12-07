@@ -36,44 +36,17 @@
           (selectedChange)="setCategory($event)"
         />
 
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-[10px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">Campus</span>
-          <button
-            type="button"
-            class="h-8 cursor-pointer rounded-full border px-3 text-[13px] font-extrabold transition"
-            [class]="
-              !universityId
-                ? 'border-transparent bg-oja text-white'
-                : 'border-[color:var(--line)] bg-[color:var(--surface-solid)] text-oja-ink hover:border-oja/35'
-            "
-            (click)="setCampus('')"
-          >
-            Every campus
-          </button>
-          @for (campus of universities; track campus.documentId) {
+        @if (query || categoryId || universityId) {
+          <div class="flex justify-end">
             <button
               type="button"
-              class="h-8 max-w-[12rem] cursor-pointer truncate rounded-full border px-3 text-[13px] font-extrabold transition"
-              [class]="
-                universityId === campus.documentId
-                  ? 'border-transparent bg-oja text-white'
-                  : 'border-[color:var(--line)] bg-[color:var(--surface-solid)] text-oja-ink hover:border-oja/35'
-              "
-              (click)="setCampus(campus.documentId)"
-            >
-              {{ campus.name }}
-            </button>
-          }
-          @if (query || categoryId || universityId) {
-            <button
-              type="button"
-              class="ml-auto cursor-pointer border-0 bg-transparent px-1 py-1 text-[13px] font-extrabold text-oja-deep underline-offset-2 hover:underline"
+              class="cursor-pointer border-0 bg-transparent px-1 py-1 text-[13px] font-extrabold text-oja-deep underline-offset-2 hover:underline"
               (click)="clearFilters()"
             >
-              Clear
+              Clear filters
             </button>
-          }
-        </div>
+          </div>
+        }
       </section>
 
       @if (liveStalls.length) {
