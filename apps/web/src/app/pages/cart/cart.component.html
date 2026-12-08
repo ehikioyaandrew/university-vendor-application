@@ -132,7 +132,7 @@
                 <div>
                   <span>
                     @if (preferredPay === 'paystack') {
-                      Oja + Paystack fees
+                      Campus fee (~{{ cart.campusFeePercent || 5 }}%)
                       @if ((cart.stallOrders || 1) > 1) {
                         ({{ cart.stallOrders }} stalls · one Paystack pay)
                       }
@@ -147,7 +147,8 @@
                 </div>
                 <p class="cart-fee-note">
                   @if (preferredPay === 'paystack') {
-                    You pay stall prices + Oja {{ cart.ojaFeePercent || 4 }}% + Paystack’s fee. Stalls keep the listed item total.
+                    ~{{ cart.campusFeePercent || 5 }}% total: Oja {{ cart.ojaFeePercent || 3.5 }}% + Paystack ~{{ cart.paystackSharePercent || 1.5 }}%.
+                    Stalls keep the listed item total.
                   } @else {
                     Campus fee so stalls keep listed prices. Scales with cart size to cover Squad’s cut.
                   }

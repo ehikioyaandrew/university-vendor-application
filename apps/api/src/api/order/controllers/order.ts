@@ -46,7 +46,7 @@ async function markOrderGatewayPaid(
 
   const ops = await getOps(strapi);
   const feePaidBy = existing?.feePaidBy === 'buyer' ? 'buyer' : 'seller';
-  const feePercent = Number(ops?.ojaFeePercent ?? 4);
+  const feePercent = Number(ops?.ojaFeePercent ?? 3.5);
   const platformFee =
     feePaidBy === 'buyer'
       ? Math.max(0, Number(existing?.platformFee ?? 0))
@@ -209,17 +209,20 @@ async function cartPayload(strapi: Core.Strapi, rows: any[]) {
       ojaFee += planPaystackBuyerCharge(shopTotal, ops).ojaFee;
     }
     const { chargeNaira, paystackFee } = grossUpForPaystack(subtotal + ojaFee);
+    const plan = planPaystackBuyerCharge(subtotal, ops);
     return {
       items,
       subtotal,
       count: items.length,
-      checkoutFee: ojaFee + paystackFee,
+      checkoutFee: chargeNaira - subtotal,
       ojaFee,
       paystackFee,
       total: chargeNaira,
       buyerFeeEnabled: true,
       feeModel: 'paystack_buyer',
-      ojaFeePercent: Number(ops?.ojaFeePercent ?? 4),
+      ojaFeePercent: plan.ojaFeePercent,
+      paystackSharePercent: plan.paystackSharePercent,
+      campusFeePercent: plan.campusFeePercent,
       stallOrders: byShop.size,
       preferredCheckout: 'paystack',
     };
@@ -802,7 +805,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
             const platformFee =
               feePaidBy === 'buyer'
                 ? buyerFee
-                : Math.round(itemTotal * (Number(ops?.ojaFeePercent ?? 4) / 100));
+                : Math.round(itemTotal * (Number(ops?.ojaFeePercent ?? 3.5) / 100));
             itemTotalSum += itemTotal;
             checkoutFeeSum += feePaidBy === 'buyer' ? buyerFee : 0;
             feePlan.push({
@@ -1037,7 +1040,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     const asked = ctx.query.range;
     const range: SalesRange = asked === 'week' || asked === 'month' ? asked : 'day';
     const ops = await getOps(strapi);
-    const ojaFeePercent = Number(ops?.ojaFeePercent ?? 4);
+    const ojaFeePercent = Number(ops?.ojaFeePercent ?? 3.5);
     if (!shop) {
       ctx.body = { data: buildBook([], range, new Date(), { ojaFeePercent }) };
       return;
@@ -1206,7 +1209,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       const platformFee =
         feePaidBy === 'buyer'
           ? buyerFee
-          : Math.round(itemTotal * (Number(ops?.ojaFeePercent ?? 4) / 100));
+          : Math.round(itemTotal * (Number(ops?.ojaFeePercent ?? 3.5) / 100));
       const chargeAmount = itemTotal + (feePaidBy === 'buyer' ? buyerFee : 0);
       const started = await initiatePayment(strapi, {
         email,

@@ -11,6 +11,16 @@ export const PAYSTACK_FEE_FLAT_NAIRA = 100;
 export const PAYSTACK_FLAT_WAIVE_UNDER_NAIRA = 2500;
 export const PAYSTACK_FEE_CAP_NAIRA = 2000;
 
+/**
+ * Campus story for students: ~5% checkout fee on items =
+ * Oja 3.5% (clear keep) + Paystack ~1.5% (gateway). Paystack’s real fee
+ * (1.5% + ₦100 when applicable) is still paid by the student via gross-up
+ * so it never eats Oja’s 3.5%.
+ */
+export const OJA_FEE_PERCENT_DEFAULT = 3.5;
+export const PAYSTACK_SHARE_PERCENT = 1.5;
+export const CAMPUS_FEE_PERCENT = OJA_FEE_PERCENT_DEFAULT + PAYSTACK_SHARE_PERCENT;
+
 export function paystackBaseUrl() {
   return 'https://api.paystack.co';
 }
@@ -45,25 +55,34 @@ export function grossUpForPaystack(desiredNetNaira: number) {
 }
 
 /**
- * Buyer-pays plan: stall keeps item total, Oja keeps % (ojaFeePercent),
- * Paystack fee is grossed into what the student pays.
+ * Buyer-pays plan: stall keeps item total; Oja keeps ojaFeePercent (default 3.5%);
+ * Paystack’s real fee is grossed into the student charge so Oja’s cut stays whole.
+ * Framed to students as ~5% = 3.5% Oja + ~1.5% Paystack.
  */
 export function planPaystackBuyerCharge(
   itemTotalNaira: number,
   ops?: { ojaFeePercent?: number | null } | null,
 ) {
   const itemTotal = Math.max(0, Math.round(Number(itemTotalNaira) || 0));
-  const percent = Math.min(30, Math.max(0, Number(ops?.ojaFeePercent ?? 4)));
+  const percent = Math.min(
+    30,
+    Math.max(0, Number(ops?.ojaFeePercent ?? OJA_FEE_PERCENT_DEFAULT)),
+  );
   const ojaFee = Math.round(itemTotal * (percent / 100));
+  // Net we must keep after gateway: stall items + Oja’s clear cut.
   const desiredNet = itemTotal + ojaFee;
   const { chargeNaira, paystackFee } = grossUpForPaystack(desiredNet);
+  const campusFee = chargeNaira - itemTotal;
   return {
     itemTotal,
     ojaFee,
     paystackFee,
+    campusFee,
     chargeNaira,
     feePaidBy: 'buyer' as const,
     ojaFeePercent: percent,
+    paystackSharePercent: PAYSTACK_SHARE_PERCENT,
+    campusFeePercent: percent + PAYSTACK_SHARE_PERCENT,
   };
 }
 

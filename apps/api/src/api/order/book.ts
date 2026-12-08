@@ -82,7 +82,7 @@ export function buildBook(
   now = new Date(),
   opts?: { ojaFeePercent?: number },
 ) {
-  const feePercent = Math.max(0, Number(opts?.ojaFeePercent ?? 4));
+  const feePercent = Math.max(0, Number(opts?.ojaFeePercent ?? 3.5));
   const start = rangeStart(range, now);
   const end = now.getTime();
   const inPeriod = orders.filter((order) => {

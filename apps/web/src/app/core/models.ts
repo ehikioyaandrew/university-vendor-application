@@ -358,6 +358,8 @@ export interface Cart {
   preferredCheckout?: 'paystack' | 'squad' | 'cash';
   feeModel?: string;
   ojaFeePercent?: number;
+  paystackSharePercent?: number;
+  campusFeePercent?: number;
 }
 
 export interface WalletEntryRow {

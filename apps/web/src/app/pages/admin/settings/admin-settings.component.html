@@ -11,7 +11,9 @@
   <form class="panel" (ngSubmit)="save()">
     <h2 class="section-title">Paystack (buyer-pays)</h2>
     <p class="fee-note">
-      Student pays: stall items + Oja fee ({{ settings.ojaFeePercent }}%) + Paystack (~1.5% + ₦100, capped).
+      Campus fee story: <strong>~5%</strong> on items =
+      <strong>Oja {{ settings.ojaFeePercent }}%</strong> (clear keep) +
+      <strong>Paystack ~1.5%</strong> (gateway; +₦100 when the charge is ₦2,500+).
       Stall keeps the listed item total. Webhook:
       <code>/api/payments/paystack/webhook</code>
     </p>
@@ -92,7 +94,8 @@
       />
     </app-field>
     <p class="fee-note">
-      Campus default 4% (₦200 on a ₦5,000 cart). Paystack’s ~1.5%+₦100 is separate and also paid by the student.
+      Default Oja keep <strong>3.5%</strong> (₦175 on ₦5,000). Framed with Paystack’s ~1.5% as a ~5% campus fee —
+      Paystack is paid from that pot via gross-up so it never eats Oja’s 3.5%.
     </p>
 
     <div class="row switch">
