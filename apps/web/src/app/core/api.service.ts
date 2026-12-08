@@ -297,6 +297,10 @@ export class ApiService {
       squadMode?: 'sandbox' | 'live';
       squadPublicKey?: string;
       squadSecretKey?: string;
+      paystackEnabled?: boolean;
+      paystackMode?: 'test' | 'live';
+      paystackPublicKey?: string;
+      paystackSecretKey?: string;
       ojaFeePercent?: number;
       buyerFeeEnabled?: boolean;
       buyerFeeFlatNaira?: number;
@@ -304,6 +308,7 @@ export class ApiService {
       buyerFeeCapNaira?: number;
       buyerFeeMinNetNaira?: number;
       monthlyPlanNaira?: number;
+      semesterPlanNaira?: number;
       yearlyPlanNaira?: number;
       squadSmsEnabled?: boolean;
       squadSenderId?: string;
@@ -704,7 +709,7 @@ export class ApiService {
       fulfillment: 'pickup' | 'delivery';
       address?: string;
       note?: string;
-      pay: 'squad' | 'cash';
+      pay: 'squad' | 'paystack' | 'cash';
       email?: string;
       callbackUrl?: string;
     },
@@ -712,7 +717,7 @@ export class ApiService {
     return this.http.post<{
       data: Order[];
       meta?: {
-        pay?: 'squad' | 'cash';
+        pay?: 'squad' | 'paystack' | 'cash';
         payments?: Array<{
           orderId: string;
           orderIds?: string[];
@@ -749,7 +754,12 @@ export class ApiService {
 
   openShop(
     token: string,
-    input: { name: string; spot: string; university: string; subscriptionPlan?: 'monthly' | 'yearly' },
+    input: {
+      name: string;
+      spot: string;
+      university: string;
+      subscriptionPlan?: 'semester' | 'yearly' | 'monthly';
+    },
   ) {
     return this.http.post<{
       data: Shop;
@@ -760,7 +770,7 @@ export class ApiService {
   payShopSubscription(
     token: string,
     input: {
-      plan: 'monthly' | 'yearly';
+      plan: 'semester' | 'yearly' | 'monthly';
       method?: 'cash' | 'squad';
       email?: string;
       callbackUrl?: string;
@@ -780,7 +790,10 @@ export class ApiService {
     }>(`${this.base}/api/shops/mine/subscription/pay`, { data: input }, { headers: this.auth(token) });
   }
 
-  verifyShopSubscription(token: string, input?: { transactionRef?: string; plan?: 'monthly' | 'yearly' }) {
+  verifyShopSubscription(
+    token: string,
+    input?: { transactionRef?: string; plan?: 'semester' | 'yearly' | 'monthly' },
+  ) {
     return this.http.post<{ data: Shop }>(
       `${this.base}/api/shops/mine/subscription/verify`,
       { data: input ?? {} },
@@ -808,7 +821,7 @@ export class ApiService {
     );
   }
 
-  payPlanFromWallet(token: string, plan?: 'monthly' | 'yearly') {
+  payPlanFromWallet(token: string, plan?: 'semester' | 'yearly' | 'monthly') {
     return this.http.post<{ data: StallWallet; meta?: { amount?: number; plan?: string } }>(
       `${this.base}/api/shops/mine/wallet/pay-plan`,
       { data: plan ? { plan } : {} },

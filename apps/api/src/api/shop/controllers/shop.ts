@@ -7,6 +7,7 @@ import {
 } from '../../../ai/auto';
 import { emitShelfPulse, emitSitePulse } from '../../../realtime/socket';
 import { createSubMerchant, initiatePayment, verifyPayment } from '../../ops/squad';
+import { createPaystackSubaccount } from '../../ops/paystack';
 import { markShopLive } from '../approve';
 import { ensureShopMediaFolder, shopMediaPath } from '../media-folder';
 import { SETUP_MS, opensAtFrom, shopIsOpen } from '../open';
@@ -143,7 +144,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       meta: {
         needsSubscriptionPay: true,
         plan,
-        amountNaira: plan === 'yearly' ? prices.yearlyNaira : prices.monthlyNaira,
+        amountNaira: plan === 'yearly' ? prices.yearlyNaira : prices.semesterNaira,
       },
     };
   },
@@ -265,6 +266,41 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     }
   },
 
+  async syncPaystack(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
+    if (!shop.accountNumber || !shop.bankCode) {
+      return ctx.badRequest('Save bank code and account number first');
+    }
+    if (shop.paystackSubaccountCode) {
+      const existing = await strapi.documents('api::shop.shop').findOne({
+        documentId: shop.documentId,
+        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
+      });
+      ctx.body = { data: existing };
+      return;
+    }
+    try {
+      const code = await createPaystackSubaccount(strapi, {
+        businessName: shop.name || shop.accountName || 'Oja stall',
+        accountNumber: shop.accountNumber,
+        bankCode: shop.bankCode,
+        percentageCharge: 0,
+      });
+      if (!code) return ctx.badRequest('Paystack did not return a subaccount code');
+      const updated = await strapi.documents('api::shop.shop').update({
+        documentId: shop.documentId,
+        data: { paystackSubaccountCode: code },
+        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
+      });
+      ctx.body = { data: updated };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not create Paystack subaccount');
+    }
+  },
+
   async mine(ctx) {
     const user = ctx.state.user;
     if (!user) return ctx.unauthorized();
@@ -364,16 +400,16 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
         currency: prices.currency,
         plans: [
           {
-            id: 'monthly',
-            label: 'Monthly',
-            amountNaira: prices.monthlyNaira,
-            blurb: 'Pay each month to keep your stall on campus.',
+            id: 'semester',
+            label: 'Per semester',
+            amountNaira: prices.semesterNaira,
+            blurb: '₦5,000 clear per semester — keeps your stall live for the term.',
           },
           {
             id: 'yearly',
-            label: 'Yearly',
+            label: 'Full year',
             amountNaira: prices.yearlyNaira,
-            blurb: 'One year on the shelf — better rate than monthly.',
+            blurb: 'Two semesters in one go — a little less than paying twice.',
           },
         ],
       },

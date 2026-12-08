@@ -194,7 +194,7 @@ export class AdminHomeComponent {
     this.busy = true;
     this.api
       .adminSetSubscription(token, row.documentId, {
-        subscriptionPlan: 'monthly',
+        subscriptionPlan: 'semester',
         subscriptionStatus: 'active',
         subscriptionEndsAt: ends,
       })

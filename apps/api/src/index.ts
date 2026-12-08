@@ -257,7 +257,11 @@ export default {
       });
     }
 
-    await allow(strapi, 'public', [...publicActions, 'api::order.order.squadWebhook']);
+    await allow(strapi, 'public', [
+      ...publicActions,
+      'api::order.order.squadWebhook',
+      'api::order.order.paystackWebhook',
+    ]);
     await allow(strapi, 'authenticated', sellerActions);
     await allow(strapi, 'customer', customerActions);
     await allow(strapi, 'oja_admin', ojaAdminActions);

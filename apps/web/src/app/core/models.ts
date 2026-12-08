@@ -18,7 +18,7 @@ export interface Shop {
   opensAt?: string | null;
   createdAt?: string;
   status?: 'pending' | 'live' | 'suspended' | null;
-  subscriptionPlan?: 'free' | 'monthly' | 'yearly' | null;
+  subscriptionPlan?: 'free' | 'monthly' | 'yearly' | 'semester' | null;
   subscriptionStatus?: 'active' | 'grace' | 'expired' | 'waived' | null;
   subscriptionEndsAt?: string | null;
   subscriptionSquadRef?: string | null;
@@ -81,6 +81,12 @@ export interface SquadSettings {
   squadEnabled: boolean;
   squadMode: 'sandbox' | 'live';
   squadPublicKey: string;
+  paystackEnabled?: boolean;
+  paystackMode?: 'test' | 'live';
+  paystackPublicKey?: string;
+  paystackWebhookHint?: string;
+  hasPaystackSecretKey?: boolean;
+  preferredCheckout?: 'paystack' | 'squad' | 'cash';
   ojaFeePercent: number;
   buyerFeeEnabled: boolean;
   buyerFeeFlatNaira: number;
@@ -88,6 +94,7 @@ export interface SquadSettings {
   buyerFeeCapNaira: number;
   buyerFeeMinNetNaira?: number;
   monthlyPlanNaira: number;
+  semesterPlanNaira?: number;
   yearlyPlanNaira: number;
   squadWebhookHint: string;
   hasSecretKey: boolean;
@@ -104,7 +111,7 @@ export interface SquadSettings {
 }
 
 export interface StallPlanOption {
-  id: 'monthly' | 'yearly';
+  id: 'semester' | 'yearly' | 'monthly';
   label: string;
   amountNaira: number;
   blurb: string;
@@ -343,10 +350,17 @@ export interface Cart {
   subtotal: number;
   count: number;
   checkoutFee?: number;
+  ojaFee?: number;
+  paystackFee?: number;
   total?: number;
   buyerFeeEnabled?: boolean;
   buyerFeeFlatNaira?: number;
   stallOrders?: number;
+  preferredCheckout?: 'paystack' | 'squad' | 'cash';
+  feeModel?: string;
+  ojaFeePercent?: number;
+  paystackSharePercent?: number;
+  campusFeePercent?: number;
 }
 
 export interface WalletEntryRow {

@@ -47,7 +47,7 @@
     "quantity": { "type": "integer", "default": 1, "min": 1 },
     "paymentMethod": {
       "type": "enumeration",
-      "enum": ["cash", "transfer", "squad"]
+      "enum": ["cash", "transfer", "squad", "paystack"]
     },
     "paidAt": { "type": "datetime" },
     "squadRef": { "type": "string" },

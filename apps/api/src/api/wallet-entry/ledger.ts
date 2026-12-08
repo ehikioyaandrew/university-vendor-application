@@ -50,7 +50,7 @@ export async function walletTotals(strapi: Core.Strapi, shopDocumentId: string) 
 
 export async function planReserveNaira(strapi: Core.Strapi, shop: ShopRow) {
   const plan = shop.subscriptionPlan;
-  if (plan !== 'monthly' && plan !== 'yearly') return 0;
+  if (plan !== 'semester' && plan !== 'monthly' && plan !== 'yearly') return 0;
   if (shop.subscriptionStatus === 'waived') return 0;
   // Keep next plan amount parked so auto-renew / renew-soon stalls don't empty the till.
   if (

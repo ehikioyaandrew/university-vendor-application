@@ -50,7 +50,7 @@ export default factories.createCoreController('api::wallet-entry.wallet-entry', 
     const shop = await ownedShop(strapi, user);
     if (!shop) return ctx.notFound('Open a stall first');
     const body = ctx.request.body?.data ?? ctx.request.body ?? {};
-    const plan = normalizePaidPlan(body.plan || shop.subscriptionPlan || 'monthly');
+    const plan = normalizePaidPlan(body.plan || shop.subscriptionPlan || 'semester');
     const amount = await amountForPlan(strapi, plan);
     try {
       await chargePlanFromWallet(strapi, shop, plan, amount);

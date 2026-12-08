@@ -229,8 +229,13 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     const id = ctx.params.id;
     const body = ctx.request.body?.data ?? {};
     const data: Record<string, unknown> = {};
-    if (body.subscriptionPlan === 'free' || body.subscriptionPlan === 'monthly' || body.subscriptionPlan === 'yearly') {
-      data.subscriptionPlan = body.subscriptionPlan;
+    if (
+      body.subscriptionPlan === 'free' ||
+      body.subscriptionPlan === 'monthly' ||
+      body.subscriptionPlan === 'yearly' ||
+      body.subscriptionPlan === 'semester'
+    ) {
+      data.subscriptionPlan = body.subscriptionPlan === 'monthly' ? 'semester' : body.subscriptionPlan;
     }
     if (
       body.subscriptionStatus === 'active' ||
@@ -422,8 +427,15 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (typeof body.squadSecretKey === 'string' && body.squadSecretKey.trim()) {
       data.squadSecretKey = body.squadSecretKey.trim();
     }
-    if (Number.isInteger(Number(body.ojaFeePercent))) {
-      data.ojaFeePercent = Math.min(30, Math.max(0, Number(body.ojaFeePercent)));
+    if (typeof body.paystackEnabled === 'boolean') data.paystackEnabled = body.paystackEnabled;
+    if (body.paystackMode === 'test' || body.paystackMode === 'live') data.paystackMode = body.paystackMode;
+    if (typeof body.paystackPublicKey === 'string') data.paystackPublicKey = body.paystackPublicKey.trim();
+    if (typeof body.paystackSecretKey === 'string' && body.paystackSecretKey.trim()) {
+      data.paystackSecretKey = body.paystackSecretKey.trim();
+    }
+    if (body.ojaFeePercent != null && Number.isFinite(Number(body.ojaFeePercent))) {
+      // Campus-friendly decimals (e.g. 2.5%) — clamp 0–30.
+      data.ojaFeePercent = Math.min(30, Math.max(0, Math.round(Number(body.ojaFeePercent) * 100) / 100));
     }
     if (typeof body.buyerFeeEnabled === 'boolean') data.buyerFeeEnabled = body.buyerFeeEnabled;
     if (Number.isInteger(Number(body.buyerFeeFlatNaira))) {
@@ -438,8 +450,10 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (Number.isInteger(Number(body.buyerFeeMinNetNaira))) {
       data.buyerFeeMinNetNaira = Math.max(0, Math.round(Number(body.buyerFeeMinNetNaira)));
     }
-    if (Number.isInteger(Number(body.monthlyPlanNaira))) {
-      data.monthlyPlanNaira = Math.max(0, Math.round(Number(body.monthlyPlanNaira)));
+    if (Number.isInteger(Number(body.semesterPlanNaira ?? body.monthlyPlanNaira))) {
+      const semester = Math.max(0, Math.round(Number(body.semesterPlanNaira ?? body.monthlyPlanNaira)));
+      data.semesterPlanNaira = semester;
+      data.monthlyPlanNaira = semester; // legacy column mirrors semester price
     }
     if (Number.isInteger(Number(body.yearlyPlanNaira))) {
       data.yearlyPlanNaira = Math.max(0, Math.round(Number(body.yearlyPlanNaira)));
@@ -467,6 +481,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       data.whatsappTemplateLanguage = body.whatsappTemplateLanguage.trim() || 'en';
     }
     data.squadWebhookHint = '/api/payments/squad/webhook';
+    data.paystackWebhookHint = '/api/payments/paystack/webhook';
 
     const updated = await strapi.documents('api::ops.ops').update({
       documentId: ops.documentId,
@@ -843,7 +858,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (!(await requireOjaAdmin(strapi, ctx))) return;
     const range = asRange(ctx.query?.range);
     const ops = await ensureOps(strapi);
-    const feePercent = Number(ops.ojaFeePercent ?? 8);
+    const feePercent = Number(ops.ojaFeePercent ?? 2.5);
     const orders = await strapi.documents('api::order.order').findMany({
       filters: {
         paymentMethod: 'squad',

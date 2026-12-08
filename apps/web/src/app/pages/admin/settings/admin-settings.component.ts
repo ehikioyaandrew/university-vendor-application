@@ -34,7 +34,12 @@ export class AdminSettingsComponent {
 
   settings: SquadSettings | null = null;
   secretKey = '';
+  paystackSecretKey = '';
   whatsappToken = '';
+  paystackModes = [
+    { id: 'test' as const, label: 'Test' },
+    { id: 'live' as const, label: 'Live' },
+  ];
   testPhone = '';
   testMessage = 'Oja WhatsApp test — control room is connected.';
   testTemplate = 'oja_order_paid';
@@ -63,6 +68,9 @@ export class AdminSettingsComponent {
         if (data && !String(data.whatsappTemplateLanguage || '').trim()) {
           data.whatsappTemplateLanguage = 'en';
         }
+        if (data && data.semesterPlanNaira == null && data.monthlyPlanNaira != null) {
+          data.semesterPlanNaira = data.monthlyPlanNaira;
+        }
         this.settings = data;
       },
       error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load settings.'),
@@ -78,13 +86,19 @@ export class AdminSettingsComponent {
         squadEnabled: this.settings.squadEnabled,
         squadMode: this.settings.squadMode,
         squadPublicKey: this.settings.squadPublicKey,
+        paystackEnabled: !!this.settings.paystackEnabled,
+        paystackMode: this.settings.paystackMode || 'test',
+        paystackPublicKey: this.settings.paystackPublicKey || '',
         ojaFeePercent: this.settings.ojaFeePercent,
         buyerFeeEnabled: this.settings.buyerFeeEnabled,
         buyerFeeFlatNaira: this.settings.buyerFeeFlatNaira,
         buyerFeePercent: this.settings.buyerFeePercent,
         buyerFeeCapNaira: this.settings.buyerFeeCapNaira,
         buyerFeeMinNetNaira: this.settings.buyerFeeMinNetNaira ?? 20,
-        monthlyPlanNaira: this.settings.monthlyPlanNaira,
+        semesterPlanNaira:
+          this.settings.semesterPlanNaira ?? this.settings.monthlyPlanNaira,
+        monthlyPlanNaira:
+          this.settings.semesterPlanNaira ?? this.settings.monthlyPlanNaira,
         yearlyPlanNaira: this.settings.yearlyPlanNaira,
         squadSmsEnabled: this.settings.squadSmsEnabled,
         squadSenderId: this.settings.squadSenderId,
@@ -95,12 +109,16 @@ export class AdminSettingsComponent {
         whatsappOrderTemplate: this.settings.whatsappOrderTemplate,
         whatsappTemplateLanguage: this.settings.whatsappTemplateLanguage,
         ...(this.secretKey.trim() ? { squadSecretKey: this.secretKey.trim() } : {}),
+        ...(this.paystackSecretKey.trim()
+          ? { paystackSecretKey: this.paystackSecretKey.trim() }
+          : {}),
         ...(this.whatsappToken.trim() ? { whatsappAccessToken: this.whatsappToken.trim() } : {}),
       })
       .subscribe({
         next: (response) => {
           this.settings = response.data;
           this.secretKey = '';
+          this.paystackSecretKey = '';
           this.whatsappToken = '';
           this.busy = false;
           this.notify.ok('Settings saved. Payments on Money; SMS on Messages; WhatsApp test below.');

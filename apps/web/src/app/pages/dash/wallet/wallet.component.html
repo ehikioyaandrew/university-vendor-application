@@ -33,7 +33,7 @@
         <strong>₦{{ wallet.reservedForPlan | number }}</strong>
         <p>
           @if (wallet.reservedForPlan > 0) {
-            Next {{ wallet.subscriptionPlan || 'monthly' }} renewal stays parked
+            Next {{ wallet.subscriptionPlan || 'semester' }} renewal stays parked
           } @else {
             No paid plan reserve right now
           }
@@ -89,7 +89,7 @@
         <h2>Pay stall plan from wallet</h2>
         <p class="muted">
           Debit ₦{{ wallet.reservedForPlan | number }} for your
-          {{ wallet.subscriptionPlan || 'monthly' }} plan without opening Squad again.
+          {{ wallet.subscriptionPlan || 'semester' }} plan without opening Squad again.
         </p>
         <p-button
           label="Pay plan from wallet"

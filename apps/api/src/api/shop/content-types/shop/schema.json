@@ -19,7 +19,7 @@
     },
     "subscriptionPlan": {
       "type": "enumeration",
-      "enum": ["free", "monthly", "yearly"],
+      "enum": ["free", "monthly", "yearly", "semester"],
       "default": "free"
     },
     "subscriptionStatus": {
@@ -34,6 +34,7 @@
     "accountName": { "type": "string" },
     "accountNumber": { "type": "string" },
     "squadSubMerchantId": { "type": "string" },
+    "paystackSubaccountCode": { "type": "string" },
     "cover": {
       "type": "media",
       "multiple": false,

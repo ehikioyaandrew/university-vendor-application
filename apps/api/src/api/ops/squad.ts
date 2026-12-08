@@ -40,10 +40,11 @@ export async function ensureOps(strapi: Core.Strapi) {
       data: {
         squadEnabled: false,
         squadMode: 'sandbox',
-        ojaFeePercent: 8,
+        ojaFeePercent: 2.5,
         ...BUYER_FEE_DEFAULTS,
         monthlyPlanNaira: 5000,
-        yearlyPlanNaira: 50000,
+        semesterPlanNaira: 5000,
+        yearlyPlanNaira: 9000,
         squadWebhookHint: '/api/payments/squad/webhook',
       },
     });
@@ -219,7 +220,7 @@ export async function initiatePayment(
     checkoutUrl: String(json?.data?.checkout_url || json?.data?.checkout_url || json?.data?.payment_url || ''),
     raw: json?.data,
     publicKey: ops?.squadPublicKey || '',
-    feePercent: Number(ops?.ojaFeePercent ?? 8),
+    feePercent: Number(ops?.ojaFeePercent ?? 2.5),
   };
 }
 
@@ -294,6 +295,11 @@ export function publicSettings(ops: {
   squadEnabled?: boolean | null;
   squadMode?: string | null;
   squadPublicKey?: string | null;
+  paystackEnabled?: boolean | null;
+  paystackMode?: string | null;
+  paystackPublicKey?: string | null;
+  paystackSecretKey?: string | null;
+  paystackWebhookHint?: string | null;
   ojaFeePercent?: number | null;
   buyerFeeEnabled?: boolean | null;
   buyerFeeFlatNaira?: number | null;
@@ -301,6 +307,7 @@ export function publicSettings(ops: {
   buyerFeeCapNaira?: number | null;
   buyerFeeMinNetNaira?: number | null;
   monthlyPlanNaira?: number | null;
+  semesterPlanNaira?: number | null;
   yearlyPlanNaira?: number | null;
   squadWebhookHint?: string | null;
   squadSecretKey?: string | null;
@@ -318,7 +325,14 @@ export function publicSettings(ops: {
     squadEnabled: !!ops?.squadEnabled,
     squadMode: ops?.squadMode || 'sandbox',
     squadPublicKey: ops?.squadPublicKey || '',
-    ojaFeePercent: Number(ops?.ojaFeePercent ?? 8),
+    paystackEnabled: !!ops?.paystackEnabled,
+    paystackMode: ops?.paystackMode || 'test',
+    paystackPublicKey: ops?.paystackPublicKey || '',
+    paystackWebhookHint: ops?.paystackWebhookHint || '/api/payments/paystack/webhook',
+    hasPaystackSecretKey: !!ops?.paystackSecretKey,
+    /** Prefer Paystack card checkout when enabled; Squad remains available. */
+    preferredCheckout: ops?.paystackEnabled ? 'paystack' : ops?.squadEnabled ? 'squad' : 'cash',
+    ojaFeePercent: Number(ops?.ojaFeePercent ?? 2.5),
     buyerFeeEnabled: ops?.buyerFeeEnabled !== false,
     buyerFeeFlatNaira: Math.max(
       0,
@@ -336,8 +350,15 @@ export function publicSettings(ops: {
       0,
       Math.round(Number(ops?.buyerFeeMinNetNaira ?? BUYER_FEE_DEFAULTS.buyerFeeMinNetNaira)),
     ),
-    monthlyPlanNaira: Math.max(0, Math.round(Number(ops?.monthlyPlanNaira ?? 5000))),
-    yearlyPlanNaira: Math.max(0, Math.round(Number(ops?.yearlyPlanNaira ?? 50000))),
+    monthlyPlanNaira: Math.max(
+      0,
+      Math.round(Number((ops as any)?.semesterPlanNaira ?? ops?.monthlyPlanNaira ?? 5000)),
+    ),
+    semesterPlanNaira: Math.max(
+      0,
+      Math.round(Number((ops as any)?.semesterPlanNaira ?? ops?.monthlyPlanNaira ?? 5000)),
+    ),
+    yearlyPlanNaira: Math.max(0, Math.round(Number(ops?.yearlyPlanNaira ?? 9000))),
     squadWebhookHint: ops?.squadWebhookHint || '/api/payments/squad/webhook',
     hasSecretKey: !!ops?.squadSecretKey,
     squadSmsEnabled: !!ops?.squadSmsEnabled,
