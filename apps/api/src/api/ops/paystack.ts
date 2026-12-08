@@ -53,7 +53,7 @@ export function planPaystackBuyerCharge(
   ops?: { ojaFeePercent?: number | null } | null,
 ) {
   const itemTotal = Math.max(0, Math.round(Number(itemTotalNaira) || 0));
-  const percent = Math.min(30, Math.max(0, Number(ops?.ojaFeePercent ?? 3.5)));
+  const percent = Math.min(30, Math.max(0, Number(ops?.ojaFeePercent ?? 4)));
   const ojaFee = Math.round(itemTotal * (percent / 100));
   const desiredNet = itemTotal + ojaFee;
   const { chargeNaira, paystackFee } = grossUpForPaystack(desiredNet);

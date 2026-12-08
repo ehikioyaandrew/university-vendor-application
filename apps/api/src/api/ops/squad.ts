@@ -40,7 +40,7 @@ export async function ensureOps(strapi: Core.Strapi) {
       data: {
         squadEnabled: false,
         squadMode: 'sandbox',
-        ojaFeePercent: 3.5,
+        ojaFeePercent: 4,
         ...BUYER_FEE_DEFAULTS,
         monthlyPlanNaira: 5000,
         yearlyPlanNaira: 50000,
@@ -219,7 +219,7 @@ export async function initiatePayment(
     checkoutUrl: String(json?.data?.checkout_url || json?.data?.checkout_url || json?.data?.payment_url || ''),
     raw: json?.data,
     publicKey: ops?.squadPublicKey || '',
-    feePercent: Number(ops?.ojaFeePercent ?? 3.5),
+    feePercent: Number(ops?.ojaFeePercent ?? 4),
   };
 }
 
@@ -330,7 +330,7 @@ export function publicSettings(ops: {
     hasPaystackSecretKey: !!ops?.paystackSecretKey,
     /** Prefer Paystack card checkout when enabled; Squad remains available. */
     preferredCheckout: ops?.paystackEnabled ? 'paystack' : ops?.squadEnabled ? 'squad' : 'cash',
-    ojaFeePercent: Number(ops?.ojaFeePercent ?? 3.5),
+    ojaFeePercent: Number(ops?.ojaFeePercent ?? 4),
     buyerFeeEnabled: ops?.buyerFeeEnabled !== false,
     buyerFeeFlatNaira: Math.max(
       0,
