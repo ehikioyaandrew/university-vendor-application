@@ -16,3 +16,5 @@ apps/web/.env
 .DS_Store
 postgres-data
 *.md
+!README.md
+!infra/**/*.md
