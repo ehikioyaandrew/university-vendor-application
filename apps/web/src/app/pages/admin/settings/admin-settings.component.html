@@ -79,10 +79,20 @@
     </app-field>
 
     <app-field label="Oja fee percent (buyer-pays on Paystack)">
-      <p-inputnumber name="fee" [(ngModel)]="settings.ojaFeePercent" [min]="0" [max]="30" [fluid]="true" suffix="%" />
+      <p-inputnumber
+        name="fee"
+        [(ngModel)]="settings.ojaFeePercent"
+        [min]="0"
+        [max]="30"
+        [minFractionDigits]="0"
+        [maxFractionDigits]="2"
+        [step]="0.5"
+        [fluid]="true"
+        suffix="%"
+      />
     </app-field>
     <p class="fee-note">
-      On Paystack, students pay this % of item total to Oja (clear cut). Also used as seller cut on Squad when buyer fee is off.
+      Campus default 3.5% (₦175 on a ₦5,000 cart). Paystack’s ~1.5%+₦100 is separate and also paid by the student.
     </p>
 
     <div class="row switch">
