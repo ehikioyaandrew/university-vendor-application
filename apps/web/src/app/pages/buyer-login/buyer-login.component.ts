@@ -8,6 +8,7 @@ import { PasswordModule } from 'primeng/password';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { AuthUser, SocialStatus } from '../../core/models';
+import { PosthogService } from '../../core/posthog.service';
 import { SessionService } from '../../core/session.service';
 import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
 import { AuthDoorsComponent } from '../../ui/auth-doors/auth-doors.component';
@@ -34,6 +35,7 @@ export class BuyerLoginComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly notify = inject(NotifyService);
+  private readonly posthog = inject(PosthogService);
 
   mode: 'login' | 'register' = 'login';
   name = '';
@@ -113,7 +115,10 @@ export class BuyerLoginComponent {
         return;
       }
       this.api.registerBuyer({ phone, password, name, email }).subscribe({
-        next: (auth) => this.finish(auth.jwt, auth.user),
+        next: (auth) => {
+          this.finish(auth.jwt, auth.user);
+          this.posthog.capture('buyer_signed_up', { source: 'buyer_login_page' });
+        },
         error: (err) => {
           this.busy = false;
           this.error =
@@ -129,7 +134,10 @@ export class BuyerLoginComponent {
       : { phone, password };
 
     this.api.loginBuyer(payload).subscribe({
-      next: (auth) => this.finish(auth.jwt, auth.user),
+      next: (auth) => {
+        this.finish(auth.jwt, auth.user);
+        this.posthog.capture('user_logged_in', { role: 'buyer' });
+      },
       error: (err) => {
         this.busy = false;
         this.error = err?.error?.error?.message || 'That phone/email and password did not match a student account.';

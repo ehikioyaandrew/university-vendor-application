@@ -7,6 +7,7 @@ import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { assetUrl } from '../../core/media';
 import { Cart, CartLine } from '../../core/models';
+import { PosthogService } from '../../core/posthog.service';
 import { SessionService } from '../../core/session.service';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
@@ -22,6 +23,7 @@ export class CartComponent {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly notify = inject(NotifyService);
+  private readonly posthog = inject(PosthogService);
   cart: Cart = { items: [], subtotal: 0, count: 0, checkoutFee: 0, total: 0 };
   note = '';
   email = '';
@@ -132,8 +134,15 @@ export class CartComponent {
       .subscribe({
         next: (response) => {
           this.busy = false;
+          const checkedOut = this.cart;
           this.cart = { items: [], subtotal: 0, count: 0, checkoutFee: 0, total: 0 };
           const orders = (response.data || []).filter(Boolean);
+          this.posthog.capture('cart_checked_out', {
+            payment_method: pay,
+            order_count: orders.length,
+            item_count: checkedOut.count,
+            total: checkedOut.total,
+          });
           const payments = (response.meta?.payments || []).filter((p) => p?.checkoutUrl);
           if (pay === 'squad' && payments[0]?.checkoutUrl) {
             this.notify.ok(

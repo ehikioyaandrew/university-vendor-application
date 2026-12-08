@@ -18,3 +18,7 @@ postgres-data
 *.md
 !README.md
 !infra/**/*.md
+# PostHog wizard scratch (SDK wiring lives in src/)
+apps/web/.posthog-wizard-cache
+apps/web/.claude
+.posthog-events.json

@@ -7,6 +7,7 @@ import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { University } from '../../core/models';
 import { MediaAsset, assetUrl } from '../../core/media';
+import { PosthogService } from '../../core/posthog.service';
 import { SessionService } from '../../core/session.service';
 import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
 import { FieldComponent } from '../../ui/field/field.component';
@@ -22,6 +23,7 @@ export class OnboardingComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly notify = inject(NotifyService);
+  private readonly posthog = inject(PosthogService);
 
   step = 1;
   readonly totalSteps = 3;
@@ -160,6 +162,7 @@ export class OnboardingComponent {
           this.session.save(token, response.data);
           this.session.rememberCampus(response.data.university?.documentId);
           this.busy = false;
+          this.posthog.capture('buyer_profile_completed', { campus_id: response.data.university?.documentId });
           this.notify.ok('Profile ready — go shop the stalls.');
           void this.router.navigateByUrl(this.nextUrl());
         },

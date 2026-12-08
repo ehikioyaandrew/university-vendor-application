@@ -12,6 +12,7 @@ import { ApiService } from '../../core/api.service';
 import { assetUrl } from '../../core/media';
 import { NotifyService } from '../../core/notify.service';
 import { Order, OrderItem, Product } from '../../core/models';
+import { PosthogService } from '../../core/posthog.service';
 import { RealtimeService } from '../../core/realtime.service';
 import { SessionService } from '../../core/session.service';
 import { HeaderComponent } from '../../shell/header/header.component';
@@ -43,6 +44,7 @@ export class BuyerOrdersComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly realtime = inject(RealtimeService);
   private readonly notify = inject(NotifyService);
+  private readonly posthog = inject(PosthogService);
   orders: Order[] = [];
   email = '';
   needEmail = false;
@@ -547,11 +549,18 @@ export class BuyerOrdersComponent {
     this.api.verifySquad(token, order.documentId, order.squadRef || undefined).subscribe({
       next: () => {
         this.busyId = '';
+        this.posthog.capture('order_payment_verified', { amount: order.amount, payment_method: 'squad' });
+        this.posthog.log('order payment verified', { payment_method: 'squad' });
         this.notify.ok('Payment verified.');
         this.reload(() => done?.(true));
       },
       error: (err) => {
         this.busyId = '';
+        this.posthog.log(
+          'order payment verification failed',
+          { payment_method: 'squad', quiet, http_status: Number(err?.status) || 0 },
+          'warn',
+        );
         if (quiet) {
           this.notify.info('Payment not confirmed yet — tap I’ve paid — verify after Squad finishes.');
           done?.(false);
@@ -577,6 +586,7 @@ export class BuyerOrdersComponent {
       next: () => {
         this.busyId = '';
         this.rated.add(order.documentId);
+        this.posthog.capture('order_rated', { stars, has_comment: comment.length > 0 });
         this.notify.ok('Thanks — your rating was saved.');
         delete this.rateStars[order.documentId];
         delete this.rateComment[order.documentId];

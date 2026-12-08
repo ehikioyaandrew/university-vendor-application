@@ -9,6 +9,7 @@ import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { MediaAsset, assetUrl } from '../../core/media';
 import { Order, Product, Review } from '../../core/models';
+import { PosthogService } from '../../core/posthog.service';
 import { SavedService } from '../../core/saved.service';
 import { SessionService } from '../../core/session.service';
 import { shopIsOpen } from '../../core/shop-open';
@@ -45,6 +46,7 @@ export class ItemComponent {
   private readonly session = inject(SessionService);
   private readonly notify = inject(NotifyService);
   private readonly savedStore = inject(SavedService);
+  private readonly posthog = inject(PosthogService);
 
   item: Product | null = null;
   order: Order | null = null;
@@ -274,6 +276,7 @@ export class ItemComponent {
     this.api.registerBuyer({ phone, password, name, email: accountEmail }).subscribe({
       next: (auth) => {
         this.session.save(auth.jwt, auth.user);
+        this.posthog.capture('buyer_signed_up', { source: 'item_page' });
         then(auth.jwt);
       },
       error: () => {
@@ -300,6 +303,11 @@ export class ItemComponent {
         .subscribe({
         next: () => {
           this.busy = false;
+          this.posthog.capture('product_added_to_cart', {
+            product_id: this.item!.documentId,
+            quantity: this.quantity,
+            price: this.item!.price,
+          });
           this.notify.ok(`Added ${this.quantity} to cart.`);
         },
         error: (err) => {
@@ -331,6 +339,13 @@ export class ItemComponent {
         .subscribe({
           next: (response) => {
             this.order = response.data;
+            this.posthog.capture('order_placed', {
+              product_id: this.item!.documentId,
+              quantity: this.quantity,
+              payment_method: pay,
+              amount: response.data.amount,
+            });
+            this.posthog.log('order placed', { payment_method: pay, quantity: this.quantity });
             const productId = this.item!.documentId;
             // Clear matching cart line even if API deploy is behind (avoids double order).
             this.api.cart(token).subscribe({
@@ -371,6 +386,7 @@ export class ItemComponent {
           },
           error: (err) => {
             this.busy = false;
+            this.posthog.log('order placement failed', { payment_method: pay, http_status: Number(err?.status) || 0 }, 'warn');
             this.notify.fail(err?.error?.error?.message || 'Could not place that order.');
           },
         });

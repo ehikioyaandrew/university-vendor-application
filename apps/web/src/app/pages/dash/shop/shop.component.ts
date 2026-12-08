@@ -11,6 +11,7 @@ import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { Review, StallPlanOption } from '../../../core/models';
+import { PosthogService } from '../../../core/posthog.service';
 import { shopIsOpen } from '../../../core/shop-open';
 import { PhotoComponent } from '../../../shell/photo/photo.component';
 import { FieldComponent } from '../../../ui/field/field.component';
@@ -65,6 +66,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly notify = inject(NotifyService);
+  private readonly posthog = inject(PosthogService);
 
   readonly banks = NIGERIAN_BANKS.map((bank) => ({
     label: bank.name,
@@ -240,6 +242,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     this.api.goLiveMyShop(token).subscribe({
       next: (response) => {
         this.busyOpen = false;
+        this.posthog.capture('stall_went_live');
         this.notify.ok(response.meta?.detail || 'Stall is live.');
         this.seededFor = '';
         this.stall.load();
@@ -445,6 +448,10 @@ export class DashShopComponent implements DoCheck, OnDestroy {
       })
       .subscribe({
         next: (response) => {
+          this.posthog.capture('stall_plan_payment_started', {
+            plan: this.payPlan,
+            payment_method: this.payMethod,
+          });
           if (this.payMethod === 'cash') {
             this.busySub = false;
             this.notify.ok(
