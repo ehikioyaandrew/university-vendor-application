@@ -422,6 +422,12 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (typeof body.squadSecretKey === 'string' && body.squadSecretKey.trim()) {
       data.squadSecretKey = body.squadSecretKey.trim();
     }
+    if (typeof body.paystackEnabled === 'boolean') data.paystackEnabled = body.paystackEnabled;
+    if (body.paystackMode === 'test' || body.paystackMode === 'live') data.paystackMode = body.paystackMode;
+    if (typeof body.paystackPublicKey === 'string') data.paystackPublicKey = body.paystackPublicKey.trim();
+    if (typeof body.paystackSecretKey === 'string' && body.paystackSecretKey.trim()) {
+      data.paystackSecretKey = body.paystackSecretKey.trim();
+    }
     if (Number.isInteger(Number(body.ojaFeePercent))) {
       data.ojaFeePercent = Math.min(30, Math.max(0, Number(body.ojaFeePercent)));
     }
@@ -467,6 +473,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       data.whatsappTemplateLanguage = body.whatsappTemplateLanguage.trim() || 'en';
     }
     data.squadWebhookHint = '/api/payments/squad/webhook';
+    data.paystackWebhookHint = '/api/payments/paystack/webhook';
 
     const updated = await strapi.documents('api::ops.ops').update({
       documentId: ops.documentId,

@@ -34,7 +34,12 @@ export class AdminSettingsComponent {
 
   settings: SquadSettings | null = null;
   secretKey = '';
+  paystackSecretKey = '';
   whatsappToken = '';
+  paystackModes = [
+    { id: 'test' as const, label: 'Test' },
+    { id: 'live' as const, label: 'Live' },
+  ];
   testPhone = '';
   testMessage = 'Oja WhatsApp test — control room is connected.';
   testTemplate = 'oja_order_paid';
@@ -78,6 +83,9 @@ export class AdminSettingsComponent {
         squadEnabled: this.settings.squadEnabled,
         squadMode: this.settings.squadMode,
         squadPublicKey: this.settings.squadPublicKey,
+        paystackEnabled: !!this.settings.paystackEnabled,
+        paystackMode: this.settings.paystackMode || 'test',
+        paystackPublicKey: this.settings.paystackPublicKey || '',
         ojaFeePercent: this.settings.ojaFeePercent,
         buyerFeeEnabled: this.settings.buyerFeeEnabled,
         buyerFeeFlatNaira: this.settings.buyerFeeFlatNaira,
@@ -95,12 +103,16 @@ export class AdminSettingsComponent {
         whatsappOrderTemplate: this.settings.whatsappOrderTemplate,
         whatsappTemplateLanguage: this.settings.whatsappTemplateLanguage,
         ...(this.secretKey.trim() ? { squadSecretKey: this.secretKey.trim() } : {}),
+        ...(this.paystackSecretKey.trim()
+          ? { paystackSecretKey: this.paystackSecretKey.trim() }
+          : {}),
         ...(this.whatsappToken.trim() ? { whatsappAccessToken: this.whatsappToken.trim() } : {}),
       })
       .subscribe({
         next: (response) => {
           this.settings = response.data;
           this.secretKey = '';
+          this.paystackSecretKey = '';
           this.whatsappToken = '';
           this.busy = false;
           this.notify.ok('Settings saved. Payments on Money; SMS on Messages; WhatsApp test below.');

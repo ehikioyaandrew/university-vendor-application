@@ -297,6 +297,10 @@ export class ApiService {
       squadMode?: 'sandbox' | 'live';
       squadPublicKey?: string;
       squadSecretKey?: string;
+      paystackEnabled?: boolean;
+      paystackMode?: 'test' | 'live';
+      paystackPublicKey?: string;
+      paystackSecretKey?: string;
       ojaFeePercent?: number;
       buyerFeeEnabled?: boolean;
       buyerFeeFlatNaira?: number;
@@ -704,7 +708,7 @@ export class ApiService {
       fulfillment: 'pickup' | 'delivery';
       address?: string;
       note?: string;
-      pay: 'squad' | 'cash';
+      pay: 'squad' | 'paystack' | 'cash';
       email?: string;
       callbackUrl?: string;
     },
@@ -712,7 +716,7 @@ export class ApiService {
     return this.http.post<{
       data: Order[];
       meta?: {
-        pay?: 'squad' | 'cash';
+        pay?: 'squad' | 'paystack' | 'cash';
         payments?: Array<{
           orderId: string;
           orderIds?: string[];

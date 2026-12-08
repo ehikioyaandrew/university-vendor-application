@@ -81,6 +81,12 @@ export interface SquadSettings {
   squadEnabled: boolean;
   squadMode: 'sandbox' | 'live';
   squadPublicKey: string;
+  paystackEnabled?: boolean;
+  paystackMode?: 'test' | 'live';
+  paystackPublicKey?: string;
+  paystackWebhookHint?: string;
+  hasPaystackSecretKey?: boolean;
+  preferredCheckout?: 'paystack' | 'squad' | 'cash';
   ojaFeePercent: number;
   buyerFeeEnabled: boolean;
   buyerFeeFlatNaira: number;
@@ -343,10 +349,15 @@ export interface Cart {
   subtotal: number;
   count: number;
   checkoutFee?: number;
+  ojaFee?: number;
+  paystackFee?: number;
   total?: number;
   buyerFeeEnabled?: boolean;
   buyerFeeFlatNaira?: number;
   stallOrders?: number;
+  preferredCheckout?: 'paystack' | 'squad' | 'cash';
+  feeModel?: string;
+  ojaFeePercent?: number;
 }
 
 export interface WalletEntryRow {

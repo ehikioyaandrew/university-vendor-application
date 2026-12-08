@@ -294,6 +294,11 @@ export function publicSettings(ops: {
   squadEnabled?: boolean | null;
   squadMode?: string | null;
   squadPublicKey?: string | null;
+  paystackEnabled?: boolean | null;
+  paystackMode?: string | null;
+  paystackPublicKey?: string | null;
+  paystackSecretKey?: string | null;
+  paystackWebhookHint?: string | null;
   ojaFeePercent?: number | null;
   buyerFeeEnabled?: boolean | null;
   buyerFeeFlatNaira?: number | null;
@@ -318,6 +323,13 @@ export function publicSettings(ops: {
     squadEnabled: !!ops?.squadEnabled,
     squadMode: ops?.squadMode || 'sandbox',
     squadPublicKey: ops?.squadPublicKey || '',
+    paystackEnabled: !!ops?.paystackEnabled,
+    paystackMode: ops?.paystackMode || 'test',
+    paystackPublicKey: ops?.paystackPublicKey || '',
+    paystackWebhookHint: ops?.paystackWebhookHint || '/api/payments/paystack/webhook',
+    hasPaystackSecretKey: !!ops?.paystackSecretKey,
+    /** Prefer Paystack card checkout when enabled; Squad remains available. */
+    preferredCheckout: ops?.paystackEnabled ? 'paystack' : ops?.squadEnabled ? 'squad' : 'cash',
     ojaFeePercent: Number(ops?.ojaFeePercent ?? 8),
     buyerFeeEnabled: ops?.buyerFeeEnabled !== false,
     buyerFeeFlatNaira: Math.max(

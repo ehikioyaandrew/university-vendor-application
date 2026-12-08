@@ -131,15 +131,26 @@
               @if (cart.buyerFeeEnabled && (cart.checkoutFee || 0) > 0) {
                 <div>
                   <span>
-                    Checkout fee
-                    @if ((cart.stallOrders || 1) > 1) {
-                      ({{ cart.stallOrders }} stalls · one Squad pay)
+                    @if (preferredPay === 'paystack') {
+                      Oja + Paystack fees
+                      @if ((cart.stallOrders || 1) > 1) {
+                        ({{ cart.stallOrders }} stalls · one Paystack pay)
+                      }
+                    } @else {
+                      Checkout fee
+                      @if ((cart.stallOrders || 1) > 1) {
+                        ({{ cart.stallOrders }} stalls · one Squad pay)
+                      }
                     }
                   </span>
                   <b>₦{{ cart.checkoutFee | number }}</b>
                 </div>
                 <p class="cart-fee-note">
-                  Campus fee so stalls keep listed prices. Scales with cart size to cover Squad’s cut.
+                  @if (preferredPay === 'paystack') {
+                    You pay stall prices + Oja {{ cart.ojaFeePercent || 8 }}% + Paystack’s fee. Stalls keep the listed item total.
+                  } @else {
+                    Campus fee so stalls keep listed prices. Scales with cart size to cover Squad’s cut.
+                  }
                 </p>
               }
               <div>
@@ -149,15 +160,15 @@
             </div>
 
             <div class="cart-pay">
-              <span>You pay at Squad</span>
+              <span>You pay{{ preferredPay === 'paystack' ? ' at Paystack' : ' at Squad' }}</span>
               <strong>₦{{ (cart.total ?? cart.subtotal) | number }}</strong>
             </div>
 
             <p-button
               styleClass="w-full cart-checkout"
-              label="Pay with Squad"
+              [label]="cardPayLabel"
               [loading]="busy"
-              (onClick)="checkout('squad')"
+              (onClick)="checkoutCard()"
             />
             <p-button
               styleClass="w-full cart-checkout-cash"
@@ -168,7 +179,7 @@
               (onClick)="checkout('cash')"
             />
             <p class="cart-hint">
-              Pay places one order per stall (same stall lines merge). Squad opens now, or pay cash when you collect.
+              {{ cardPayHint }}
             </p>
           </aside>
         </div>

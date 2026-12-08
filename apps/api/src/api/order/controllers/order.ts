@@ -13,12 +13,19 @@ import {
   validSquadSignature,
   verifyPayment,
 } from '../../ops/squad';
+import {
+  grossUpForPaystack,
+  initiatePaystackPayment,
+  planPaystackBuyerCharge,
+  validPaystackSignature,
+  verifyPaystackPayment,
+} from '../../ops/paystack';
 import { creditSquadSale } from '../../wallet-entry/ledger';
 
 const FULFILLMENT = ['placed', 'accepted', 'preparing', 'ready', 'collected', 'cancelled'] as const;
 type FulfillmentStatus = (typeof FULFILLMENT)[number];
 
-async function markOrderSquadPaid(
+async function markOrderGatewayPaid(
   strapi: Core.Strapi,
   order: {
     documentId: string;
@@ -29,6 +36,7 @@ async function markOrderSquadPaid(
     buyerId?: number | string | null;
   },
   ref: string,
+  paymentMethod: 'squad' | 'paystack' = 'squad',
 ) {
   const existing = await strapi.documents('api::order.order').findOne({
     documentId: order.documentId,
@@ -47,7 +55,7 @@ async function markOrderSquadPaid(
     documentId: order.documentId,
     data: {
       status: 'paid',
-      paymentMethod: 'squad',
+      paymentMethod,
       paidAt: new Date().toISOString(),
       squadRef: ref,
       platformFee,
@@ -93,8 +101,28 @@ async function markOrderSquadPaid(
   return updated;
 }
 
-/** One Squad ref can cover several stall orders from the same cart checkout. */
-async function markAllOrdersSquadPaidByRef(strapi: Core.Strapi, ref: string) {
+/** @deprecated name kept for Squad call sites — uses markOrderGatewayPaid. */
+async function markOrderSquadPaid(
+  strapi: Core.Strapi,
+  order: {
+    documentId: string;
+    amount: number;
+    code?: string | null;
+    buyerName?: string | null;
+    shopId?: string | null;
+    buyerId?: number | string | null;
+  },
+  ref: string,
+) {
+  return markOrderGatewayPaid(strapi, order, ref, 'squad');
+}
+
+/** One payment ref can cover several stall orders from the same cart checkout. */
+async function markAllOrdersSquadPaidByRef(
+  strapi: Core.Strapi,
+  ref: string,
+  paymentMethod: 'squad' | 'paystack' = 'squad',
+) {
   const orders = await strapi.documents('api::order.order').findMany({
     filters: { squadRef: ref },
     populate: { shop: true, customer: true },
@@ -107,7 +135,7 @@ async function markAllOrdersSquadPaidByRef(strapi: Core.Strapi, ref: string) {
       updated.push(order);
       continue;
     }
-    const row = await markOrderSquadPaid(
+    const row = await markOrderGatewayPaid(
       strapi,
       {
         documentId: order.documentId,
@@ -118,6 +146,7 @@ async function markAllOrdersSquadPaidByRef(strapi: Core.Strapi, ref: string) {
         buyerId: order.customer?.id,
       },
       ref,
+      paymentMethod,
     );
     if (row) updated.push(row);
   }
@@ -172,6 +201,30 @@ async function cartPayload(strapi: Core.Strapi, rows: any[]) {
     const shopId = String(row.product?.shop?.documentId || 'stall');
     byShop.set(shopId, (byShop.get(shopId) || 0) + row.lineTotal);
   }
+
+  // Paystack preferred: student pays Oja % + Paystack fee (grossed up). Stall keeps item total.
+  if (ops?.paystackEnabled) {
+    let ojaFee = 0;
+    for (const shopTotal of byShop.values()) {
+      ojaFee += planPaystackBuyerCharge(shopTotal, ops).ojaFee;
+    }
+    const { chargeNaira, paystackFee } = grossUpForPaystack(subtotal + ojaFee);
+    return {
+      items,
+      subtotal,
+      count: items.length,
+      checkoutFee: ojaFee + paystackFee,
+      ojaFee,
+      paystackFee,
+      total: chargeNaira,
+      buyerFeeEnabled: true,
+      feeModel: 'paystack_buyer',
+      ojaFeePercent: Number(ops?.ojaFeePercent ?? 8),
+      stallOrders: byShop.size,
+      preferredCheckout: 'paystack',
+    };
+  }
+
   let checkoutFee = 0;
   for (const shopTotal of byShop.values()) {
     checkoutFee += computeBuyerCheckoutFee(shopTotal, ops);
@@ -185,6 +238,7 @@ async function cartPayload(strapi: Core.Strapi, rows: any[]) {
     buyerFeeEnabled: ops?.buyerFeeEnabled !== false,
     buyerFeeFlatNaira: Math.max(0, Math.round(Number(ops?.buyerFeeFlatNaira ?? 30))),
     stallOrders: byShop.size,
+    preferredCheckout: ops?.squadEnabled ? 'squad' : 'cash',
   };
 }
 
@@ -549,15 +603,29 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     if (!user) return ctx.unauthorized();
     const body = ctx.request.body?.data ?? {};
     const fulfillment = body.fulfillment === 'delivery' ? 'delivery' : 'pickup';
-    const pay = body.pay === 'cash' ? 'cash' : body.pay === 'squad' ? 'squad' : '';
+    const pay =
+      body.pay === 'cash'
+        ? 'cash'
+        : body.pay === 'squad'
+          ? 'squad'
+          : body.pay === 'paystack'
+            ? 'paystack'
+            : '';
     if (!pay) {
-      return ctx.badRequest('Choose Pay with Squad or Pay cash at pickup');
+      return ctx.badRequest('Choose Pay with Paystack, Squad, or cash at pickup');
     }
     const squadEmail = String(body.email || user.email || '')
       .trim()
       .toLowerCase();
-    if (pay === 'squad' && (!squadEmail || squadEmail.endsWith('@oja.local'))) {
-      return ctx.badRequest('Enter a real email for the Squad receipt');
+    if (
+      (pay === 'squad' || pay === 'paystack') &&
+      (!squadEmail || squadEmail.endsWith('@oja.local'))
+    ) {
+      return ctx.badRequest(
+        pay === 'paystack'
+          ? 'Enter a real email for the Paystack receipt'
+          : 'Enter a real email for the Squad receipt',
+      );
     }
     if (fulfillment === 'delivery' && !body.address) {
       return ctx.badRequest('Add a delivery address before placing this order');
@@ -804,6 +872,116 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           }
         } catch (err: any) {
           strapi.log.warn(`Squad cart start failed: ${err?.message || err}`);
+        }
+      }
+
+      // Paystack: student pays item + Oja % + Paystack fee (grossed up). Stall nets item total.
+      if (pay === 'paystack' && created.length) {
+        try {
+          const ops = await getOps(strapi);
+          let itemTotalSum = 0;
+          let ojaFeeSum = 0;
+          let paystackFeeSum = 0;
+          let chargeTotal = 0;
+          const feePlan: Array<{
+            documentId: string;
+            itemTotal: number;
+            ojaFee: number;
+            paystackFee: number;
+            chargeNaira: number;
+          }> = [];
+
+          for (const row of created) {
+            const itemTotal = Number(row?.amount || 0);
+            const plan = planPaystackBuyerCharge(itemTotal, ops);
+            itemTotalSum += plan.itemTotal;
+            ojaFeeSum += plan.ojaFee;
+            paystackFeeSum += plan.paystackFee;
+            chargeTotal += plan.chargeNaira;
+            feePlan.push({
+              documentId: row.documentId,
+              itemTotal: plan.itemTotal,
+              ojaFee: plan.ojaFee,
+              paystackFee: plan.paystackFee,
+              chargeNaira: plan.chargeNaira,
+            });
+          }
+
+          // One Paystack charge for the cart — gross-up on combined net (items + Oja fees).
+          const desiredNet = itemTotalSum + ojaFeeSum;
+          const cartPlan = grossUpForPaystack(desiredNet);
+          chargeTotal = cartPlan.chargeNaira;
+          paystackFeeSum = cartPlan.paystackFee;
+
+          const primaryId = created[0].documentId as string;
+          const ref = `OJAPAY${String(user.id)}${Date.now().toString().slice(-10)}`.replace(
+            /[^a-zA-Z0-9]/g,
+            '',
+          );
+          const callbackUrl = withPaidCallback(String(body.callbackUrl || '').trim(), primaryId);
+          const subaccountCode =
+            created.length === 1
+              ? (created[0] as any)?.shop?.paystackSubaccountCode || null
+              : null;
+          // Main keeps Oja fee + Paystack fee from gross; after Paystack takes its cut, Oja nets ojaFeeSum.
+          const mainChargeKobo = Math.round((ojaFeeSum + paystackFeeSum) * 100);
+
+          const started = await initiatePaystackPayment(strapi, {
+            email: squadEmail,
+            amountNaira: chargeTotal,
+            transactionRef: ref,
+            callbackUrl,
+            subaccountCode,
+            mainChargeKobo: subaccountCode ? mainChargeKobo : null,
+            metadata: {
+              orderIds: created.map((row) => row.documentId),
+              stallCount: created.length,
+              itemTotal: itemTotalSum,
+              ojaFee: ojaFeeSum,
+              paystackFee: paystackFeeSum,
+              feePaidBy: 'buyer',
+              custom_fields: [
+                { display_name: 'Items', variable_name: 'items', value: String(itemTotalSum) },
+                { display_name: 'Oja fee', variable_name: 'oja_fee', value: String(ojaFeeSum) },
+                {
+                  display_name: 'Paystack fee',
+                  variable_name: 'paystack_fee',
+                  value: String(paystackFeeSum),
+                },
+              ],
+            },
+          });
+          const checkoutUrl = started.checkoutUrl || '';
+
+          for (let i = 0; i < created.length; i += 1) {
+            const plan = feePlan[i];
+            const updated = await strapi.documents('api::order.order').update({
+              documentId: plan.documentId,
+              data: {
+                squadRef: ref,
+                squadCheckoutUrl: checkoutUrl,
+                buyerEmail: squadEmail,
+                platformFee: plan.ojaFee,
+                feePaidBy: 'buyer',
+                paymentMethod: 'paystack',
+              },
+              populate: orderPopulate,
+            });
+            created[i] = updated;
+          }
+
+          if (checkoutUrl) {
+            payments.push({
+              orderId: primaryId,
+              orderIds: created.map((row) => row.documentId),
+              checkoutUrl,
+              transactionRef: ref,
+              checkoutFee: ojaFeeSum + paystackFeeSum,
+              chargeTotal,
+            });
+          }
+        } catch (err: any) {
+          strapi.log.warn(`Paystack cart start failed: ${err?.message || err}`);
         }
       }
 
@@ -1124,7 +1302,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       return;
     }
     if (status === 'success') {
-      const batch = await markAllOrdersSquadPaidByRef(strapi, ref);
+      const batch = await markAllOrdersSquadPaidByRef(strapi, ref, 'squad');
       if (!batch.length) {
         const shops = await strapi.documents('api::shop.shop').findMany({
           filters: { subscriptionSquadRef: ref },
@@ -1135,6 +1313,58 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           await activateShopSubscription(strapi, shop, normalizePaidPlan(shop.subscriptionPlan), ref);
         }
       }
+    }
+    ctx.body = { ok: true };
+  },
+
+  async verifyPaystack(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const order = await strapi.documents('api::order.order').findOne({
+      documentId: ctx.params.id,
+      populate: orderPopulate,
+    });
+    if (!order) return ctx.notFound('Order not found');
+    if ((order as any).customer?.id !== user.id && !ctx.state.isOjaAdmin) {
+      return ctx.forbidden();
+    }
+    const ref = String((order as any).squadRef || ctx.request.body?.reference || '').trim();
+    if (!ref) return ctx.badRequest('No Paystack reference on this order');
+    try {
+      const verified = await verifyPaystackPayment(strapi, ref);
+      const status = String(verified?.status || '').toLowerCase();
+      if (status !== 'success') {
+        return ctx.badRequest('Payment not successful yet');
+      }
+      const batch = await markAllOrdersSquadPaidByRef(strapi, ref, 'paystack');
+      const updated =
+        batch.find((row: any) => row?.documentId === order.documentId) || batch[0] || order;
+      ctx.body = { data: updated, meta: { verified, paidCount: batch.length } };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not verify Paystack payment');
+    }
+  },
+
+  async paystackWebhook(ctx) {
+    const ops = await getOps(strapi);
+    const raw =
+      typeof ctx.request.body === 'string'
+        ? ctx.request.body
+        : (ctx.request as any).rawBody || JSON.stringify(ctx.request.body ?? {});
+    const header = ctx.request.headers['x-paystack-signature'] as string | undefined;
+    if (!ops?.paystackSecretKey || !validPaystackSignature(ops.paystackSecretKey, raw, header)) {
+      return ctx.unauthorized('Invalid Paystack signature');
+    }
+    const payload = typeof ctx.request.body === 'object' ? ctx.request.body : JSON.parse(raw);
+    const event = String(payload?.event || '');
+    const data = payload?.data || {};
+    const ref = String(data?.reference || '').trim();
+    if (!ref) {
+      ctx.body = { ok: true };
+      return;
+    }
+    if (event === 'charge.success' || String(data?.status || '').toLowerCase() === 'success') {
+      await markAllOrdersSquadPaidByRef(strapi, ref, 'paystack');
     }
     ctx.body = { ok: true };
   },

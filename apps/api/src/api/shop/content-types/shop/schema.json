@@ -34,6 +34,7 @@
     "accountName": { "type": "string" },
     "accountNumber": { "type": "string" },
     "squadSubMerchantId": { "type": "string" },
+    "paystackSubaccountCode": { "type": "string" },
     "cover": {
       "type": "media",
       "multiple": false,

@@ -66,5 +66,17 @@ export default {
       handler: 'order.squadWebhook',
       config: { auth: false },
     },
+    {
+      method: 'POST',
+      path: '/orders/:id/verify/paystack',
+      handler: 'order.verifyPaystack',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
+      path: '/payments/paystack/webhook',
+      handler: 'order.paystackWebhook',
+      config: { auth: false },
+    },
   ],
 };

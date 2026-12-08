@@ -1,12 +1,63 @@
 <div class="title-block">
   <p class="eyebrow">Payments</p>
-  <h1>Squad settings</h1>
-  <p class="muted">Paste keys from your Squad dashboard. Sandbox first, then Live when KYC is done.</p>
+  <h1>Payment settings</h1>
+  <p class="muted">
+    Prefer Paystack for student checkout (buyer pays Oja % + Paystack fee). Squad stays available for SMS and fallback.
+  </p>
 </div>
 
 
 @if (settings) {
   <form class="panel" (ngSubmit)="save()">
+    <h2 class="section-title">Paystack (buyer-pays)</h2>
+    <p class="fee-note">
+      Student pays: stall items + Oja fee ({{ settings.ojaFeePercent }}%) + Paystack (~1.5% + ₦100, capped).
+      Stall keeps the listed item total. Webhook:
+      <code>/api/payments/paystack/webhook</code>
+    </p>
+    <div class="row switch">
+      <div>
+        <strong>Enable Paystack on Oja</strong>
+        <p>When on, cart prefers Paystack for card/bank checkout.</p>
+      </div>
+      <p-toggleswitch [(ngModel)]="settings.paystackEnabled" name="paystackEnabled" />
+    </div>
+    <app-field label="Paystack mode">
+      <p-selectbutton
+        [options]="paystackModes"
+        optionLabel="label"
+        optionValue="id"
+        [(ngModel)]="settings.paystackMode"
+        name="paystackMode"
+      />
+    </app-field>
+    <app-field label="Paystack public key">
+      <input
+        pInputText
+        name="paystackPk"
+        [(ngModel)]="settings.paystackPublicKey"
+        placeholder="pk_test_… or pk_live_…"
+      />
+    </app-field>
+    <app-field
+      [label]="
+        settings.hasPaystackSecretKey
+          ? 'Paystack secret key (leave blank to keep current)'
+          : 'Paystack secret key'
+      "
+    >
+      <p-password
+        name="paystackSk"
+        [(ngModel)]="paystackSecretKey"
+        [feedback]="false"
+        [toggleMask]="true"
+        [fluid]="true"
+        placeholder="sk_test_… or sk_live_…"
+      />
+    </app-field>
+
+    <hr class="section-rule" />
+    <h2 class="section-title">Squad (fallback / SMS)</h2>
     <div class="row switch">
       <div>
         <strong>Enable Squad on Oja</strong>
@@ -27,10 +78,12 @@
       <p-password name="sk" [(ngModel)]="secretKey" [feedback]="false" [toggleMask]="true" [fluid]="true" placeholder="sandbox_sk_…" />
     </app-field>
 
-    <app-field label="Oja fee percent (seller cut, if buyer fee off)">
+    <app-field label="Oja fee percent (buyer-pays on Paystack)">
       <p-inputnumber name="fee" [(ngModel)]="settings.ojaFeePercent" [min]="0" [max]="30" [fluid]="true" suffix="%" />
     </app-field>
-    <p class="fee-note">Used only when buyer checkout fee is off. Squad’s ~1.2% is treated as Oja’s cost inside the fee — not stacked on top.</p>
+    <p class="fee-note">
+      On Paystack, students pay this % of item total to Oja (clear cut). Also used as seller cut on Squad when buyer fee is off.
+    </p>
 
     <div class="row switch">
       <div>

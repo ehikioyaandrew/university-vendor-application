@@ -17,6 +17,15 @@
     },
     "squadSecretKey": { "type": "text", "private": true },
     "squadPublicKey": { "type": "string" },
+    "paystackEnabled": { "type": "boolean", "default": false },
+    "paystackMode": {
+      "type": "enumeration",
+      "enum": ["test", "live"],
+      "default": "test"
+    },
+    "paystackSecretKey": { "type": "text", "private": true },
+    "paystackPublicKey": { "type": "string" },
+    "paystackWebhookHint": { "type": "string" },
     "ojaFeePercent": { "type": "integer", "default": 8, "min": 0, "max": 30 },
     "buyerFeeEnabled": { "type": "boolean", "default": true },
     "buyerFeeFlatNaira": { "type": "integer", "default": 30, "min": 0 },

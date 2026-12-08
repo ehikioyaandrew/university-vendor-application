@@ -44,6 +44,12 @@ export default {
     },
     {
       method: 'POST',
+      path: '/shops/mine/paystack',
+      handler: 'shop.syncPaystack',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
       path: '/shops/mine/go-live',
       handler: 'shop.goLive',
       config: { auth: {} },
