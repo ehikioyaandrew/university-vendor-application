@@ -6,6 +6,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
 import { ApiService } from '../../core/api.service';
+import { PosthogService } from '../../core/posthog.service';
 import { SessionService } from '../../core/session.service';
 import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
 import { AuthDoorsComponent } from '../../ui/auth-doors/auth-doors.component';
@@ -32,6 +33,7 @@ export class LoginComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+  private readonly posthog = inject(PosthogService);
   mode: Mode = 'login';
   phone = '';
   /** Email or phone for forgot / reset. */
@@ -78,10 +80,13 @@ export class LoginComponent {
       next: (auth) => {
         this.busy = false;
         this.session.save(auth.jwt, auth.user);
+        this.posthog.capture('user_logged_in', { role: 'seller' });
+        this.posthog.log('seller login succeeded', { role: 'seller' });
         this.router.navigateByUrl('/dashboard');
       },
       error: (err) => {
         this.busy = false;
+        this.posthog.log('seller login failed', { role: 'seller', http_status: Number(err?.status) || 0 }, 'warn');
         const msg = String(err?.error?.error?.message || err?.error?.message || '');
         if (/not found|no seller/i.test(msg)) {
           this.error = 'No seller account for that phone. Sign up as a stall first, or check the number.';

@@ -2,6 +2,8 @@ import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { ToastModule } from 'primeng/toast';
 import { LoadingService } from './core/loading.service';
+import { PosthogService } from './core/posthog.service';
+import { SessionService } from './core/session.service';
 import { ThemeService } from './core/theme.service';
 import { OjaLoaderComponent } from './ui/oja-loader/oja-loader.component';
 
@@ -17,5 +19,8 @@ export class AppComponent {
   constructor() {
     // Apply locked Direction A light/dark tokens before child routes paint.
     inject(ThemeService);
+    // Init analytics (no-op without posthogKey); identify returning sessions.
+    const posthog = inject(PosthogService);
+    posthog.identify(inject(SessionService).user());
   }
 }

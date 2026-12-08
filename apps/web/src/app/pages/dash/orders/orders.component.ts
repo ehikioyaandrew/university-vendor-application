@@ -9,6 +9,7 @@ import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { Order } from '../../../core/models';
+import { PosthogService } from '../../../core/posthog.service';
 import { PhotoComponent } from '../../../shell/photo/photo.component';
 import { FieldComponent } from '../../../ui/field/field.component';
 import { StallStore } from '../stall.store';
@@ -36,6 +37,7 @@ export class DashOrdersComponent {
   readonly stall = inject(StallStore);
   private readonly api = inject(ApiService);
   private readonly notify = inject(NotifyService);
+  private readonly posthog = inject(PosthogService);
   filter: 'all' | 'cash' | 'transfer' | 'squad' | 'owed' = 'all';
   stage: 'all' | 'placed' | 'accepted' | 'preparing' | 'ready' | 'collected' = 'all';
   dateRange: 'day' | 'week' | 'month' | 'all' = 'day';
@@ -272,6 +274,12 @@ export class DashOrdersComponent {
     this.api.settleOrder(token, order.documentId, input).subscribe({
       next: () => {
         this.busy = false;
+        this.posthog.capture('order_status_updated', {
+          status: input.status,
+          fulfillment_status: input.fulfillmentStatus,
+          payment_method: input.paymentMethod,
+          amount: order.amount,
+        });
         this.selectedId = order.documentId;
         this.stall.refreshLive();
       },

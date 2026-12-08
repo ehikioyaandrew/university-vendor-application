@@ -8,6 +8,7 @@ import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
 import { SelectModule } from 'primeng/select';
 import { ApiService } from '../../core/api.service';
+import { PosthogService } from '../../core/posthog.service';
 import { SessionService } from '../../core/session.service';
 import { StallPlanOption, University } from '../../core/models';
 import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component';
@@ -35,6 +36,7 @@ export class SignupComponent {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+  private readonly posthog = inject(PosthogService);
 
   universities: University[] = [];
   plans: StallPlanOption[] = [];
@@ -92,6 +94,7 @@ export class SignupComponent {
       .subscribe({
         next: (auth) => {
           this.session.save(auth.jwt, auth.user);
+          this.posthog.capture('seller_signed_up', { plan: this.plan });
           this.api
             .openShop(auth.jwt, {
               name: this.shop,
@@ -100,7 +103,10 @@ export class SignupComponent {
               subscriptionPlan: this.plan,
             })
             .subscribe({
-              next: () => this.startSubscriptionPay(auth.jwt),
+              next: () => {
+                this.posthog.capture('shop_created', { plan: this.plan, campus_id: this.university });
+                this.startSubscriptionPay(auth.jwt);
+              },
               error: (err) => {
                 this.busy = false;
                 this.error = err?.error?.error?.message ?? 'The account was created, but the shop was not.';

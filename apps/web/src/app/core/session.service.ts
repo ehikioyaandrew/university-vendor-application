@@ -1,11 +1,14 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { AuthUser } from './models';
+import { PosthogService } from './posthog.service';
 
 const TOKEN = 'oja.jwt';
 const USER = 'oja.user';
 
 @Injectable({ providedIn: 'root' })
 export class SessionService {
+  private readonly posthog = inject(PosthogService);
+
   token(): string | null {
     return localStorage.getItem(TOKEN);
   }
@@ -18,11 +21,13 @@ export class SessionService {
   save(token: string, user: AuthUser) {
     localStorage.setItem(TOKEN, token);
     localStorage.setItem(USER, JSON.stringify(user));
+    this.posthog.identify(user);
   }
 
   clear() {
     localStorage.removeItem(TOKEN);
     localStorage.removeItem(USER);
+    this.posthog.reset();
   }
 
   /** Campus buyer (student) vs stall seller. */

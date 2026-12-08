@@ -10,6 +10,7 @@ import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { StallWallet } from '../../../core/models';
+import { PosthogService } from '../../../core/posthog.service';
 import { StallStore } from '../stall.store';
 
 @Component({
@@ -32,6 +33,7 @@ export class DashWalletComponent {
   private readonly api = inject(ApiService);
   private readonly notify = inject(NotifyService);
   readonly stall = inject(StallStore);
+  private readonly posthog = inject(PosthogService);
 
   wallet: StallWallet | null = null;
   amount: number | null = null;
@@ -92,6 +94,7 @@ export class DashWalletComponent {
         this.busy = false;
         this.wallet = response.data;
         this.note = '';
+        this.posthog.capture('payout_requested', { amount });
         this.notify.ok('Payout requested — Oja will send to your bank and mark it paid.');
       },
       error: (err) => {
@@ -110,6 +113,7 @@ export class DashWalletComponent {
         this.busy = false;
         this.wallet = response.data;
         this.stall.load();
+        this.posthog.capture('stall_plan_paid_from_wallet', { amount: response.meta?.amount });
         this.notify.ok(
           `Stall plan paid from wallet${response.meta?.amount ? ` (₦${response.meta.amount})` : ''}.`,
         );

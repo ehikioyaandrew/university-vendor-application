@@ -11,6 +11,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
+import { PosthogService } from '../../../core/posthog.service';
 import { assetUrl } from '../../../core/media';
 import { Category, Product, ProductDetail } from '../../../core/models';
 import { FieldComponent } from '../../../ui/field/field.component';
@@ -40,6 +41,7 @@ export class DashItemsComponent {
   readonly stall = inject(StallStore);
   private readonly api = inject(ApiService);
   private readonly notify = inject(NotifyService);
+  private readonly posthog = inject(PosthogService);
 
   query = '';
   filterId: 'all' | 'none' | string = 'all';
@@ -344,8 +346,17 @@ export class DashItemsComponent {
         ? this.api.updateProduct(token, this.editingId, body)
         : this.api.addProduct(token, body);
 
+      const isNew = !this.editing;
       request.subscribe({
         next: () => {
+          if (isNew) {
+            this.posthog.capture('product_listed', {
+              category_id: this.category,
+              price: payload.price,
+              has_image: !!image,
+              tracks_stock: this.trackStock,
+            });
+          }
           this.busy = false;
           this.modalOpen = false;
           this.filterId = this.category || 'all';
