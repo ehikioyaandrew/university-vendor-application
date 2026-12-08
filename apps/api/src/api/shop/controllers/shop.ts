@@ -418,9 +418,21 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       return;
     }
 
-    const email = String(body.email || user.email || '').trim();
-    if (!email || email.endsWith('@oja.local') || email.endsWith('@sellers.oja.local')) {
+    const email = String(body.email || user.contactEmail || user.email || '').trim().toLowerCase();
+    if (!email || email.endsWith('@oja.local') || email.endsWith('@buyers.oja.local') || email.endsWith('@sellers.oja.local')) {
       return ctx.badRequest('Enter a real email for the Squad receipt');
+    }
+
+    // Keep contact email on the seller so forgot-password can mail a code.
+    if (!user.contactEmail || String(user.contactEmail).toLowerCase() !== email) {
+      try {
+        await strapi.db.query('plugin::users-permissions.user').update({
+          where: { id: user.id },
+          data: { contactEmail: email },
+        });
+      } catch (error: any) {
+        strapi.log.warn(`Could not save seller contactEmail: ${error?.message || error}`);
+      }
     }
 
     const callbackUrl = String(body.callbackUrl || '').trim() || undefined;

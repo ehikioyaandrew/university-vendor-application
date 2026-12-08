@@ -19,28 +19,41 @@
       } @else if (mode === 'forgot') {
         <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">Reset password.</h1>
         <p class="m-0 font-semibold leading-relaxed text-oja-muted">
-          We’ll text a code to the stall phone. Seller accounts don’t use email login.
+          We’ll email a code to the stall contact email. If email isn’t set, we’ll try SMS to the stall phone.
         </p>
       } @else {
         <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">New password.</h1>
         <p class="m-0 font-semibold leading-relaxed text-oja-muted">
-          Enter the SMS code and choose a new password for this stall.
+          Enter the 6-digit code and choose a new password for this stall.
         </p>
       }
     </div>
 
-    <app-field label="Phone">
-      <input
-        pInputText
-        name="phone"
-        [(ngModel)]="phone"
-        inputmode="tel"
-        autocomplete="username"
-        placeholder="080…"
-        required
-        [readonly]="mode === 'reset'"
-      />
-    </app-field>
+    @if (mode === 'login') {
+      <app-field label="Phone">
+        <input
+          pInputText
+          name="phone"
+          [(ngModel)]="phone"
+          inputmode="tel"
+          autocomplete="username"
+          placeholder="080…"
+          required
+        />
+      </app-field>
+    } @else {
+      <app-field label="Email or phone">
+        <input
+          pInputText
+          name="identifier"
+          [(ngModel)]="identifier"
+          autocomplete="username"
+          placeholder="you@email.com or 080…"
+          required
+          [readonly]="mode === 'reset'"
+        />
+      </app-field>
+    }
 
     @if (mode === 'login') {
       <app-field label="Password">
@@ -56,7 +69,7 @@
     }
 
     @if (mode === 'reset') {
-      <app-field label="SMS code">
+      <app-field label="Reset code">
         <input
           pInputText
           name="code"
@@ -99,7 +112,7 @@
     <p-button
       type="submit"
       styleClass="oja-auth-primary"
-      [label]="mode === 'login' ? 'Enter Oja' : mode === 'forgot' ? 'Send SMS code' : 'Save & enter'"
+      [label]="mode === 'login' ? 'Enter Oja' : mode === 'forgot' ? 'Send reset code' : 'Save & enter'"
       [fluid]="true"
       [loading]="busy"
       [disabled]="busy"
@@ -110,7 +123,7 @@
         <p class="m-0 font-semibold text-oja-muted">
           Forgot password?
           <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="showForgot()">
-            Reset with SMS
+            Reset with email
           </button>
         </p>
         <p class="m-0 font-semibold text-oja-muted">
@@ -118,12 +131,12 @@
         </p>
         <p class="m-0 text-[13px] font-semibold text-oja-muted">
           Shopping as a student?
-          <a class="font-extrabold text-oja-deep" routerLink="/buy">Student door</a>
+          <a class="font-extrabold text-oja-deep" routerLink="/buyer-login">Student door</a>
         </p>
       } @else {
         <p class="m-0 font-semibold text-oja-muted">
           <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="showLogin()">
-            Back to sign in
+            Back to login
           </button>
         </p>
       }

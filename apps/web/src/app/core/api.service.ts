@@ -134,13 +134,30 @@ export class ApiService {
     );
   }
 
-  register(input: { phone: string; password: string; name: string }) {
+  register(input: { phone: string; password: string; name: string; email?: string }) {
     const digits = normalizeNgPhone(input.phone);
-    return this.http.post<AuthResponse>(`${this.base}/api/auth/local/register`, {
-      username: `oja${digits}`,
-      email: `${digits}@sellers.oja.local`,
-      password: input.password,
-    });
+    const email = String(input.email || '').trim().toLowerCase();
+    return this.http
+      .post<AuthResponse>(`${this.base}/api/auth/seller/register`, {
+        phone: digits,
+        password: input.password,
+        name: input.name,
+        ...(email ? { email } : {}),
+      })
+      .pipe(
+        catchError((err) => {
+          const status = err?.status;
+          // Older API builds won't have /auth/seller/register yet.
+          if (status !== 404 && status !== 405) {
+            return throwError(() => err);
+          }
+          return this.http.post<AuthResponse>(`${this.base}/api/auth/local/register`, {
+            username: `oja${digits}`,
+            email: `${digits}@sellers.oja.local`,
+            password: input.password,
+          });
+        }),
+      );
   }
 
   login(input: { phone: string; password: string }) {
@@ -161,19 +178,22 @@ export class ApiService {
       );
   }
 
-  sellerForgotPassword(phone: string) {
-    return this.http.post<{ data: { ok: boolean; message: string; smsSent?: boolean } }>(
-      `${this.base}/api/auth/seller/forgot-password`,
-      { phone: normalizeNgPhone(phone) },
-    );
+  sellerForgotPassword(identifier: string) {
+    const raw = String(identifier || '').trim();
+    const body = raw.includes('@')
+      ? { email: raw.toLowerCase() }
+      : { phone: normalizeNgPhone(raw) };
+    return this.http.post<{
+      data: { ok: boolean; message: string; emailSent?: boolean; smsSent?: boolean };
+    }>(`${this.base}/api/auth/seller/forgot-password`, body);
   }
 
-  sellerResetPassword(input: { phone: string; code: string; password: string }) {
-    return this.http.post<AuthResponse>(`${this.base}/api/auth/seller/reset-password`, {
-      phone: normalizeNgPhone(input.phone),
-      code: input.code,
-      password: input.password,
-    });
+  sellerResetPassword(input: { phone?: string; email?: string; identifier?: string; code: string; password: string }) {
+    const raw = String(input.identifier || input.email || input.phone || '').trim();
+    const body = raw.includes('@')
+      ? { email: raw.toLowerCase(), code: input.code, password: input.password }
+      : { phone: normalizeNgPhone(raw), code: input.code, password: input.password };
+    return this.http.post<AuthResponse>(`${this.base}/api/auth/seller/reset-password`, body);
   }
 
   adminResetSellerPassword(token: string, shopId: string, password: string) {

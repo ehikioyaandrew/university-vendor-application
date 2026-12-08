@@ -53,6 +53,10 @@
       "configurable": false
     },
     "phone": { "type": "string" },
+    "contactEmail": {
+      "type": "email",
+      "required": false
+    },
     "displayName": { "type": "string" },
     "profileComplete": { "type": "boolean", "default": false },
     "avatar": {
