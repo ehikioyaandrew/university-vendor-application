@@ -229,8 +229,13 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     const id = ctx.params.id;
     const body = ctx.request.body?.data ?? {};
     const data: Record<string, unknown> = {};
-    if (body.subscriptionPlan === 'free' || body.subscriptionPlan === 'monthly' || body.subscriptionPlan === 'yearly') {
-      data.subscriptionPlan = body.subscriptionPlan;
+    if (
+      body.subscriptionPlan === 'free' ||
+      body.subscriptionPlan === 'monthly' ||
+      body.subscriptionPlan === 'yearly' ||
+      body.subscriptionPlan === 'semester'
+    ) {
+      data.subscriptionPlan = body.subscriptionPlan === 'monthly' ? 'semester' : body.subscriptionPlan;
     }
     if (
       body.subscriptionStatus === 'active' ||
@@ -445,8 +450,10 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (Number.isInteger(Number(body.buyerFeeMinNetNaira))) {
       data.buyerFeeMinNetNaira = Math.max(0, Math.round(Number(body.buyerFeeMinNetNaira)));
     }
-    if (Number.isInteger(Number(body.monthlyPlanNaira))) {
-      data.monthlyPlanNaira = Math.max(0, Math.round(Number(body.monthlyPlanNaira)));
+    if (Number.isInteger(Number(body.semesterPlanNaira ?? body.monthlyPlanNaira))) {
+      const semester = Math.max(0, Math.round(Number(body.semesterPlanNaira ?? body.monthlyPlanNaira)));
+      data.semesterPlanNaira = semester;
+      data.monthlyPlanNaira = semester; // legacy column mirrors semester price
     }
     if (Number.isInteger(Number(body.yearlyPlanNaira))) {
       data.yearlyPlanNaira = Math.max(0, Math.round(Number(body.yearlyPlanNaira)));

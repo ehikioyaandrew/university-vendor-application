@@ -1,21 +1,34 @@
 import type { Core } from '@strapi/strapi';
 import { getOps } from '../ops/squad';
 
-export const DEFAULT_MONTHLY_PLAN_NAIRA = 5000;
-export const DEFAULT_YEARLY_PLAN_NAIRA = 50000;
+/** Clear campus price: ₦5,000 per semester (not monthly). */
+export const DEFAULT_SEMESTER_PLAN_NAIRA = 5000;
+/** Optional full-year (≈2 semesters) with a small discount. */
+export const DEFAULT_YEARLY_PLAN_NAIRA = 9000;
 
-export type PaidPlan = 'monthly' | 'yearly';
+/** ~5 months — typical Nigerian uni semester length for stall access. */
+export const SEMESTER_LENGTH_MONTHS = 5;
+
+export type PaidPlan = 'semester' | 'yearly';
 
 export function normalizePaidPlan(raw: unknown): PaidPlan {
-  return raw === 'yearly' ? 'yearly' : 'monthly';
+  if (raw === 'yearly') return 'yearly';
+  // Legacy "monthly" stalls map to semester pricing/duration.
+  return 'semester';
 }
 
 export async function planPrices(strapi: Core.Strapi) {
   const ops = await getOps(strapi);
-  const monthly = Math.max(0, Math.round(Number(ops?.monthlyPlanNaira ?? DEFAULT_MONTHLY_PLAN_NAIRA)));
+  // monthlyPlanNaira column kept for DB compat — it now stores the semester price.
+  const semester = Math.max(
+    0,
+    Math.round(Number((ops as any)?.semesterPlanNaira ?? ops?.monthlyPlanNaira ?? DEFAULT_SEMESTER_PLAN_NAIRA)),
+  );
   const yearly = Math.max(0, Math.round(Number(ops?.yearlyPlanNaira ?? DEFAULT_YEARLY_PLAN_NAIRA)));
   return {
-    monthlyNaira: monthly || DEFAULT_MONTHLY_PLAN_NAIRA,
+    semesterNaira: semester || DEFAULT_SEMESTER_PLAN_NAIRA,
+    /** @deprecated use semesterNaira — kept for older clients */
+    monthlyNaira: semester || DEFAULT_SEMESTER_PLAN_NAIRA,
     yearlyNaira: yearly || DEFAULT_YEARLY_PLAN_NAIRA,
     currency: 'NGN' as const,
   };
@@ -23,13 +36,13 @@ export async function planPrices(strapi: Core.Strapi) {
 
 export async function amountForPlan(strapi: Core.Strapi, plan: PaidPlan) {
   const prices = await planPrices(strapi);
-  return plan === 'yearly' ? prices.yearlyNaira : prices.monthlyNaira;
+  return plan === 'yearly' ? prices.yearlyNaira : prices.semesterNaira;
 }
 
 export function endsAtForPlan(plan: PaidPlan, from = new Date()) {
   const end = new Date(from);
   if (plan === 'yearly') end.setFullYear(end.getFullYear() + 1);
-  else end.setMonth(end.getMonth() + 1);
+  else end.setMonth(end.getMonth() + SEMESTER_LENGTH_MONTHS);
   return end.toISOString();
 }
 
@@ -47,7 +60,8 @@ export function shopNeedsSubscriptionPay(shop?: {
 } | null) {
   if (!shop) return false;
   if (shop.subscriptionStatus === 'waived') return false;
-  if (shop.subscriptionPlan !== 'monthly' && shop.subscriptionPlan !== 'yearly') return false;
+  const plan = shop.subscriptionPlan;
+  if (plan !== 'semester' && plan !== 'monthly' && plan !== 'yearly') return false;
   return shop.subscriptionStatus === 'expired' || shop.subscriptionStatus === 'grace';
 }
 

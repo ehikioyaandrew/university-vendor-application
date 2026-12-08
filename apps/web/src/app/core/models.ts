@@ -18,7 +18,7 @@ export interface Shop {
   opensAt?: string | null;
   createdAt?: string;
   status?: 'pending' | 'live' | 'suspended' | null;
-  subscriptionPlan?: 'free' | 'monthly' | 'yearly' | null;
+  subscriptionPlan?: 'free' | 'monthly' | 'yearly' | 'semester' | null;
   subscriptionStatus?: 'active' | 'grace' | 'expired' | 'waived' | null;
   subscriptionEndsAt?: string | null;
   subscriptionSquadRef?: string | null;
@@ -94,6 +94,7 @@ export interface SquadSettings {
   buyerFeeCapNaira: number;
   buyerFeeMinNetNaira?: number;
   monthlyPlanNaira: number;
+  semesterPlanNaira?: number;
   yearlyPlanNaira: number;
   squadWebhookHint: string;
   hasSecretKey: boolean;
@@ -110,7 +111,7 @@ export interface SquadSettings {
 }
 
 export interface StallPlanOption {
-  id: 'monthly' | 'yearly';
+  id: 'semester' | 'yearly' | 'monthly';
   label: string;
   amountNaira: number;
   blurb: string;

@@ -144,7 +144,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       meta: {
         needsSubscriptionPay: true,
         plan,
-        amountNaira: plan === 'yearly' ? prices.yearlyNaira : prices.monthlyNaira,
+        amountNaira: plan === 'yearly' ? prices.yearlyNaira : prices.semesterNaira,
       },
     };
   },
@@ -400,16 +400,16 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
         currency: prices.currency,
         plans: [
           {
-            id: 'monthly',
-            label: 'Monthly',
-            amountNaira: prices.monthlyNaira,
-            blurb: 'Pay each month to keep your stall on campus.',
+            id: 'semester',
+            label: 'Per semester',
+            amountNaira: prices.semesterNaira,
+            blurb: '₦5,000 clear per semester — keeps your stall live for the term.',
           },
           {
             id: 'yearly',
-            label: 'Yearly',
+            label: 'Full year',
             amountNaira: prices.yearlyNaira,
-            blurb: 'One year on the shelf — better rate than monthly.',
+            blurb: 'Two semesters in one go — a little less than paying twice.',
           },
         ],
       },

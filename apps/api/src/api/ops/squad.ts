@@ -43,7 +43,8 @@ export async function ensureOps(strapi: Core.Strapi) {
         ojaFeePercent: 2.5,
         ...BUYER_FEE_DEFAULTS,
         monthlyPlanNaira: 5000,
-        yearlyPlanNaira: 50000,
+        semesterPlanNaira: 5000,
+        yearlyPlanNaira: 9000,
         squadWebhookHint: '/api/payments/squad/webhook',
       },
     });
@@ -306,6 +307,7 @@ export function publicSettings(ops: {
   buyerFeeCapNaira?: number | null;
   buyerFeeMinNetNaira?: number | null;
   monthlyPlanNaira?: number | null;
+  semesterPlanNaira?: number | null;
   yearlyPlanNaira?: number | null;
   squadWebhookHint?: string | null;
   squadSecretKey?: string | null;
@@ -348,8 +350,15 @@ export function publicSettings(ops: {
       0,
       Math.round(Number(ops?.buyerFeeMinNetNaira ?? BUYER_FEE_DEFAULTS.buyerFeeMinNetNaira)),
     ),
-    monthlyPlanNaira: Math.max(0, Math.round(Number(ops?.monthlyPlanNaira ?? 5000))),
-    yearlyPlanNaira: Math.max(0, Math.round(Number(ops?.yearlyPlanNaira ?? 50000))),
+    monthlyPlanNaira: Math.max(
+      0,
+      Math.round(Number((ops as any)?.semesterPlanNaira ?? ops?.monthlyPlanNaira ?? 5000)),
+    ),
+    semesterPlanNaira: Math.max(
+      0,
+      Math.round(Number((ops as any)?.semesterPlanNaira ?? ops?.monthlyPlanNaira ?? 5000)),
+    ),
+    yearlyPlanNaira: Math.max(0, Math.round(Number(ops?.yearlyPlanNaira ?? 9000))),
     squadWebhookHint: ops?.squadWebhookHint || '/api/payments/squad/webhook',
     hasSecretKey: !!ops?.squadSecretKey,
     squadSmsEnabled: !!ops?.squadSmsEnabled,

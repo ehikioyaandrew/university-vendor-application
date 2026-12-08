@@ -68,6 +68,9 @@ export class AdminSettingsComponent {
         if (data && !String(data.whatsappTemplateLanguage || '').trim()) {
           data.whatsappTemplateLanguage = 'en';
         }
+        if (data && data.semesterPlanNaira == null && data.monthlyPlanNaira != null) {
+          data.semesterPlanNaira = data.monthlyPlanNaira;
+        }
         this.settings = data;
       },
       error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load settings.'),
@@ -92,7 +95,10 @@ export class AdminSettingsComponent {
         buyerFeePercent: this.settings.buyerFeePercent,
         buyerFeeCapNaira: this.settings.buyerFeeCapNaira,
         buyerFeeMinNetNaira: this.settings.buyerFeeMinNetNaira ?? 20,
-        monthlyPlanNaira: this.settings.monthlyPlanNaira,
+        semesterPlanNaira:
+          this.settings.semesterPlanNaira ?? this.settings.monthlyPlanNaira,
+        monthlyPlanNaira:
+          this.settings.semesterPlanNaira ?? this.settings.monthlyPlanNaira,
         yearlyPlanNaira: this.settings.yearlyPlanNaira,
         squadSmsEnabled: this.settings.squadSmsEnabled,
         squadSenderId: this.settings.squadSenderId,

@@ -47,7 +47,7 @@ export class SignupComponent {
   password = '';
   shop = '';
   spot = '';
-  plan: 'monthly' | 'yearly' = 'monthly';
+  plan: 'semester' | 'yearly' | 'monthly' = 'semester';
   error = '';
   busy = false;
 
@@ -63,13 +63,23 @@ export class SignupComponent {
       next: (response) => {
         this.plans = response.data?.plans ?? [];
         if (!this.plans.some((row) => row.id === this.plan)) {
-          this.plan = this.plans[0]?.id ?? 'monthly';
+          this.plan = this.plans[0]?.id ?? 'semester';
         }
       },
       error: () => {
         this.plans = [
-          { id: 'monthly', label: 'Monthly', amountNaira: 5000, blurb: 'Pay each month to keep your stall on campus.' },
-          { id: 'yearly', label: 'Yearly', amountNaira: 50000, blurb: 'One year on the shelf — better rate than monthly.' },
+          {
+            id: 'semester',
+            label: 'Per semester',
+            amountNaira: 5000,
+            blurb: '₦5,000 clear per semester — keeps your stall live for the term.',
+          },
+          {
+            id: 'yearly',
+            label: 'Full year',
+            amountNaira: 9000,
+            blurb: 'Two semesters in one go — a little less than paying twice.',
+          },
         ];
       },
     });

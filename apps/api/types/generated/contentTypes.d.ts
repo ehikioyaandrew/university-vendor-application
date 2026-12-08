@@ -823,7 +823,7 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
       > &
       Schema.Attribute.DefaultTo<5000>;
     note: Schema.Attribute.String;
-    ojaFeePercent: Schema.Attribute.Integer &
+    ojaFeePercent: Schema.Attribute.Decimal &
       Schema.Attribute.SetMinMax<
         {
           max: 30;
@@ -831,7 +831,7 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
         },
         number
       > &
-      Schema.Attribute.DefaultTo<8>;
+      Schema.Attribute.DefaultTo<2.5>;
     paystackEnabled: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     paystackMode: Schema.Attribute.Enumeration<['test', 'live']> &
@@ -840,6 +840,14 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
     paystackSecretKey: Schema.Attribute.Text & Schema.Attribute.Private;
     paystackWebhookHint: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    semesterPlanNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<5000>;
     squadEnabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     squadMode: Schema.Attribute.Enumeration<['sandbox', 'live']> &
       Schema.Attribute.DefaultTo<'sandbox'>;
@@ -869,7 +877,7 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
         },
         number
       > &
-      Schema.Attribute.DefaultTo<50000>;
+      Schema.Attribute.DefaultTo<9000>;
   };
 }
 
@@ -1154,7 +1162,7 @@ export interface ApiShopShop extends Struct.CollectionTypeSchema {
       Schema.Attribute.DefaultTo<'pending'>;
     subscriptionEndsAt: Schema.Attribute.DateTime;
     subscriptionPlan: Schema.Attribute.Enumeration<
-      ['free', 'monthly', 'yearly']
+      ['free', 'monthly', 'yearly', 'semester']
     > &
       Schema.Attribute.DefaultTo<'free'>;
     subscriptionSquadRef: Schema.Attribute.String;

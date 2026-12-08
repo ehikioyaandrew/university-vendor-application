@@ -122,13 +122,21 @@
       stall order; multi-shop carts pay once on Squad.
     </p>
 
-    <app-field label="Monthly stall plan (₦)">
-      <p-inputnumber name="monthlyPlan" [(ngModel)]="settings.monthlyPlanNaira" [min]="0" [fluid]="true" />
+    <app-field label="Semester stall plan (₦)">
+      <p-inputnumber
+        name="semesterPlan"
+        [(ngModel)]="settings.semesterPlanNaira"
+        [min]="0"
+        [fluid]="true"
+      />
     </app-field>
-    <app-field label="Yearly stall plan (₦)">
+    <app-field label="Full-year stall plan (₦)">
       <p-inputnumber name="yearlyPlan" [(ngModel)]="settings.yearlyPlanNaira" [min]="0" [fluid]="true" />
     </app-field>
-    <p class="fee-note">Shown on seller signup. Sellers pay this with Squad after creating a stall (unless you Waive them on Money).</p>
+    <p class="fee-note">
+      Default <strong>₦5,000 per semester</strong> (clear). Full year is optional (~2 semesters). Sellers pay after
+      creating a stall unless you Waive them on Money.
+    </p>
 
     <div class="row switch">
       <div>

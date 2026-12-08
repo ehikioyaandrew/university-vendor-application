@@ -98,7 +98,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   previewUrl = '';
   reviews: Review[] = [];
   plans: StallPlanOption[] = [];
-  payPlan: 'monthly' | 'yearly' = 'monthly';
+  payPlan: 'semester' | 'yearly' | 'monthly' = 'semester';
   payMethod: PayMethod = 'cash';
   payEmail = '';
 
@@ -121,7 +121,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
       next: (response) => {
         this.plans = response.data?.plans ?? [];
         if (!this.plans.some((row) => row.id === this.payPlan)) {
-          this.payPlan = this.plans[0]?.id ?? 'monthly';
+          this.payPlan = this.plans[0]?.id ?? 'semester';
         }
       },
       error: () => (this.plans = []),
@@ -170,7 +170,13 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   get needsSubscriptionPay() {
     const shop = this.stall.shop;
     if (!shop || shop.subscriptionStatus === 'waived') return false;
-    if (shop.subscriptionPlan !== 'monthly' && shop.subscriptionPlan !== 'yearly') return false;
+    if (
+      shop.subscriptionPlan !== 'semester' &&
+      shop.subscriptionPlan !== 'monthly' &&
+      shop.subscriptionPlan !== 'yearly'
+    ) {
+      return false;
+    }
     return shop.subscriptionStatus === 'expired' || shop.subscriptionStatus === 'grace';
   }
 
@@ -219,8 +225,12 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     this.bankCode = shop.bankCode || '';
     this.accountName = shop.accountName || '';
     this.accountNumber = shop.accountNumber || '';
-    if (shop.subscriptionPlan === 'monthly' || shop.subscriptionPlan === 'yearly') {
-      this.payPlan = shop.subscriptionPlan;
+    if (
+      shop.subscriptionPlan === 'semester' ||
+      shop.subscriptionPlan === 'monthly' ||
+      shop.subscriptionPlan === 'yearly'
+    ) {
+      this.payPlan = shop.subscriptionPlan === 'monthly' ? 'semester' : shop.subscriptionPlan;
     }
     this.seededFor = shop.documentId;
   }
