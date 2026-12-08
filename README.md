@@ -89,7 +89,6 @@ Ops notes: `infra/aws/PIPELINE.md`, `infra/aws/CLOUDFRONT-STAGING.md`, `infra/aw
 
 - **Student** — browse stalls, cart, checkout  
 - **Seller** — stall dashboard, listings, orders (login is phone-based; password reset prefers email when `contactEmail` is set, SMS fallback if Squad SMS is on)  
-- **Ops** — campus admin at `/ops` (separate from Strapi `/admin`)
 
 ## License
 
