@@ -128,30 +128,33 @@
                 <span>Items ({{ cart.count || cart.items.length }})</span>
                 <b>₦{{ cart.subtotal | number }}</b>
               </div>
-              @if (cart.buyerFeeEnabled && (cart.checkoutFee || 0) > 0) {
+              @if (preferredPay === 'paystack' && (cart.ojaFee || 0) > 0) {
+                <div>
+                  <span>Oja fee ({{ cart.ojaFeePercent || 2.5 }}%)</span>
+                  <b>₦{{ cart.ojaFee | number }}</b>
+                </div>
+                <div>
+                  <span>Paystack fee</span>
+                  <b>₦{{ (cart.paystackFee || 0) | number }}</b>
+                </div>
+                <p class="cart-fee-note">
+                  ~{{ cart.campusFeePercent || 4 }}% campus total. Stalls keep the listed item total.
+                  @if ((cart.stallOrders || 1) > 1) {
+                    One Paystack pay for {{ cart.stallOrders }} stalls.
+                  }
+                </p>
+              } @else if (cart.buyerFeeEnabled && (cart.checkoutFee || 0) > 0) {
                 <div>
                   <span>
-                    @if (preferredPay === 'paystack') {
-                      Campus fee (~{{ cart.campusFeePercent || 5 }}%)
-                      @if ((cart.stallOrders || 1) > 1) {
-                        ({{ cart.stallOrders }} stalls · one Paystack pay)
-                      }
-                    } @else {
-                      Checkout fee
-                      @if ((cart.stallOrders || 1) > 1) {
-                        ({{ cart.stallOrders }} stalls · one Squad pay)
-                      }
+                    Checkout fee
+                    @if ((cart.stallOrders || 1) > 1) {
+                      ({{ cart.stallOrders }} stalls · one Squad pay)
                     }
                   </span>
                   <b>₦{{ cart.checkoutFee | number }}</b>
                 </div>
                 <p class="cart-fee-note">
-                  @if (preferredPay === 'paystack') {
-                    ~{{ cart.campusFeePercent || 5 }}% total: Oja {{ cart.ojaFeePercent || 3.5 }}% + Paystack ~{{ cart.paystackSharePercent || 1.5 }}%.
-                    Stalls keep the listed item total.
-                  } @else {
-                    Campus fee so stalls keep listed prices. Scales with cart size to cover Squad’s cut.
-                  }
+                  Campus fee so stalls keep listed prices. Scales with cart size to cover Squad’s cut.
                 </p>
               }
               <div>

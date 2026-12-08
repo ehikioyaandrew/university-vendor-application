@@ -12,12 +12,12 @@ export const PAYSTACK_FLAT_WAIVE_UNDER_NAIRA = 2500;
 export const PAYSTACK_FEE_CAP_NAIRA = 2000;
 
 /**
- * Campus story for students: ~5% checkout fee on items =
- * Oja 3.5% (clear keep) + Paystack ~1.5% (gateway). Paystack’s real fee
+ * Campus story for students: ~4% checkout fee on items =
+ * Oja 2.5% (clear keep) + Paystack ~1.5% (gateway). Paystack’s real fee
  * (1.5% + ₦100 when applicable) is still paid by the student via gross-up
- * so it never eats Oja’s 3.5%.
+ * so it never eats Oja’s 2.5%.
  */
-export const OJA_FEE_PERCENT_DEFAULT = 3.5;
+export const OJA_FEE_PERCENT_DEFAULT = 2.5;
 export const PAYSTACK_SHARE_PERCENT = 1.5;
 export const CAMPUS_FEE_PERCENT = OJA_FEE_PERCENT_DEFAULT + PAYSTACK_SHARE_PERCENT;
 
@@ -55,9 +55,9 @@ export function grossUpForPaystack(desiredNetNaira: number) {
 }
 
 /**
- * Buyer-pays plan: stall keeps item total; Oja keeps ojaFeePercent (default 3.5%);
+ * Buyer-pays plan: stall keeps item total; Oja keeps ojaFeePercent (default 2.5%);
  * Paystack’s real fee is grossed into the student charge so Oja’s cut stays whole.
- * Framed to students as ~5% = 3.5% Oja + ~1.5% Paystack.
+ * Framed to students as ~4% = 2.5% Oja + ~1.5% Paystack.
  */
 export function planPaystackBuyerCharge(
   itemTotalNaira: number,

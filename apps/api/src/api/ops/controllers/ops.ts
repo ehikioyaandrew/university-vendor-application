@@ -429,7 +429,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       data.paystackSecretKey = body.paystackSecretKey.trim();
     }
     if (body.ojaFeePercent != null && Number.isFinite(Number(body.ojaFeePercent))) {
-      // Campus-friendly decimals (e.g. 3.5%) — clamp 0–30.
+      // Campus-friendly decimals (e.g. 2.5%) — clamp 0–30.
       data.ojaFeePercent = Math.min(30, Math.max(0, Math.round(Number(body.ojaFeePercent) * 100) / 100));
     }
     if (typeof body.buyerFeeEnabled === 'boolean') data.buyerFeeEnabled = body.buyerFeeEnabled;
@@ -851,7 +851,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (!(await requireOjaAdmin(strapi, ctx))) return;
     const range = asRange(ctx.query?.range);
     const ops = await ensureOps(strapi);
-    const feePercent = Number(ops.ojaFeePercent ?? 3.5);
+    const feePercent = Number(ops.ojaFeePercent ?? 2.5);
     const orders = await strapi.documents('api::order.order').findMany({
       filters: {
         paymentMethod: 'squad',

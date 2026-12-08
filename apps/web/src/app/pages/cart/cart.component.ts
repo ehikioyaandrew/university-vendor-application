@@ -60,7 +60,7 @@ export class CartComponent {
 
   get cardPayHint() {
     return this.preferredPay === 'paystack'
-      ? 'Campus fee ~5%: Oja 3.5% + Paystack ~1.5%. Stalls keep the listed total.'
+      ? 'Campus fee ~4%: Oja 2.5% + Paystack ~1.5%. Stalls keep the listed total.'
       : 'Pay places one order per stall (same stall lines merge). Squad opens now, or pay cash when you collect.';
   }
 

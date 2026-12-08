@@ -129,7 +129,7 @@ export class DashHomeComponent {
   }
 
   get ojaFeePercent() {
-    return Number(this.stall.book?.ojaFeePercent ?? 3.5);
+    return Number(this.stall.book?.ojaFeePercent ?? 2.5);
   }
 
   get digitalTotal() {
