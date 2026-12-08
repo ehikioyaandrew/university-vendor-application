@@ -1206,7 +1206,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       const platformFee =
         feePaidBy === 'buyer'
           ? buyerFee
-          : Math.round(itemTotal * (Number(ops?.ojaFeePercent ?? 8) / 100));
+          : Math.round(itemTotal * (Number(ops?.ojaFeePercent ?? 3.5) / 100));
       const chargeAmount = itemTotal + (feePaidBy === 'buyer' ? buyerFee : 0);
       const started = await initiatePayment(strapi, {
         email,
