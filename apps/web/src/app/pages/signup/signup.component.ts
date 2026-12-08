@@ -87,29 +87,31 @@ export class SignupComponent {
   submit() {
     this.error = '';
     this.busy = true;
-    this.api.register({ phone: this.phone, password: this.password, name: this.name }).subscribe({
-      next: (auth) => {
-        this.session.save(auth.jwt, auth.user);
-        this.api
-          .openShop(auth.jwt, {
-            name: this.shop,
-            spot: this.spot,
-            university: this.university,
-            subscriptionPlan: this.plan,
-          })
-          .subscribe({
-            next: () => this.startSubscriptionPay(auth.jwt),
-            error: (err) => {
-              this.busy = false;
-              this.error = err?.error?.error?.message ?? 'The account was created, but the shop was not.';
-            },
-          });
-      },
-      error: (err) => {
-        this.busy = false;
-        this.error = err?.error?.error?.message ?? 'Sign up failed. Use a phone number that is not already on Oja.';
-      },
-    });
+    this.api
+      .register({ phone: this.phone, password: this.password, name: this.name, email: this.email })
+      .subscribe({
+        next: (auth) => {
+          this.session.save(auth.jwt, auth.user);
+          this.api
+            .openShop(auth.jwt, {
+              name: this.shop,
+              spot: this.spot,
+              university: this.university,
+              subscriptionPlan: this.plan,
+            })
+            .subscribe({
+              next: () => this.startSubscriptionPay(auth.jwt),
+              error: (err) => {
+                this.busy = false;
+                this.error = err?.error?.error?.message ?? 'The account was created, but the shop was not.';
+              },
+            });
+        },
+        error: (err) => {
+          this.busy = false;
+          this.error = err?.error?.error?.message ?? 'Sign up failed. Use a phone number that is not already on Oja.';
+        },
+      });
   }
 
   private startSubscriptionPay(token: string) {

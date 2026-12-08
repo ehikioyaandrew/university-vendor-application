@@ -13,12 +13,22 @@ function publicAvatar(avatar) {
   };
 }
 
+function isRealEmail(value: string) {
+  const email = String(value || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
+  if (email.endsWith('@oja.local') || email.endsWith('@buyers.oja.local') || email.endsWith('@sellers.oja.local')) {
+    return false;
+  }
+  return true;
+}
+
 function publicUser(user, university = null) {
   return {
     id: user.id,
     username: user.username,
     email: user.email,
     phone: user.phone || null,
+    contactEmail: user.contactEmail || null,
     displayName: user.displayName || null,
     provider: user.provider || 'local',
     profileComplete: !!user.profileComplete,
@@ -71,6 +81,19 @@ function sellerPhoneKeys(raw: string) {
   return [...keys];
 }
 
+function isSellerRow(row) {
+  if (!row) return false;
+  const email = String(row.email || '');
+  const roleType = row.role?.type;
+  if (roleType === 'customer' || roleType === 'oja_admin') return false;
+  return (
+    email.endsWith('@sellers.oja.local') ||
+    String(row.username || '').startsWith('oja') ||
+    roleType === 'authenticated' ||
+    !roleType
+  );
+}
+
 async function findSellerByPhone(strapi, raw: string) {
   const keys = sellerPhoneKeys(raw);
   for (const key of keys) {
@@ -80,17 +103,35 @@ async function findSellerByPhone(strapi, raw: string) {
       },
       populate: ['role', 'university', 'avatar'],
     });
-    if (!row) continue;
-    const email = String(row.email || '');
-    const roleType = row.role?.type;
-    if (roleType === 'customer' || roleType === 'oja_admin') continue;
-    const isSeller =
-      email.endsWith('@sellers.oja.local') ||
-      String(row.username || '').startsWith('oja') ||
-      roleType === 'authenticated';
-    if (isSeller || !roleType) return row;
+    if (isSellerRow(row)) return row;
   }
   return null;
+}
+
+async function findSellerByContactEmail(strapi, raw: string) {
+  const email = String(raw || '').trim().toLowerCase();
+  if (!isRealEmail(email)) return null;
+  const row = await strapi.db.query('plugin::users-permissions.user').findOne({
+    where: { contactEmail: email },
+    populate: ['role', 'university', 'avatar'],
+  });
+  return isSellerRow(row) ? row : null;
+}
+
+async function findSellerForReset(strapi, raw: string) {
+  const value = String(raw || '').trim();
+  if (!value) return null;
+  if (value.includes('@')) return findSellerByContactEmail(strapi, value);
+  return findSellerByPhone(strapi, value);
+}
+
+async function sendSellerResetEmail(strapi, to: string, code: string) {
+  await strapi.plugin('email').service('email').send({
+    to,
+    subject: 'Oja stall reset code',
+    text: `Your Oja stall reset code is ${code}. It expires in 10 minutes. If you did not ask for this, ignore this email.`,
+    html: `<p>Your Oja stall reset code is <strong>${code}</strong>.</p><p>It expires in 10 minutes. If you did not ask for this, ignore this email.</p>`,
+  });
 }
 
 export default (plugin) => {
@@ -235,16 +276,66 @@ export default (plugin) => {
       };
     };
 
-    /** SMS code to the stall phone — sellers use synthetic @sellers.oja.local emails. */
+    /** Stall signup — synthetic login email + real contactEmail for reset mail. */
+    auth.sellerRegister = async (ctx) => {
+      const body = ctx.request.body ?? {};
+      const digits = normalizeNgPhone(body.phone ?? '');
+      const name = String(body.name ?? '').trim();
+      const password = String(body.password ?? '');
+      const contactEmail = String(body.email ?? body.contactEmail ?? '').trim().toLowerCase();
+      if (digits.length < 10 || password.length < 6) {
+        return ctx.badRequest('Phone and a password of at least 6 characters are required');
+      }
+      if (contactEmail && !isRealEmail(contactEmail)) {
+        return ctx.badRequest('Use a real email address');
+      }
+      if (contactEmail) {
+        const emailTaken = await strapi.db.query('plugin::users-permissions.user').findOne({
+          where: { contactEmail },
+        });
+        if (emailTaken) return ctx.badRequest('That email already has a stall account');
+      }
+
+      const phoneTaken = await findSellerByPhone(strapi, digits);
+      if (phoneTaken) return ctx.badRequest('That phone already has a stall account');
+
+      const role =
+        (await strapi.db.query('plugin::users-permissions.role').findOne({ where: { type: 'authenticated' } })) ||
+        (await strapi.db.query('plugin::users-permissions.role').findOne({ where: { type: 'public' } }));
+
+      const user = await strapi.plugin('users-permissions').service('user').add({
+        username: `oja${digits}`,
+        email: `${digits}@sellers.oja.local`,
+        password,
+        phone: digits,
+        displayName: name || undefined,
+        contactEmail: contactEmail || undefined,
+        confirmed: true,
+        provider: 'local',
+        ...(role ? { role: role.id } : {}),
+      });
+      const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: user.id });
+      ctx.body = {
+        jwt,
+        user: publicUser({ ...user, phone: digits, displayName: name || null, contactEmail: contactEmail || null, role }),
+      };
+    };
+
+    /** Email code when contactEmail exists; SMS fallback via Squad when configured. */
     auth.sellerForgotPassword = async (ctx) => {
       const body = ctx.request.body ?? {};
-      const raw = String(body.phone ?? '').trim();
-      if (!raw) return ctx.badRequest('Phone is required');
+      const raw = String(body.email ?? body.phone ?? body.identifier ?? '').trim();
+      if (!raw) return ctx.badRequest('Email or phone is required');
 
-      const row = await findSellerByPhone(strapi, raw);
+      const row = await findSellerForReset(strapi, raw);
       // Same response whether missing or found — avoid account enumeration.
       if (!row) {
-        ctx.body = { data: { ok: true, message: 'If that stall exists, a reset code was sent by SMS.' } };
+        ctx.body = {
+          data: {
+            ok: true,
+            message: 'If that stall exists, a reset code was sent.',
+          },
+        };
         return;
       }
 
@@ -255,26 +346,48 @@ export default (plugin) => {
         data: { resetPasswordToken: `${code}.${expiresAt}` },
       });
 
-      const phone = normalizeNgPhone(row.phone || raw);
+      const contactEmail = String(row.contactEmail || '').trim().toLowerCase();
+      const phone = normalizeNgPhone(row.phone || (raw.includes('@') ? '' : raw));
+      let emailSent = false;
       let smsSent = false;
-      try {
-        await sendInstantSms(strapi, [
-          {
-            phone_number: phone,
-            message: `Oja stall reset code: ${code}. Expires in 10 minutes. If you did not ask, ignore this.`,
-          },
-        ]);
-        smsSent = true;
-      } catch (error) {
-        strapi.log.warn(`Seller reset SMS failed: ${error?.message || error}`);
+
+      if (isRealEmail(contactEmail)) {
+        try {
+          await sendSellerResetEmail(strapi, contactEmail, code);
+          emailSent = true;
+        } catch (error) {
+          strapi.log.warn(`Seller reset email failed: ${error?.message || error}`);
+        }
+      }
+
+      if (!emailSent && phone.length >= 10) {
+        try {
+          await sendInstantSms(strapi, [
+            {
+              phone_number: phone,
+              message: `Oja stall reset code: ${code}. Expires in 10 minutes. If you did not ask, ignore this.`,
+            },
+          ]);
+          smsSent = true;
+        } catch (error) {
+          strapi.log.warn(`Seller reset SMS failed: ${error?.message || error}`);
+        }
+      }
+
+      let message = 'If that stall exists, a reset code was sent.';
+      if (emailSent && smsSent) message = 'Reset code sent by email (and SMS backup). Enter it with your new password.';
+      else if (emailSent) message = 'Reset code sent by email. Enter it with your new password.';
+      else if (smsSent) message = 'Reset code sent by SMS. Enter it with your new password.';
+      else {
+        message =
+          'Could not send a reset code. Add a contact email on the stall, enable Squad SMS, or ask Oja admin from Ops → stall peek.';
       }
 
       ctx.body = {
         data: {
           ok: true,
-          message: smsSent
-            ? 'Reset code sent by SMS. Enter it with your new password.'
-            : 'Could not send SMS. Ask Oja admin to reset from Ops → stall peek.',
+          message,
+          emailSent,
           smsSent,
         },
       };
@@ -282,14 +395,14 @@ export default (plugin) => {
 
     auth.sellerResetPassword = async (ctx) => {
       const body = ctx.request.body ?? {};
-      const raw = String(body.phone ?? '').trim();
+      const raw = String(body.email ?? body.phone ?? body.identifier ?? '').trim();
       const code = String(body.code ?? '').trim();
       const password = String(body.password ?? '');
       if (!raw || !code || password.length < 6) {
-        return ctx.badRequest('Phone, 6-digit code, and a new password (6+ chars) are required');
+        return ctx.badRequest('Email or phone, 6-digit code, and a new password (6+ chars) are required');
       }
 
-      const row = await findSellerByPhone(strapi, raw);
+      const row = await findSellerForReset(strapi, raw);
       if (!row?.resetPasswordToken) {
         return ctx.badRequest('That reset code is invalid or expired. Request a new one.');
       }
@@ -305,12 +418,14 @@ export default (plugin) => {
         resetPasswordToken: null,
       });
 
-      const normalized = normalizeNgPhone(raw);
-      if (normalized.length >= 10) {
-        await strapi.db.query('plugin::users-permissions.user').update({
-          where: { id: row.id },
-          data: { phone: normalized },
-        });
+      if (!raw.includes('@')) {
+        const normalized = normalizeNgPhone(raw);
+        if (normalized.length >= 10) {
+          await strapi.db.query('plugin::users-permissions.user').update({
+            where: { id: row.id },
+            data: { phone: normalized },
+          });
+        }
       }
 
       const refreshed = await loadUniversity(strapi, row.id);
@@ -446,6 +561,12 @@ export default (plugin) => {
       method: 'POST',
       path: '/auth/seller/login',
       handler: 'auth.sellerLogin',
+      config: { prefix: '', auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/auth/seller/register',
+      handler: 'auth.sellerRegister',
       config: { prefix: '', auth: false },
     },
     {

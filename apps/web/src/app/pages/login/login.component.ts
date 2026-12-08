@@ -34,6 +34,8 @@ export class LoginComponent {
   private readonly router = inject(Router);
   mode: Mode = 'login';
   phone = '';
+  /** Email or phone for forgot / reset. */
+  identifier = '';
   password = '';
   code = '';
   confirm = '';
@@ -48,6 +50,9 @@ export class LoginComponent {
     this.code = '';
     this.password = '';
     this.confirm = '';
+    if (!this.identifier.trim() && this.phone.trim()) {
+      this.identifier = this.phone.trim();
+    }
   }
 
   showLogin() {
@@ -94,15 +99,15 @@ export class LoginComponent {
   private requestCode() {
     this.error = '';
     this.info = '';
-    if (!this.phone.trim()) {
-      this.error = 'Enter the stall phone number.';
+    if (!this.identifier.trim()) {
+      this.error = 'Enter the stall email or phone number.';
       return;
     }
     this.busy = true;
-    this.api.sellerForgotPassword(this.phone).subscribe({
+    this.api.sellerForgotPassword(this.identifier).subscribe({
       next: (response) => {
         this.busy = false;
-        this.info = response.data?.message || 'If that stall exists, a reset code was sent by SMS.';
+        this.info = response.data?.message || 'If that stall exists, a reset code was sent.';
         this.mode = 'reset';
       },
       error: (err) => {
@@ -126,12 +131,16 @@ export class LoginComponent {
       return;
     }
     if (!/^\d{6}$/.test(this.code.trim())) {
-      this.error = 'Enter the 6-digit SMS code.';
+      this.error = 'Enter the 6-digit code from email or SMS.';
       return;
     }
     this.busy = true;
     this.api
-      .sellerResetPassword({ phone: this.phone, code: this.code.trim(), password: this.password })
+      .sellerResetPassword({
+        identifier: this.identifier,
+        code: this.code.trim(),
+        password: this.password,
+      })
       .subscribe({
         next: (auth) => {
           this.busy = false;
