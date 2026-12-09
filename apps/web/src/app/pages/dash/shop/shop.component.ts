@@ -42,7 +42,7 @@ const NIGERIAN_BANKS = [
 ] as const;
 
 type SettingsTab = 'visibility' | 'plan' | 'details' | 'photo' | 'bank' | 'reviews';
-type PayMethod = 'cash' | 'squad';
+type PayMethod = 'cash' | 'paystack';
 
 @Component({
   selector: 'app-dash-shop',
@@ -85,7 +85,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
 
   readonly payMethods: { id: PayMethod; label: string }[] = [
     { id: 'cash', label: 'Cash' },
-    { id: 'squad', label: 'Squad' },
+    { id: 'paystack', label: 'Paystack' },
   ];
 
   tab: SettingsTab = 'visibility';
@@ -104,7 +104,6 @@ export class DashShopComponent implements DoCheck, OnDestroy {
 
   busyProfile = false;
   busyBank = false;
-  busySquad = false;
   busyCover = false;
   busyOpen = false;
   busySub = false;
@@ -132,7 +131,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
       this.tab = 'plan';
       if (sub === 'paid') {
         this.subHandled = true;
-        this.payMethod = 'squad';
+        this.payMethod = 'paystack';
         this.verifySubscriptionPay();
       } else if (sub === 'pay') {
         this.notify.info('Finish your stall plan so the shelf can stay on campus.');
@@ -159,8 +158,9 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
   }
 
-  get squadReady() {
-    return !!this.stall.shop?.squadSubMerchantId;
+  get bankReady() {
+    const shop = this.stall.shop;
+    return !!(shop?.bankName && shop?.accountNumber);
   }
 
   get selectedBankName() {
@@ -201,8 +201,8 @@ export class DashShopComponent implements DoCheck, OnDestroy {
       if (amount == null) return 'Confirm cash payment';
       return `Confirm cash ₦${amount.toLocaleString('en-NG')}`;
     }
-    if (amount == null) return 'Pay with Squad';
-    return `Pay ₦${amount.toLocaleString('en-NG')} with Squad`;
+    if (amount == null) return 'Pay with Paystack';
+    return `Pay ₦${amount.toLocaleString('en-NG')} with Paystack`;
   }
 
   get planSummary() {
@@ -393,34 +393,6 @@ export class DashShopComponent implements DoCheck, OnDestroy {
       });
   }
 
-  connectSquad() {
-    const token = this.stall.token;
-    if (!token || !this.stall.shop) return;
-    this.busySquad = true;
-    this.api.syncMyShopSquad(token).subscribe({
-      next: () => {
-        this.busySquad = false;
-        this.notify.ok('Squad settlement linked. Digital sales will settle to this account (T+1).');
-        this.seededFor = '';
-        this.stall.load();
-      },
-      error: (err) => {
-        this.busySquad = false;
-        const raw = String(err?.error?.error?.message || err?.message || '').trim();
-        if (/not authorized for feature/i.test(raw)) {
-          this.notify.fail(
-            'Squad says this merchant is not an aggregator yet. Ask Squad support to enable Aggregator / Sub-merchants on the Oja account, then retry Connect Squad.',
-          );
-          return;
-        }
-        this.notify.fail(
-          raw ||
-            'Could not connect Squad. Save the account first, and check Admin → Squad settings (enabled + secret key).',
-        );
-      },
-    });
-  }
-
   startPay() {
     if (this.payMethod === 'cash') {
       this.cashOpen = true;
@@ -438,10 +410,10 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     const token = this.stall.token;
     if (!token || !this.stall.shop) return;
 
-    if (this.payMethod === 'squad') {
+    if (this.payMethod === 'paystack') {
       const email = this.payEmail.trim();
       if (!email) {
-        this.notify.fail('Enter a real email for the Squad receipt.');
+        this.notify.fail('Enter a real email for the Paystack receipt.');
         return;
       }
     }
@@ -452,7 +424,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
       .payShopSubscription(token, {
         plan: this.payPlan,
         method: this.payMethod,
-        ...(this.payMethod === 'squad'
+        ...(this.payMethod === 'paystack'
           ? { email: this.payEmail.trim(), callbackUrl }
           : {}),
       })
@@ -479,7 +451,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
             return;
           }
           this.busySub = false;
-          this.notify.fail('Squad did not return a checkout link. Use Cash for now, or check Admin → Squad settings.');
+          this.notify.fail('Paystack did not return a checkout link. Use Cash for now, or ask Oja to check Paystack in Admin → Settings.');
         },
         error: (err) => {
           this.busySub = false;
@@ -495,7 +467,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     this.api.verifyShopSubscription(token).subscribe({
       next: () => {
         this.busySub = false;
-        this.notify.ok('Squad plan verified — subscription active and stall approved for the market.');
+        this.notify.ok('Paystack plan verified — subscription active and stall approved for the market.');
         this.seededFor = '';
         this.stall.load();
       },

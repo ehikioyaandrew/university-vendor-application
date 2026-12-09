@@ -6,8 +6,11 @@ import {
   resolveHomepageShelf,
 } from '../../../ai/auto';
 import { emitShelfPulse, emitSitePulse } from '../../../realtime/socket';
-import { createSubMerchant, initiatePayment, verifyPayment } from '../../ops/squad';
-import { createPaystackSubaccount } from '../../ops/paystack';
+import {
+  createPaystackSubaccount,
+  initiatePaystackPayment,
+  verifyPaystackPayment,
+} from '../../ops/paystack';
 import { markShopLive } from '../approve';
 import { ensureShopMediaFolder, shopMediaPath } from '../media-folder';
 import { SETUP_MS, opensAtFrom, shopIsOpen } from '../open';
@@ -125,7 +128,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
         owner: user.documentId,
         opensAt: opensAtFrom(),
         status: 'pending',
-        // Self-serve stalls pick a paid plan at signup; unpaid until Squad confirms.
+        // Self-serve stalls pick a paid plan at signup; unpaid until Paystack confirms.
         subscriptionPlan: plan,
         subscriptionStatus: 'expired',
         ...(body.cover ? { cover: body.cover } : {}),
@@ -228,42 +231,6 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
 
     ctx.status = 201;
     ctx.body = uploaded;
-  },
-
-  async syncSquad(ctx) {
-    const user = ctx.state.user;
-    if (!user) return ctx.unauthorized();
-    const shop = await ownedShop(strapi, user);
-    if (!shop) return ctx.notFound('Open a stall first');
-    if (!shop.accountNumber || !shop.accountName || !shop.bankCode || !shop.bankName) {
-      return ctx.badRequest('Save bank name, code, account name and number first');
-    }
-    if (shop.squadSubMerchantId) {
-      const existing = await strapi.documents('api::shop.shop').findOne({
-        documentId: shop.documentId,
-        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
-      });
-      ctx.body = { data: existing };
-      return;
-    }
-    try {
-      const accountId = await createSubMerchant(strapi, {
-        displayName: shop.name || 'Oja stall',
-        accountName: shop.accountName,
-        accountNumber: shop.accountNumber,
-        bankCode: shop.bankCode,
-        bankName: shop.bankName,
-      });
-      if (!accountId) return ctx.badRequest('Squad did not return a sub-merchant id');
-      const updated = await strapi.documents('api::shop.shop').update({
-        documentId: shop.documentId,
-        data: { squadSubMerchantId: accountId },
-        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
-      });
-      ctx.body = { data: updated };
-    } catch (error: any) {
-      return ctx.badRequest(error?.message || 'Could not create Squad sub-merchant');
-    }
   },
 
   async syncPaystack(ctx) {
@@ -427,7 +394,8 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
 
     const body = ctx.request.body?.data ?? {};
     const plan = normalizePaidPlan(body.plan || shop.subscriptionPlan);
-    const method = String(body.method || 'squad').toLowerCase() === 'cash' ? 'cash' : 'squad';
+    // Online plan pay is Paystack only ("squad" from old cached clients maps to it).
+    const method = String(body.method || 'paystack').toLowerCase() === 'cash' ? 'cash' : 'paystack';
     const amountNaira = await amountForPlan(strapi, plan);
     if (amountNaira < 100) return ctx.badRequest('Stall plan price is not set yet');
 
@@ -456,7 +424,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
 
     const email = String(body.email || user.contactEmail || user.email || '').trim().toLowerCase();
     if (!email || email.endsWith('@oja.local') || email.endsWith('@buyers.oja.local') || email.endsWith('@sellers.oja.local')) {
-      return ctx.badRequest('Enter a real email for the Squad receipt');
+      return ctx.badRequest('Enter a real email for the Paystack receipt');
     }
 
     // Keep contact email on the seller so forgot-password can mail a code.
@@ -474,26 +442,24 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     const callbackUrl = String(body.callbackUrl || '').trim() || undefined;
     const ref = `OJASUB${shop.documentId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 14)}${Date.now().toString().slice(-6)}`;
     try {
-      const started = await initiatePayment(strapi, {
+      const started = await initiatePaystackPayment(strapi, {
         email,
         amountNaira,
-        customerName: shop.name || user.username || 'Oja seller',
         transactionRef: ref,
         callbackUrl,
         metadata: {
           kind: 'shop_subscription',
           shopId: shop.documentId,
           plan,
+          stall: shop.name || user.username || 'Oja seller',
         },
       });
-      const checkoutUrl =
-        started.checkoutUrl ||
-        String((started.raw as any)?.checkout_url || (started.raw as any)?.checkoutUrl || '');
+      const checkoutUrl = started.checkoutUrl || '';
       const updated = await strapi.documents('api::shop.shop').update({
         documentId: shop.documentId,
         data: {
           subscriptionPlan: plan,
-          subscriptionSquadRef: ref,
+          subscriptionPayRef: ref,
         },
         populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
       });
@@ -501,7 +467,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       ctx.body = {
         data: updated,
         meta: {
-          method: 'squad',
+          method: 'paystack',
           checkoutUrl,
           transactionRef: ref,
           publicKey: started.publicKey,
@@ -521,23 +487,26 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     const shop = await ownedShop(strapi, user);
     if (!shop) return ctx.notFound('Open a stall first');
     const body = ctx.request.body?.data ?? {};
-    const ref = String(body.transactionRef || shop.subscriptionSquadRef || '').trim();
-    if (!ref) return ctx.badRequest('Missing Squad transaction reference');
+    // subscriptionSquadRef is the legacy column for refs written before Paystack-only.
+    const ref = String(
+      body.transactionRef || shop.subscriptionPayRef || shop.subscriptionSquadRef || '',
+    ).trim();
+    if (!ref) return ctx.badRequest('Missing Paystack transaction reference');
     const plan = normalizePaidPlan(body.plan || shop.subscriptionPlan);
     try {
-      const verified = await verifyPayment(strapi, ref);
-      const status = String(verified?.transaction_status || '').toLowerCase();
+      const verified = await verifyPaystackPayment(strapi, ref);
+      const status = String(verified?.status || '').toLowerCase();
       if (status !== 'success') {
-        return ctx.badRequest(`Squad status is ${verified?.transaction_status || 'unknown'}`);
+        return ctx.badRequest(`Paystack status is ${verified?.status || 'unknown'}`);
       }
       const activated = await activateShopSubscription(strapi, shop, plan, ref);
       if (!activated) return ctx.badRequest('Could not activate subscription');
-      // Verified Squad payment is trusted — auto-approve onto the market.
+      // Verified Paystack payment is trusted — auto-approve onto the market.
       const updated =
-        activated.status === 'live' ? activated : await markShopLive(strapi, activated, 'squad');
+        activated.status === 'live' ? activated : await markShopLive(strapi, activated, 'paystack');
       ctx.body = {
         data: updated,
-        meta: { verified, plan, method: 'squad', autoApproved: true },
+        meta: { verified, plan, method: 'paystack', autoApproved: true },
       };
     } catch (error: any) {
       return ctx.badRequest(error?.message || 'Could not verify subscription payment');

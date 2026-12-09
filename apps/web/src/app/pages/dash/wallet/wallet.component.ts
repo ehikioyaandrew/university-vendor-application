@@ -61,8 +61,9 @@ export class DashWalletComponent {
 
   reasonLabel(reason: string) {
     switch (reason) {
-      case 'squad_sale':
-        return 'Squad sale';
+      case 'paystack_sale':
+      case 'squad_sale': // old rows
+        return 'Paystack sale';
       case 'plan_charge':
         return 'Stall plan';
       case 'payout':

@@ -159,14 +159,6 @@
             }
             <p-button label="Reset 24h" size="small" [text]="true" [disabled]="busy" (onClick)="resetSetup(row)" />
             <p-button icon="pi pi-building-columns" label="Bank" size="small" [text]="true" [disabled]="busy" (onClick)="openBank(row)" />
-            <p-button
-              icon="pi pi-link"
-              [label]="row.squadReady ? 'Squad OK' : 'Sync Squad'"
-              size="small"
-              [text]="true"
-              [disabled]="busy || !!row.squadReady"
-              (onClick)="syncSquad(row)"
-            />
             <p-button label="Waive" size="small" [text]="true" [disabled]="busy" (onClick)="waive(row)" />
             <p-button label="End in 7d" size="small" [text]="true" [disabled]="busy" (onClick)="expireInDays(row, 7)" />
           </div>
@@ -187,8 +179,8 @@
   </p-table>
 </p-card>
 
-<p-dialog header="Stall bank for Squad" [(visible)]="bankOpen" [modal]="true" [style]="{ width: 'min(420px, 92vw)' }">
-  <p class="dialog-lead">{{ bankRow?.name }} — settlement account for Squad sub-merchant.</p>
+<p-dialog header="Stall settlement bank" [(visible)]="bankOpen" [modal]="true" [style]="{ width: 'min(420px, 92vw)' }">
+  <p class="dialog-lead">{{ bankRow?.name }} — settlement account for online payouts.</p>
   <app-field label="Bank name"><input pInputText [(ngModel)]="bankName" placeholder="GTBank" /></app-field>
   <app-field label="Bank code"><input pInputText [(ngModel)]="bankCode" placeholder="058" /></app-field>
   <app-field label="Account name"><input pInputText [(ngModel)]="accountName" /></app-field>

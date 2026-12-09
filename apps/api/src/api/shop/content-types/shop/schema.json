@@ -28,6 +28,7 @@
       "default": "waived"
     },
     "subscriptionEndsAt": { "type": "datetime" },
+    "subscriptionPayRef": { "type": "string" },
     "subscriptionSquadRef": { "type": "string" },
     "bankName": { "type": "string" },
     "bankCode": { "type": "string" },

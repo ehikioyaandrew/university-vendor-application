@@ -50,21 +50,9 @@ export default {
     },
     {
       method: 'POST',
-      path: '/orders/:id/pay/squad',
-      handler: 'order.payWithSquad',
+      path: '/orders/:id/pay/paystack',
+      handler: 'order.payWithPaystack',
       config: { auth: {} },
-    },
-    {
-      method: 'POST',
-      path: '/orders/:id/verify/squad',
-      handler: 'order.verifySquad',
-      config: { auth: {} },
-    },
-    {
-      method: 'POST',
-      path: '/payments/squad/webhook',
-      handler: 'order.squadWebhook',
-      config: { auth: false },
     },
     {
       method: 'POST',

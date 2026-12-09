@@ -980,9 +980,11 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     note: Schema.Attribute.Text;
     paidAt: Schema.Attribute.DateTime;
+    paymentCheckoutUrl: Schema.Attribute.String;
     paymentMethod: Schema.Attribute.Enumeration<
       ['cash', 'transfer', 'squad', 'paystack']
     >;
+    paymentRef: Schema.Attribute.String;
     platformFee: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
@@ -1165,6 +1167,7 @@ export interface ApiShopShop extends Struct.CollectionTypeSchema {
       ['free', 'monthly', 'yearly', 'semester']
     > &
       Schema.Attribute.DefaultTo<'free'>;
+    subscriptionPayRef: Schema.Attribute.String;
     subscriptionSquadRef: Schema.Attribute.String;
     subscriptionStatus: Schema.Attribute.Enumeration<
       ['active', 'grace', 'expired', 'waived']
@@ -1357,7 +1360,14 @@ export interface ApiWalletEntryWalletEntry extends Struct.CollectionTypeSchema {
     order: Schema.Attribute.Relation<'manyToOne', 'api::order.order'>;
     publishedAt: Schema.Attribute.DateTime;
     reason: Schema.Attribute.Enumeration<
-      ['squad_sale', 'plan_charge', 'payout', 'adjustment', 'ai_pack']
+      [
+        'paystack_sale',
+        'squad_sale',
+        'plan_charge',
+        'payout',
+        'adjustment',
+        'ai_pack',
+      ]
     > &
       Schema.Attribute.Required;
     ref: Schema.Attribute.String;

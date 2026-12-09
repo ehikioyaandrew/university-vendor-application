@@ -1,5 +1,5 @@
 import type { Core } from '@strapi/strapi';
-import { getOps } from '../ops/squad';
+import { getOps } from '../ops/settings';
 
 /** Clear campus price: ₦5,000 per semester (not monthly). */
 export const DEFAULT_SEMESTER_PLAN_NAIRA = 5000;
@@ -69,7 +69,7 @@ export async function activateShopSubscription(
   strapi: Core.Strapi,
   shop: { documentId: string; subscriptionEndsAt?: string | Date | null },
   plan: PaidPlan,
-  squadRef?: string | null,
+  payRef?: string | null,
 ) {
   return strapi.documents('api::shop.shop').update({
     documentId: shop.documentId,
@@ -77,7 +77,7 @@ export async function activateShopSubscription(
       subscriptionPlan: plan,
       subscriptionStatus: 'active',
       subscriptionEndsAt: renewEndsAt(plan, shop.subscriptionEndsAt),
-      ...(squadRef ? { subscriptionSquadRef: squadRef } : {}),
+      ...(payRef ? { subscriptionPayRef: payRef } : {}),
     },
     populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },
   });

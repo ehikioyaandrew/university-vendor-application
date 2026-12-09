@@ -4,7 +4,8 @@ export interface BookOrder {
   buyerName: string;
   amount: number;
   status: string;
-  paymentMethod?: 'cash' | 'transfer' | 'squad' | null;
+  /** 'squad' is historical only — treated the same as 'paystack' (paid online). */
+  paymentMethod?: 'cash' | 'transfer' | 'squad' | 'paystack' | null;
   platformFee?: number | null;
   feePaidBy?: 'seller' | 'buyer' | null;
   quantity?: number | null;
@@ -72,6 +73,11 @@ function pretty(ms: number) {
   }).format(new Date(ms));
 }
 
+/** Paid online (Paystack, or legacy Squad rows). */
+function paidOnline(order: BookOrder) {
+  return order.paymentMethod === 'paystack' || order.paymentMethod === 'squad';
+}
+
 function received(order: BookOrder) {
   return order.status === 'paid' || order.status === 'collected';
 }
@@ -94,13 +100,13 @@ export function buildBook(
   const sum = (rows: BookOrder[]) => rows.reduce((total, order) => total + Number(order.amount || 0), 0);
   const cashRows = taken.filter((order) => order.paymentMethod === 'cash');
   const transferRows = taken.filter((order) => order.paymentMethod === 'transfer');
-  const squadRows = taken.filter((order) => order.paymentMethod === 'squad');
+  const onlineRows = taken.filter(paidOnline);
   const made = sum(taken);
   const cash = sum(cashRows);
   const transfer = sum(transferRows);
-  const squad = sum(squadRows);
+  const online = sum(onlineRows);
   const feeFor = (order: BookOrder) => {
-    if (order.paymentMethod !== 'squad') return 0;
+    if (!paidOnline(order)) return 0;
     const stored = Number(order.platformFee);
     if (Number.isFinite(stored) && stored >= 0) return stored;
     if (order.feePaidBy === 'buyer') return 0;
@@ -108,12 +114,12 @@ export function buildBook(
   };
   /** Only fees taken from the seller reduce stall settlement. */
   const sellerSideFee = (order: BookOrder) => {
-    if (order.paymentMethod !== 'squad') return 0;
+    if (!paidOnline(order)) return 0;
     if (order.feePaidBy === 'buyer') return 0;
     return feeFor(order);
   };
-  const squadFee = squadRows.reduce((total, order) => total + sellerSideFee(order), 0);
-  const squadNet = Math.max(0, squad - squadFee);
+  const onlineFee = onlineRows.reduce((total, order) => total + sellerSideFee(order), 0);
+  const onlineNet = Math.max(0, online - onlineFee);
   const owing = sum(
     orders.filter(
       (order) =>
@@ -146,11 +152,11 @@ export function buildBook(
     made,
     cash,
     transfer,
-    squad,
-    squadFee,
-    squadNet,
+    online,
+    onlineFee,
+    onlineNet,
     ojaFeePercent: feePercent,
-    unmarked: made - cash - transfer - squad,
+    unmarked: made - cash - transfer - online,
     owing,
     salesCount: taken.length,
     items: [...items.values()].sort((a, b) => b.amount - a.amount),
@@ -165,9 +171,12 @@ export function buildBook(
         quantity: Number(order.quantity || 1),
         amount,
         platformFee,
-        feePaidBy: order.feePaidBy === 'buyer' ? 'buyer' : order.paymentMethod === 'squad' ? 'seller' : null,
+        feePaidBy: order.feePaidBy === 'buyer' ? 'buyer' : paidOnline(order) ? 'seller' : null,
         sellerNet: Math.max(0, amount - fromSeller),
-        paymentMethod: (order.paymentMethod as 'cash' | 'transfer' | 'squad' | null) ?? null,
+        // Historical 'squad' rows report as online (paystack) so the UI has one label.
+        paymentMethod: (paidOnline(order)
+          ? 'paystack'
+          : (order.paymentMethod as 'cash' | 'transfer' | null)) ?? null,
         status: order.status,
       };
     }),

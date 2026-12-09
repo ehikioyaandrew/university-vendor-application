@@ -8,7 +8,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
-import { SquadSettings } from '../../../core/models';
+import { AdminSettings } from '../../../core/models';
 import { SessionService } from '../../../core/session.service';
 import { FieldComponent } from '../../../ui/field/field.component';
 
@@ -32,8 +32,8 @@ export class AdminSettingsComponent {
   private readonly session = inject(SessionService);
   private readonly notify = inject(NotifyService);
 
-  settings: SquadSettings | null = null;
-  secretKey = '';
+  settings: AdminSettings | null = null;
+  smsSecretKey = '';
   paystackSecretKey = '';
   whatsappToken = '';
   paystackModes = [
@@ -45,7 +45,7 @@ export class AdminSettingsComponent {
   testTemplate = 'oja_order_paid';
   testingWa = false;
   busy = false;
-  modes = [
+  smsModes = [
     { id: 'sandbox' as const, label: 'Sandbox' },
     { id: 'live' as const, label: 'Live' },
   ];
@@ -83,9 +83,6 @@ export class AdminSettingsComponent {
     this.busy = true;
     this.api
       .adminSaveSettings(token, {
-        squadEnabled: this.settings.squadEnabled,
-        squadMode: this.settings.squadMode,
-        squadPublicKey: this.settings.squadPublicKey,
         paystackEnabled: !!this.settings.paystackEnabled,
         paystackMode: this.settings.paystackMode || 'test',
         paystackPublicKey: this.settings.paystackPublicKey || '',
@@ -100,15 +97,16 @@ export class AdminSettingsComponent {
         monthlyPlanNaira:
           this.settings.semesterPlanNaira ?? this.settings.monthlyPlanNaira,
         yearlyPlanNaira: this.settings.yearlyPlanNaira,
-        squadSmsEnabled: this.settings.squadSmsEnabled,
-        squadSenderId: this.settings.squadSenderId,
+        smsEnabled: this.settings.smsEnabled,
+        smsMode: this.settings.smsMode,
+        smsSenderId: this.settings.smsSenderId,
         whatsappEnabled: this.settings.whatsappEnabled,
         whatsappPhoneNumberId: this.settings.whatsappPhoneNumberId,
         whatsappBusinessAccountId: this.settings.whatsappBusinessAccountId,
         whatsappVerifyToken: this.settings.whatsappVerifyToken,
         whatsappOrderTemplate: this.settings.whatsappOrderTemplate,
         whatsappTemplateLanguage: this.settings.whatsappTemplateLanguage,
-        ...(this.secretKey.trim() ? { squadSecretKey: this.secretKey.trim() } : {}),
+        ...(this.smsSecretKey.trim() ? { smsSecretKey: this.smsSecretKey.trim() } : {}),
         ...(this.paystackSecretKey.trim()
           ? { paystackSecretKey: this.paystackSecretKey.trim() }
           : {}),
@@ -117,7 +115,7 @@ export class AdminSettingsComponent {
       .subscribe({
         next: (response) => {
           this.settings = response.data;
-          this.secretKey = '';
+          this.smsSecretKey = '';
           this.paystackSecretKey = '';
           this.whatsappToken = '';
           this.busy = false;

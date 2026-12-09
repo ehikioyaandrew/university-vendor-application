@@ -68,8 +68,8 @@ export default {
     },
     {
       method: 'POST',
-      path: '/admin/shops/:id/squad',
-      handler: 'ops.syncShopSquad',
+      path: '/admin/shops/:id/paystack',
+      handler: 'ops.syncShopPaystack',
       config: { auth: {} },
     },
     {

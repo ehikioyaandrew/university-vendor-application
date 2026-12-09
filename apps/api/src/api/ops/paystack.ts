@@ -1,6 +1,6 @@
 import type { Core } from '@strapi/strapi';
 import crypto from 'crypto';
-import { getOps } from './squad';
+import { BUYER_FEE_DEFAULTS, getOps } from './settings';
 
 export type PaystackMode = 'test' | 'live';
 
@@ -84,6 +84,50 @@ export function planPaystackBuyerCharge(
     paystackSharePercent: PAYSTACK_SHARE_PERCENT,
     campusFeePercent: percent + PAYSTACK_SHARE_PERCENT,
   };
+}
+
+/**
+ * Flat + % buyer checkout fee (per stall order), raised if needed so Paystack's
+ * own cut + a small Oja keep still fit. Used for the cart when Paystack is
+ * not the active gateway and for legacy fee display.
+ */
+export function computeBuyerCheckoutFee(
+  subtotalNaira: number,
+  ops?: {
+    buyerFeeEnabled?: boolean | null;
+    buyerFeeFlatNaira?: number | null;
+    buyerFeePercent?: number | null;
+    buyerFeeCapNaira?: number | null;
+    buyerFeeMinNetNaira?: number | null;
+  } | null,
+) {
+  if (!ops || ops.buyerFeeEnabled === false) return 0;
+  const subtotal = Math.max(0, Number(subtotalNaira) || 0);
+  const flat = Math.max(0, Math.round(Number(ops.buyerFeeFlatNaira ?? BUYER_FEE_DEFAULTS.buyerFeeFlatNaira)));
+  const percent = Math.max(
+    0,
+    Math.min(30, Number(ops.buyerFeePercent ?? BUYER_FEE_DEFAULTS.buyerFeePercent)),
+  );
+  const softCap = Math.max(0, Math.round(Number(ops.buyerFeeCapNaira ?? BUYER_FEE_DEFAULTS.buyerFeeCapNaira)));
+  const minNet = Math.max(
+    0,
+    Math.round(Number(ops.buyerFeeMinNetNaira ?? BUYER_FEE_DEFAULTS.buyerFeeMinNetNaira)),
+  );
+
+  let fee = flat + Math.round(subtotal * (percent / 100));
+  if (softCap > 0) fee = Math.min(softCap, fee);
+
+  // Raise toward gateway cost + min Oja keep on the charged total (item + fee).
+  for (let i = 0; i < 8; i += 1) {
+    const gatewayCost = estimatePaystackFee(subtotal + fee);
+    const needed = gatewayCost + minNet;
+    if (fee >= needed) break;
+    fee = needed;
+  }
+
+  // Soft cap can be exceeded only to cover Paystack; never above its own cap + keep.
+  const hardMax = PAYSTACK_FEE_CAP_NAIRA + minNet;
+  return Math.min(hardMax, Math.max(0, Math.round(fee)));
 }
 
 async function paystackFetch(

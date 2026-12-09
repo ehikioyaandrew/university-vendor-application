@@ -21,12 +21,12 @@ export interface Shop {
   subscriptionPlan?: 'free' | 'monthly' | 'yearly' | 'semester' | null;
   subscriptionStatus?: 'active' | 'grace' | 'expired' | 'waived' | null;
   subscriptionEndsAt?: string | null;
-  subscriptionSquadRef?: string | null;
+  subscriptionPayRef?: string | null;
   bankName?: string | null;
   bankCode?: string | null;
   accountName?: string | null;
   accountNumber?: string | null;
-  squadSubMerchantId?: string | null;
+  paystackSubaccountCode?: string | null;
   cover?: MediaAsset | null;
   university?: University | null;
   products?: Product[];
@@ -73,20 +73,17 @@ export interface ShopMoneyRow {
   lastSaleAt: string | null;
   bankName?: string;
   accountNumber?: string;
-  squadSubMerchantId?: string;
-  squadReady?: boolean;
+  paystackSubaccountCode?: string;
+  paystackReady?: boolean;
 }
 
-export interface SquadSettings {
-  squadEnabled: boolean;
-  squadMode: 'sandbox' | 'live';
-  squadPublicKey: string;
+export interface AdminSettings {
   paystackEnabled?: boolean;
   paystackMode?: 'test' | 'live';
   paystackPublicKey?: string;
   paystackWebhookHint?: string;
   hasPaystackSecretKey?: boolean;
-  preferredCheckout?: 'paystack' | 'squad' | 'cash';
+  preferredCheckout?: 'paystack' | 'cash';
   ojaFeePercent: number;
   buyerFeeEnabled: boolean;
   buyerFeeFlatNaira: number;
@@ -96,10 +93,11 @@ export interface SquadSettings {
   monthlyPlanNaira: number;
   semesterPlanNaira?: number;
   yearlyPlanNaira: number;
-  squadWebhookHint: string;
-  hasSecretKey: boolean;
-  squadSmsEnabled: boolean;
-  squadSenderId: string;
+  /** SMS provider (messaging only, not payments). */
+  smsMode: 'sandbox' | 'live';
+  hasSmsKey: boolean;
+  smsEnabled: boolean;
+  smsSenderId: string;
   whatsappEnabled: boolean;
   whatsappPhoneNumberId: string;
   whatsappBusinessAccountId: string;
@@ -225,9 +223,9 @@ export interface FeeLedgerRow {
   buyerName: string;
   amount: number;
   platformFee: number;
-  squadCost: number;
+  gatewayCost: number;
   ojaNet: number;
-  squadRef: string;
+  paymentRef: string;
 }
 
 export interface FeeLedger {
@@ -237,12 +235,12 @@ export interface FeeLedger {
   feePercent: number;
   volume: number;
   platformFee: number;
-  squadCost: number;
+  gatewayCost: number;
   ojaNet: number;
   salesCount: number;
   allInFee: boolean;
-  squadFeePercent: number;
-  squadFeeCap: number;
+  gatewayFeePercent: number;
+  gatewayFeeCap: number;
   note: string;
   rows: FeeLedgerRow[];
 }
@@ -262,7 +260,8 @@ export interface SmsTemplate {
   name: string;
   description?: string;
   message: string;
-  squadTemplateId?: string;
+  /** SMS provider template id (DB column keeps its historical name). */
+  squadTemplateId?: string | null;
 }
 
 export interface AdminPeek {
@@ -272,7 +271,7 @@ export interface AdminPeek {
     ownerName: string;
     bankName?: string;
     accountNumber?: string;
-    squadSubMerchantId?: string;
+    paystackSubaccountCode?: string;
   };
   book: SalesBook;
   recentOrders: Order[];
@@ -356,7 +355,7 @@ export interface Cart {
   buyerFeeEnabled?: boolean;
   buyerFeeFlatNaira?: number;
   stallOrders?: number;
-  preferredCheckout?: 'paystack' | 'squad' | 'cash';
+  preferredCheckout?: 'paystack' | 'cash';
   feeModel?: string;
   ojaFeePercent?: number;
   paystackSharePercent?: number;
@@ -366,7 +365,8 @@ export interface Cart {
 export interface WalletEntryRow {
   documentId: string;
   direction: 'credit' | 'debit';
-  reason: 'squad_sale' | 'plan_charge' | 'payout' | 'adjustment' | 'ai_pack';
+  /** 'squad_sale' is old rows only — new online sales are 'paystack_sale'. */
+  reason: 'paystack_sale' | 'squad_sale' | 'plan_charge' | 'payout' | 'adjustment' | 'ai_pack';
   amount: number;
   status: 'posted' | 'pending' | 'cancelled';
   ref?: string | null;
@@ -420,7 +420,11 @@ export interface Order {
   quantity?: number;
   status: 'owed' | 'paid' | 'collected' | 'cancelled';
   fulfillmentStatus?: 'placed' | 'accepted' | 'preparing' | 'ready' | 'collected' | 'cancelled' | null;
-  paymentMethod?: 'cash' | 'transfer' | 'squad' | null;
+  /** 'squad' is old rows only — treat like 'paystack' (paid online). */
+  paymentMethod?: 'cash' | 'transfer' | 'paystack' | 'squad' | null;
+  paymentRef?: string | null;
+  paymentCheckoutUrl?: string | null;
+  /** Legacy columns — older online orders stored their ref/link here. */
   squadRef?: string | null;
   squadCheckoutUrl?: string | null;
   platformFee?: number | null;
@@ -438,6 +442,21 @@ export interface Order {
   address?: Address | null;
 }
 
+/** Payment ref for an order — falls back to the legacy squadRef column on older rows. */
+export function orderPayRef(order?: Pick<Order, 'paymentRef' | 'squadRef'> | null) {
+  return order?.paymentRef || order?.squadRef || '';
+}
+
+/** Hosted checkout link for an order — falls back to the legacy squadCheckoutUrl column. */
+export function orderCheckoutUrl(order?: Pick<Order, 'paymentCheckoutUrl' | 'squadCheckoutUrl'> | null) {
+  return order?.paymentCheckoutUrl || order?.squadCheckoutUrl || '';
+}
+
+/** True for Paystack orders and old rows stored as 'squad'. */
+export function paidOnline(method?: string | null) {
+  return method === 'paystack' || method === 'squad';
+}
+
 export type SalesRange = 'day' | 'week' | 'month';
 
 export interface SaleLine {
@@ -449,7 +468,7 @@ export interface SaleLine {
   platformFee?: number;
   feePaidBy?: 'seller' | 'buyer' | null;
   sellerNet?: number;
-  paymentMethod: 'cash' | 'transfer' | 'squad' | null;
+  paymentMethod: 'cash' | 'transfer' | 'paystack' | null;
   status: string;
 }
 
@@ -468,11 +487,12 @@ export interface SalesBook {
   made: number;
   cash: number;
   transfer: number;
-  squad?: number;
-  /** Oja cut on Squad sales in this period */
-  squadFee?: number;
-  /** What the stall should expect after Oja’s Squad fee */
-  squadNet?: number;
+  /** Paid online (Paystack, plus old Squad rows) */
+  online?: number;
+  /** Oja cut on online sales in this period */
+  onlineFee?: number;
+  /** What the stall should expect after Oja’s online fee */
+  onlineNet?: number;
   ojaFeePercent?: number;
   unmarked: number;
   owing: number;

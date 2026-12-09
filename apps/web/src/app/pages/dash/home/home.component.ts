@@ -14,7 +14,7 @@ import { ToolbarModule } from 'primeng/toolbar';
 import { interval } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
-import { SalesRange } from '../../../core/models';
+import { SalesRange, paidOnline } from '../../../core/models';
 import { shopIsOpen } from '../../../core/shop-open';
 import { AvatarComponent } from '../../../shell/avatar/avatar.component';
 import { PhotoComponent } from '../../../shell/photo/photo.component';
@@ -116,16 +116,16 @@ export class DashHomeComponent {
     return Number(this.stall.book?.transfer ?? 0);
   }
 
-  get squadTotal() {
-    return Number(this.stall.book?.squad ?? 0);
+  get onlineTotal() {
+    return Number(this.stall.book?.online ?? 0);
   }
 
-  get squadFeeTotal() {
-    return Number(this.stall.book?.squadFee ?? 0);
+  get onlineFeeTotal() {
+    return Number(this.stall.book?.onlineFee ?? 0);
   }
 
-  get squadNetTotal() {
-    return Number(this.stall.book?.squadNet ?? Math.max(0, this.squadTotal - this.squadFeeTotal));
+  get onlineNetTotal() {
+    return Number(this.stall.book?.onlineNet ?? Math.max(0, this.onlineTotal - this.onlineFeeTotal));
   }
 
   get ojaFeePercent() {
@@ -133,7 +133,7 @@ export class DashHomeComponent {
   }
 
   get digitalTotal() {
-    return this.transferTotal + this.squadTotal;
+    return this.transferTotal + this.onlineTotal;
   }
 
   saleDetail(sale: {
@@ -146,7 +146,7 @@ export class DashHomeComponent {
     feePaidBy?: 'seller' | 'buyer' | null;
   }) {
     const base = `${sale.quantity} × ${sale.item} · ₦${Number(sale.amount).toLocaleString('en-NG')}`;
-    if (sale.paymentMethod !== 'squad') return base;
+    if (!paidOnline(sale.paymentMethod)) return base;
     const net = Number(sale.sellerNet ?? sale.amount);
     if (sale.feePaidBy === 'buyer') {
       return `${base} · you keep ₦${net.toLocaleString('en-NG')} (buyer paid checkout fee)`;
@@ -209,7 +209,7 @@ export class DashHomeComponent {
     if (!shop.accountNumber || !shop.bankCode) {
       return {
         severity: 'warn',
-        text: 'Add a settlement bank account so Squad can pay digital sales into your account.',
+        text: 'Add a settlement bank account so Paystack sales can be paid out into your account.',
         link: '/dashboard/settings',
       };
     }
@@ -247,18 +247,18 @@ export class DashHomeComponent {
     return `Live · updated ${seconds}s ago`;
   }
 
-  paySeverity(method: 'cash' | 'transfer' | 'squad' | null, status: string): 'success' | 'info' | 'warn' | 'secondary' {
+  paySeverity(method: 'cash' | 'transfer' | 'paystack' | 'squad' | null, status: string): 'success' | 'info' | 'warn' | 'secondary' {
     if (method === 'cash') return 'success';
     if (method === 'transfer') return 'info';
-    if (method === 'squad') return 'info';
+    if (paidOnline(method)) return 'info';
     if (status === 'owed') return 'warn';
     return 'secondary';
   }
 
-  payLabel(method: 'cash' | 'transfer' | 'squad' | null, status: string) {
+  payLabel(method: 'cash' | 'transfer' | 'paystack' | 'squad' | null, status: string) {
     if (method === 'cash') return 'Cash';
     if (method === 'transfer') return 'Transfer';
-    if (method === 'squad') return 'Squad';
+    if (paidOnline(method)) return 'Paystack';
     if (status === 'owed') return 'Owes';
     return status;
   }

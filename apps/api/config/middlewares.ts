@@ -49,7 +49,11 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Middlewar
   },
   'strapi::poweredBy',
   'strapi::query',
-  'strapi::body',
+  {
+    name: 'strapi::body',
+    // Keep the raw JSON so the Paystack webhook can verify its x-paystack-signature HMAC.
+    config: { includeUnparsed: true },
+  },
   'strapi::session',
   'strapi::favicon',
   'strapi::public',

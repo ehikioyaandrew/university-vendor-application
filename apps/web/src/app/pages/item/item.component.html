@@ -136,7 +136,7 @@
             } @else if (soldOut) {
               <p class="pdp-soldout">This item is sold out for now.</p>
             } @else {
-              <form class="pdp-buy" (ngSubmit)="orderPickup('squad')">
+              <form class="pdp-buy" (ngSubmit)="orderPickup('paystack')">
                 @if (!signedIn) {
                   <div class="pdp-auth">
                     <p class="pdp-auth-hint">Sign in or create a student account to order.</p>
@@ -198,7 +198,7 @@
                   <p-button
                     type="submit"
                     styleClass="pdp-cta-outline"
-                    label="Pay with Squad"
+                    label="Pay with Paystack"
                     severity="secondary"
                     [outlined]="true"
                     [loading]="busy"
@@ -232,7 +232,7 @@
                 @if (order?.status === 'owed') {
                   <p-button
                     type="button"
-                    label="Pay with Squad"
+                    label="Pay with Paystack"
                     icon="pi pi-credit-card"
                     severity="secondary"
                     [outlined]="true"

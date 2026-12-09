@@ -259,7 +259,7 @@ export class LandingComponent {
         documentId: 'local-1',
         title: 'Campus stalls. One market.',
         subtitle:
-          'Food, fashion, gadgets and more from student vendors — pay with Squad, pickup at the stall.',
+          'Food, fashion, gadgets and more from student vendors — pay with Paystack, pickup at the stall.',
         imageUrl: '/hero/market-fruit.jpg',
         ctaLabel: 'Browse the market',
         ctaHref: '/market',

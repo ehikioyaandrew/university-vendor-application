@@ -4,8 +4,8 @@
     <h1>Settings</h1>
     <p class="lede">Visibility, plan, details, photo, and settlement — one tab at a time.</p>
   </div>
-  @if (squadReady) {
-    <p-tag severity="success" value="Squad linked" icon="pi pi-check" />
+  @if (bankReady) {
+    <p-tag severity="success" value="Settlement saved" icon="pi pi-check" />
   } @else {
     <p-tag severity="warn" value="Settlement pending" icon="pi pi-wallet" />
   }
@@ -61,7 +61,7 @@
       @if (showSubscriptionPay) {
         <p class="sub-note">
           @if (needsSubscriptionPay) {
-            Pay the stall plan to unlock products. Squad payment auto-approves; cash stays pending until Oja Approves live.
+            Pay the stall plan to unlock products. Paystack payment auto-approves; cash stays pending until Oja Approves live.
           } @else {
             Renew early so the stall does not drop off campus.
           }
@@ -91,8 +91,8 @@
           />
         </app-field>
 
-        @if (payMethod === 'squad') {
-          <app-field label="Email for Squad receipt">
+        @if (payMethod === 'paystack') {
+          <app-field label="Email for Paystack receipt">
             <input pInputText name="payEmail" type="email" [(ngModel)]="payEmail" placeholder="you@gmail.com" />
           </app-field>
         } @else {
@@ -106,7 +106,7 @@
             [loading]="busySub"
             (onClick)="startPay()"
           />
-          @if (payMethod === 'squad' && stall.shop.subscriptionSquadRef) {
+          @if (payMethod === 'paystack' && stall.shop.subscriptionPayRef) {
             <p-button
               type="button"
               label="Verify payment"
@@ -169,11 +169,11 @@
         <div>
           <h2>Settlement account</h2>
           <p>
-            Save a Nigerian bank account for digital sales. Connect Squad when aggregator access is ready — cash sales do not need this.
+            Save a Nigerian bank account for digital sales — Paystack sales credit your wallet and pay out here. Cash sales do not need this.
           </p>
         </div>
-        @if (squadReady) {
-          <p-tag severity="success" [value]="'ID ' + stall.shop.squadSubMerchantId" />
+        @if (bankReady) {
+          <p-tag severity="success" value="Saved" />
         }
       </div>
       <form class="stack bank" (ngSubmit)="saveBank()">
@@ -205,16 +205,6 @@
         </app-field>
         <div class="actions">
           <p-button type="submit" label="Save account" icon="pi pi-save" [loading]="busyBank" />
-          <p-button
-            type="button"
-            [label]="squadReady ? 'Squad connected' : 'Connect Squad'"
-            icon="pi pi-link"
-            severity="secondary"
-            [outlined]="true"
-            [loading]="busySquad"
-            [disabled]="squadReady || busyBank"
-            (onClick)="connectSquad()"
-          />
         </div>
       </form>
     }

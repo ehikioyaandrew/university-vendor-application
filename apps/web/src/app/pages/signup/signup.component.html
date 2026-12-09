@@ -3,7 +3,7 @@
   variant="signup"
   badge="New stall"
   headline="Open your shop."
-  lead="Pick a plan, create the account, pay with Squad. Oja still reviews before students can buy."
+  lead="Pick a plan, create the account, pay with Paystack. Oja still reviews before students can buy."
   image="/hero/street-grill.jpg"
   [showTickets]="false"
   [showSteps]="true"
@@ -14,7 +14,7 @@
     <div class="oja-auth-lead">
       <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">Open your shop.</h1>
       <p class="m-0 font-semibold leading-relaxed text-oja-muted">
-        Pick a stall plan, create your account, then pay with Squad.
+        Pick a stall plan, create your account, then pay with Paystack.
       </p>
     </div>
 
@@ -44,7 +44,7 @@
     </div>
 
     <div class="grid gap-3 sm:grid-cols-2">
-      <app-field label="Email for Squad receipt">
+      <app-field label="Email for Paystack receipt">
         <input
           pInputText
           name="email"
@@ -91,7 +91,7 @@
       }
       @if (selectedPlan) {
         <p class="m-0.5 mb-0 text-[13px] font-bold text-oja-deep">
-          You pay ₦{{ selectedPlan.amountNaira | number }} after create — Squad opens next.
+          You pay ₦{{ selectedPlan.amountNaira | number }} after create — Paystack opens next.
         </p>
       }
     </div>

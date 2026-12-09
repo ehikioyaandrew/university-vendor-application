@@ -1,7 +1,8 @@
 import type { Core } from '@strapi/strapi';
 import { amountForPlan, normalizePaidPlan, type PaidPlan } from '../shop/subscription';
 
-export type WalletReason = 'squad_sale' | 'plan_charge' | 'payout' | 'adjustment' | 'ai_pack';
+/** 'squad_sale' is history only — new gateway credits write 'paystack_sale'. */
+export type WalletReason = 'paystack_sale' | 'squad_sale' | 'plan_charge' | 'payout' | 'adjustment' | 'ai_pack';
 
 type ShopRow = {
   documentId: string;
@@ -95,14 +96,14 @@ export async function walletSummary(strapi: Core.Strapi, shop: ShopRow) {
   };
 }
 
-export async function creditSquadSale(
+export async function creditPaystackSale(
   strapi: Core.Strapi,
   input: {
     shopDocumentId: string;
     orderDocumentId: string;
     sellerNet: number;
     orderCode?: string | null;
-    squadRef?: string | null;
+    paymentRef?: string | null;
   },
 ) {
   const net = money(input.sellerNet);
@@ -111,7 +112,8 @@ export async function creditSquadSale(
   const existing = await strapi.documents('api::wallet-entry.wallet-entry').findMany({
     filters: {
       shop: { documentId: input.shopDocumentId },
-      reason: 'squad_sale',
+      // Old rows were written as squad_sale — still counts as already credited.
+      reason: { $in: ['paystack_sale', 'squad_sale'] },
       ref: input.orderDocumentId,
       status: 'posted',
     },
@@ -122,11 +124,11 @@ export async function creditSquadSale(
   return strapi.documents('api::wallet-entry.wallet-entry').create({
     data: {
       direction: 'credit',
-      reason: 'squad_sale',
+      reason: 'paystack_sale',
       amount: net,
       status: 'posted',
       ref: input.orderDocumentId,
-      note: `Squad sale${input.orderCode ? ` · ${input.orderCode}` : ''}${input.squadRef ? ` · ${input.squadRef}` : ''}`,
+      note: `Paystack sale${input.orderCode ? ` · ${input.orderCode}` : ''}${input.paymentRef ? ` · ${input.paymentRef}` : ''}`,
       shop: input.shopDocumentId,
       order: input.orderDocumentId,
     },
