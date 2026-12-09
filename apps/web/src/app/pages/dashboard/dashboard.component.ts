@@ -1,7 +1,8 @@
-import { Component, DestroyRef, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AfterViewInit, Component, DestroyRef, ElementRef, ViewChild, inject } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
+import { filter } from 'rxjs/operators';
 import { RealtimeService } from '../../core/realtime.service';
 import { SessionService } from '../../core/session.service';
 import { StallStore } from '../dash/stall.store';
@@ -10,13 +11,15 @@ import { StallStore } from '../dash/stall.store';
   selector: 'app-dashboard',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, ButtonModule, AvatarModule],
   templateUrl: './dashboard.component.html',
+  styleUrl: './dashboard.component.scss',
   host: { class: 'block min-h-screen' },
 })
-export class DashboardComponent {
+export class DashboardComponent implements AfterViewInit {
   readonly stall = inject(StallStore);
   private readonly session = inject(SessionService);
   private readonly realtime = inject(RealtimeService);
   private readonly router = inject(Router);
+  @ViewChild('menuRail') private menuRail?: ElementRef<HTMLElement>;
   linkCopied = false;
 
   constructor() {
@@ -28,13 +31,20 @@ export class DashboardComponent {
     this.stall.load();
     this.realtime.connect();
     const off = this.realtime.onStallRefresh(() => this.stall.refreshLive());
-    // Slow safety net if the socket drops behind CloudFront / campus Wi‑Fi.
     const timer = setInterval(() => this.stall.refreshLive(), 45000);
+    const navSub = this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe(() => this.scrollActiveChip());
     inject(DestroyRef).onDestroy(() => {
       off();
       clearInterval(timer);
+      navSub.unsubscribe();
       this.realtime.release();
     });
+  }
+
+  ngAfterViewInit() {
+    this.scrollActiveChip();
   }
 
   get sellerName() {
@@ -74,5 +84,12 @@ export class DashboardComponent {
     this.stall.book = null;
     this.stall.orders = [];
     this.router.navigateByUrl('/login');
+  }
+
+  private scrollActiveChip() {
+    const rail = this.menuRail?.nativeElement;
+    if (!rail) return;
+    const active = rail.querySelector<HTMLElement>('.dash-chip.is-on');
+    active?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   }
 }

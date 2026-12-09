@@ -132,7 +132,7 @@ export class SignupComponent {
 
   private startSubscriptionPay(token: string) {
     const email = this.email.trim();
-    const callbackUrl = `${window.location.origin}/dashboard/settings?sub=paid`;
+    const callbackUrl = `${window.location.origin}/dashboard/plan?sub=paid`;
     this.api.payShopSubscription(token, { plan: this.plan, email, callbackUrl }).subscribe({
       next: (response) => {
         const url = response.meta?.checkoutUrl;
@@ -141,7 +141,7 @@ export class SignupComponent {
           return;
         }
         this.busy = false;
-        this.router.navigateByUrl('/dashboard/settings?sub=pay');
+        this.router.navigateByUrl('/dashboard/plan?sub=pay');
       },
       error: (err) => {
         this.busy = false;
@@ -149,7 +149,7 @@ export class SignupComponent {
         this.error =
           err?.error?.error?.message ||
           'Shop created. Open Settings to pay your stall plan when Squad is ready.';
-        this.router.navigateByUrl('/dashboard/settings?sub=pay');
+        this.router.navigateByUrl('/dashboard/plan?sub=pay');
       },
     });
   }

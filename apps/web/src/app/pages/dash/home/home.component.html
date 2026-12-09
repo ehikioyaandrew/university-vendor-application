@@ -36,6 +36,7 @@
     <div class="share-bar">
       <span>Share your public stall</span>
       <code>{{ publicUrl }}</code>
+      <a class="alert-link" routerLink="/dashboard/public">Open public desk</a>
       <p-button
         [label]="linkCopied ? 'Copied' : 'Copy link'"
         [icon]="linkCopied ? 'pi pi-check' : 'pi pi-copy'"
@@ -50,8 +51,8 @@
   <p-toolbar styleClass="head-bar">
     <ng-template pTemplate="start">
       <div class="title-block">
-        <p class="eyebrow">Your stall book</p>
-        <h1>Sales</h1>
+        <p class="eyebrow">Stall · Overview</p>
+        <h1>Today’s sales</h1>
         <p class="lede">{{ stall.book.span }} · live till for {{ stall.shop.name }}</p>
       </div>
     </ng-template>

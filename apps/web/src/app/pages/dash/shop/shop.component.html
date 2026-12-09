@@ -1,25 +1,35 @@
 <header class="top">
   <div>
-    <p class="eyebrow">Your stall</p>
-    <h1>Settings</h1>
-    <p class="lede">Visibility, plan, details, photo, and settlement — one tab at a time.</p>
+    <p class="eyebrow">{{ planOnly ? 'Money · Plan' : 'Desk · Settings' }}</p>
+    <h1>{{ planOnly ? 'Stall plan' : 'Settings' }}</h1>
+    <p class="lede">
+      {{
+        planOnly
+          ? 'Keep the stall live on campus. Renew early so you don’t drop off mid-semester.'
+          : 'Visibility, details, photo, and settlement — one tab at a time.'
+      }}
+    </p>
   </div>
-  @if (squadReady) {
-    <p-tag severity="success" value="Squad linked" icon="pi pi-check" />
-  } @else {
-    <p-tag severity="warn" value="Settlement pending" icon="pi pi-wallet" />
+  @if (!planOnly) {
+    @if (squadReady) {
+      <p-tag severity="success" value="Settlement linked" icon="pi pi-check" />
+    } @else {
+      <p-tag severity="warn" value="Settlement pending" icon="pi pi-wallet" />
+    }
   }
 </header>
 
 @if (stall.shop) {
-  <p-selectbutton
-    styleClass="tabs"
-    [options]="tabs"
-    optionLabel="label"
-    optionValue="id"
-    [(ngModel)]="tab"
-    [allowEmpty]="false"
-  />
+  @if (!planOnly) {
+    <p-selectbutton
+      styleClass="tabs"
+      [options]="settingsTabs"
+      optionLabel="label"
+      optionValue="id"
+      [(ngModel)]="tab"
+      [allowEmpty]="false"
+    />
+  }
 
   <section class="panel">
     @if (tab === 'visibility') {
