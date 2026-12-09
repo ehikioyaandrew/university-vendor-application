@@ -1,0 +1,447 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
+.dash-gate {
+  display: grid;
+  min-height: 100vh;
+  place-content: center;
+  gap: 0.85rem;
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--ink);
+  background: var(--page);
+}
+
+.dash-gate-link {
+  font-weight: 800;
+  color: var(--orange-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dash-app {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: 1fr;
+  background: var(--page);
+}
+
+.dash-side {
+  display: none;
+}
+
+.dash-mobile-chrome {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 0.9rem 0;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 92, 20, 0.12), transparent 42%),
+    linear-gradient(180deg, var(--page), var(--ground));
+  border-bottom: 1px solid var(--line);
+}
+
+.dash-mobile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.dash-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.7rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.dash-mark {
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #ff8a2a, var(--orange), #9a3412);
+  color: #fff;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.dash-brand-copy {
+  min-width: 0;
+}
+
+.dash-brand-copy strong {
+  display: block;
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.dash-brand-copy small {
+  display: block;
+  margin-top: 0.15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+  max-width: 11rem;
+}
+
+.dash-bell {
+  position: relative;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.dash-bell em {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--orange);
+}
+
+.dash-bell.has-unread {
+  border-color: rgba(255, 92, 20, 0.35);
+  background: var(--orange-soft);
+  color: var(--orange-deep);
+}
+
+.dash-rail {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.75rem;
+  scrollbar-width: none;
+}
+
+.dash-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.dash-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dash-chip.is-on {
+  border-color: rgba(255, 92, 20, 0.35);
+  background: var(--orange-soft);
+  color: var(--orange-deep);
+}
+
+.dash-chip b {
+  min-width: 1.15rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.dash-main {
+  min-width: 0;
+  overflow-x: hidden;
+  padding: 1.1rem clamp(0.9rem, 3vw, 2.25rem) 1.5rem;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 92, 20, 0.1), transparent 34%),
+    linear-gradient(180deg, var(--page), var(--ground));
+}
+
+.dash-mobile-foot {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem 1.25rem;
+  background: var(--ground);
+  border-top: 1px solid var(--line);
+}
+
+.dash-market {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.dash-market:hover {
+  border-color: rgba(255, 92, 20, 0.35);
+  color: var(--orange-deep);
+}
+
+.dash-seller {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+}
+
+.dash-seller-meta {
+  min-width: 0;
+}
+
+.dash-seller-meta strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+
+.dash-seller-meta span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+:host ::ng-deep .dash-av {
+  background: linear-gradient(145deg, var(--orange), var(--orange-deep)) !important;
+  color: #fff !important;
+  font-weight: 800 !important;
+}
+
+:host ::ng-deep .dash-out.p-button {
+  min-width: 2.5rem;
+  height: 2.25rem;
+  padding: 0 0.65rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--muted) !important;
+}
+
+.dash-shop,
+.dash-nav-label,
+.dash-side-foot {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .dash-app {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
+
+  .dash-mobile-chrome,
+  .dash-mobile-foot {
+    display: none;
+  }
+
+  .dash-side {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    height: 100vh;
+    max-height: 100vh;
+    flex-direction: column;
+    gap: 0.75rem;
+    overflow: hidden;
+    padding: 1.15rem 0.9rem;
+    background:
+      radial-gradient(circle at 18% 0%, rgba(255, 92, 20, 0.14), transparent 42%),
+      linear-gradient(180deg, var(--ground), var(--page));
+    border-right: 1px solid var(--line);
+  }
+
+  .dash-mark {
+    width: 2.625rem;
+    height: 2.625rem;
+    border-radius: 14px;
+    font-size: 1.35rem;
+  }
+
+  .dash-brand {
+    padding: 0.15rem 0.4rem 0.4rem;
+  }
+
+  .dash-brand-copy strong {
+    font-size: 1.5rem;
+  }
+
+  .dash-brand-copy small {
+    max-width: none;
+  }
+
+  .dash-shop {
+    display: block;
+    margin: 0 0.2rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--surface-solid);
+  }
+
+  .dash-shop strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+    font-weight: 800;
+  }
+
+  .dash-shop span {
+    display: block;
+    margin-top: 0.15rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .dash-nav {
+    display: grid;
+    gap: 0.15rem;
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: 0.15rem;
+    scrollbar-width: thin;
+  }
+
+  .dash-nav-label {
+    display: block;
+    margin: 0.85rem 0.5rem 0.35rem;
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .dash-nav-item {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 2.75rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease,
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .dash-nav-item:hover {
+    background: var(--orange-soft);
+    color: var(--ink);
+  }
+
+  .dash-nav-item.is-active {
+    border-color: rgba(255, 92, 20, 0.28);
+    background: var(--orange-soft);
+    color: var(--orange-deep);
+    box-shadow: inset 0 0 0 1px rgba(255, 92, 20, 0.12);
+  }
+
+  .dash-nav-ic {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    place-items: center;
+    border-radius: 10px;
+    background: rgba(18, 20, 26, 0.06);
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+
+  :host-context(html.dark) .dash-nav-ic {
+    background: rgba(242, 244, 247, 0.08);
+  }
+
+  .dash-nav-item.is-active .dash-nav-ic {
+    background: rgba(255, 92, 20, 0.16);
+  }
+
+  .dash-nav-lb {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dash-nav-ct {
+    min-width: 1.25rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    background: var(--orange);
+    color: #fff;
+    font-size: 0.7rem;
+    font-style: normal;
+    font-weight: 800;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  .dash-side-foot {
+    display: grid;
+    gap: 0.65rem;
+    margin-top: auto;
+    padding-top: 0.75rem;
+  }
+
+  .dash-main {
+    padding-top: 1.75rem;
+    padding-bottom: 2.5rem;
+  }
+}

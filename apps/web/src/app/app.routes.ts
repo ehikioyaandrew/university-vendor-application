@@ -18,6 +18,7 @@ import { DashOrdersComponent } from './pages/dash/orders/orders.component';
 import { DashShopComponent } from './pages/dash/shop/shop.component';
 import { DashNotificationsComponent } from './pages/dash/notifications/notifications.component';
 import { DashWalletComponent } from './pages/dash/wallet/wallet.component';
+import { DashPublicComponent } from './pages/dash/public/public.component';
 import { AdminLoginComponent } from './pages/admin/login/admin-login.component';
 import { AdminShellComponent } from './pages/admin/shell/admin-shell.component';
 import { AdminHomeComponent } from './pages/admin/home/admin-home.component';
@@ -76,8 +77,10 @@ export const routes: Routes = [
       { path: 'items', component: DashItemsComponent },
       { path: 'orders', component: DashOrdersComponent },
       { path: 'wallet', component: DashWalletComponent },
+      { path: 'plan', component: DashShopComponent, data: { tab: 'plan' } },
       { path: 'notifications', component: DashNotificationsComponent },
       { path: 'settings', component: DashShopComponent },
+      { path: 'public', component: DashPublicComponent },
       { path: 'shop', redirectTo: 'settings', pathMatch: 'full' },
     ],
   },
