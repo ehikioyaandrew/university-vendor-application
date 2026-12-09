@@ -52,7 +52,7 @@ import {
   Shop,
   ShopMoneyRow,
   SmsTemplate,
-  SquadSettings,
+  AdminSettings,
   StallPlans,
   University,
   WaChatMessage,
@@ -285,7 +285,7 @@ export class ApiService {
   }
 
   adminSettings(token: string) {
-    return this.http.get<{ data: SquadSettings }>(`${this.base}/api/admin/settings`, {
+    return this.http.get<{ data: AdminSettings }>(`${this.base}/api/admin/settings`, {
       headers: this.auth(token),
     });
   }
@@ -293,10 +293,8 @@ export class ApiService {
   adminSaveSettings(
     token: string,
     input: {
-      squadEnabled?: boolean;
-      squadMode?: 'sandbox' | 'live';
-      squadPublicKey?: string;
-      squadSecretKey?: string;
+      smsMode?: 'sandbox' | 'live';
+      smsSecretKey?: string;
       paystackEnabled?: boolean;
       paystackMode?: 'test' | 'live';
       paystackPublicKey?: string;
@@ -310,8 +308,8 @@ export class ApiService {
       monthlyPlanNaira?: number;
       semesterPlanNaira?: number;
       yearlyPlanNaira?: number;
-      squadSmsEnabled?: boolean;
-      squadSenderId?: string;
+      smsEnabled?: boolean;
+      smsSenderId?: string;
       whatsappEnabled?: boolean;
       whatsappPhoneNumberId?: string;
       whatsappBusinessAccountId?: string;
@@ -321,7 +319,7 @@ export class ApiService {
       whatsappTemplateLanguage?: string;
     },
   ) {
-    return this.http.put<{ data: SquadSettings }>(
+    return this.http.put<{ data: AdminSettings }>(
       `${this.base}/api/admin/settings`,
       { data: input },
       { headers: this.auth(token) },
@@ -467,8 +465,8 @@ export class ApiService {
     );
   }
 
-  adminSyncShopSquad(token: string, shopId: string) {
-    return this.http.post(`${this.base}/api/admin/shops/${shopId}/squad`, {}, { headers: this.auth(token) });
+  adminSyncShopPaystack(token: string, shopId: string) {
+    return this.http.post(`${this.base}/api/admin/shops/${shopId}/paystack`, {}, { headers: this.auth(token) });
   }
 
   adminFeeLedger(token: string, range: SalesRange) {
@@ -561,7 +559,7 @@ export class ApiService {
     token: string,
     input: { documentId?: string; name: string; description?: string; message: string },
   ) {
-    return this.http.post<{ data: SmsTemplate; meta: { syncedToSquad: boolean; hint: string } }>(
+    return this.http.post<{ data: SmsTemplate; meta: { syncedToProvider: boolean; hint: string } }>(
       `${this.base}/api/admin/sms/templates`,
       { data: input },
       { headers: this.auth(token) },
@@ -588,7 +586,7 @@ export class ApiService {
     );
   }
 
-  payWithSquad(token: string, orderId: string, input: { email: string; callbackUrl?: string }) {
+  payWithPaystack(token: string, orderId: string, input: { email: string; callbackUrl?: string }) {
     return this.http.post<{
       data: Order;
       meta: {
@@ -600,12 +598,12 @@ export class ApiService {
         chargeTotal?: number;
         feePaidBy?: 'seller' | 'buyer';
       };
-    }>(`${this.base}/api/orders/${orderId}/pay/squad`, { data: input }, { headers: this.auth(token) });
+    }>(`${this.base}/api/orders/${orderId}/pay/paystack`, { data: input }, { headers: this.auth(token) });
   }
 
-  verifySquad(token: string, orderId: string, transactionRef?: string) {
+  verifyPaystack(token: string, orderId: string, transactionRef?: string) {
     return this.http.post<{ data: Order }>(
-      `${this.base}/api/orders/${orderId}/verify/squad`,
+      `${this.base}/api/orders/${orderId}/verify/paystack`,
       { data: transactionRef ? { transactionRef } : {} },
       { headers: this.auth(token) },
     );
@@ -670,7 +668,7 @@ export class ApiService {
       fulfillment: 'pickup' | 'delivery';
       address?: string;
       note?: string;
-      pay?: 'squad' | 'cash';
+      pay?: 'paystack' | 'cash';
       email?: string;
     },
   ) {
@@ -709,7 +707,7 @@ export class ApiService {
       fulfillment: 'pickup' | 'delivery';
       address?: string;
       note?: string;
-      pay: 'squad' | 'paystack' | 'cash';
+      pay: 'paystack' | 'cash';
       email?: string;
       callbackUrl?: string;
     },
@@ -717,7 +715,7 @@ export class ApiService {
     return this.http.post<{
       data: Order[];
       meta?: {
-        pay?: 'squad' | 'paystack' | 'cash';
+        pay?: 'paystack' | 'cash';
         payments?: Array<{
           orderId: string;
           orderIds?: string[];
@@ -771,7 +769,7 @@ export class ApiService {
     token: string,
     input: {
       plan: 'semester' | 'yearly' | 'monthly';
-      method?: 'cash' | 'squad';
+      method?: 'cash' | 'paystack';
       email?: string;
       callbackUrl?: string;
     },
@@ -779,7 +777,7 @@ export class ApiService {
     return this.http.post<{
       data: Shop;
       meta: {
-        method?: 'cash' | 'squad';
+        method?: 'cash' | 'paystack';
         checkoutUrl?: string;
         transactionRef: string;
         publicKey?: string;
@@ -911,9 +909,9 @@ export class ApiService {
     );
   }
 
-  syncMyShopSquad(token: string) {
+  syncMyShopPaystack(token: string) {
     return this.http.post<{ data: Shop }>(
-      `${this.base}/api/shops/mine/squad`,
+      `${this.base}/api/shops/mine/paystack`,
       {},
       { headers: this.auth(token) },
     );
@@ -1001,7 +999,7 @@ export class ApiService {
     input: {
       status?: Order['status'];
       fulfillmentStatus?: Order['fulfillmentStatus'];
-      paymentMethod?: 'cash' | 'transfer' | 'squad';
+      paymentMethod?: 'cash' | 'transfer';
     },
   ) {
     return this.http.put<{ data: Order }>(

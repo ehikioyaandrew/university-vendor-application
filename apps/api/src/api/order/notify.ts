@@ -1,7 +1,7 @@
 import type { Core } from '@strapi/strapi';
 import { logAiJob } from '../../ai/auto';
 import { emitAdminPulse, emitToShop } from '../../realtime/socket';
-import { getOps } from '../ops/squad';
+import { getOps } from '../ops/settings';
 import { sendWhatsAppTemplate, whatsappConfigured } from '../ops/whatsapp';
 
 export async function notifyShop(
@@ -15,7 +15,7 @@ export async function notifyShop(
     buyerName?: string;
     amountNaira?: number;
     orderCode?: string;
-    /** WhatsApp order template only after Squad success or cash/transfer clear. */
+    /** WhatsApp order template only after Paystack success or cash/transfer clear. */
     paymentConfirmed?: boolean;
   },
 ) {
@@ -64,7 +64,7 @@ async function claimWhatsAppPaidOrder(
   });
   if (prior.length) return null;
 
-  // Claim first so Squad verify + webhook racing only one Meta send.
+  // Claim first so Paystack verify + webhook racing only one Meta send.
   const claim = await strapi.documents('api::notification.notification').create({
     data: {
       channel: 'whatsapp',

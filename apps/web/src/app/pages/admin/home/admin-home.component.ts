@@ -245,25 +245,6 @@ export class AdminHomeComponent {
       });
   }
 
-  syncSquad(row: ShopMoneyRow) {
-    const token = this.session.token();
-    if (!token) return;
-    this.busy = true;
-    this.api.adminSyncShopSquad(token, row.documentId).subscribe({
-      next: () => {
-        this.busy = false;
-        this.notify.ok(`${row.name} linked on Squad.`);
-        this.load();
-      },
-      error: (err) => {
-        this.busy = false;
-        this.notify.fail(
-          err?.error?.error?.message || 'Could not sync Squad sub-merchant. Save bank + enable Squad first.',
-        );
-      },
-    });
-  }
-
   forceLive(row: ShopMoneyRow) {
     this.setOpen(row, { mode: 'force_live' }, `${row.name} is live on the shelf now.`);
   }

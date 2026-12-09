@@ -1,6 +1,6 @@
 // Plugin factories are untyped in the users-permissions package.
 // @ts-nocheck
-import { sendInstantSms } from '../../api/ops/squad';
+import { sendInstantSms } from '../../api/ops/sms';
 
 function publicAvatar(avatar) {
   if (!avatar) return null;
@@ -321,7 +321,7 @@ export default (plugin) => {
       };
     };
 
-    /** Email code when contactEmail exists; SMS fallback via Squad when configured. */
+    /** Email code when contactEmail exists; SMS fallback when configured. */
     auth.sellerForgotPassword = async (ctx) => {
       const body = ctx.request.body ?? {};
       const raw = String(body.email ?? body.phone ?? body.identifier ?? '').trim();
@@ -380,7 +380,7 @@ export default (plugin) => {
       else if (smsSent) message = 'Reset code sent by SMS. Enter it with your new password.';
       else {
         message =
-          'Could not send a reset code. Add a contact email on the stall, enable Squad SMS, or ask Oja admin from Ops → stall peek.';
+          'Could not send a reset code. Add a contact email on the stall, enable SMS, or ask Oja admin from Ops → stall peek.';
       }
 
       ctx.body = {

@@ -4,7 +4,7 @@
       <p class="eyebrow">Money · Wallet</p>
       <h1>Wallet</h1>
       <p class="lede">
-        Settlements land here. Plan renew keeps a reserve so you don’t empty the till.
+        Paystack sales land here. Plan renew keeps a reserve so you don’t empty the till.
       </p>
     </div>
     <a class="link" routerLink="/dashboard/settings">Bank settings</a>
@@ -89,7 +89,7 @@
         <h2>Pay stall plan from wallet</h2>
         <p class="muted">
           Debit ₦{{ wallet.reservedForPlan | number }} for your
-          {{ wallet.subscriptionPlan || 'semester' }} plan without opening Squad again.
+          {{ wallet.subscriptionPlan || 'semester' }} plan without opening Paystack again.
         </p>
         <p-button
           label="Pay plan from wallet"
@@ -105,7 +105,7 @@
     <section class="panel">
       <h2>Ledger</h2>
       @if (!wallet.entries.length) {
-        <p class="muted">No wallet lines yet. Squad-paid orders will credit seller net here.</p>
+        <p class="muted">No wallet lines yet. Paystack-paid orders will credit seller net here.</p>
       } @else {
         <div class="ledger">
           @for (row of wallet.entries; track row.documentId) {

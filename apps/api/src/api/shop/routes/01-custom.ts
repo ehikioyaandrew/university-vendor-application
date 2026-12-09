@@ -38,12 +38,6 @@ export default {
     },
     {
       method: 'POST',
-      path: '/shops/mine/squad',
-      handler: 'shop.syncSquad',
-      config: { auth: {} },
-    },
-    {
-      method: 'POST',
       path: '/shops/mine/paystack',
       handler: 'shop.syncPaystack',
       config: { auth: {} },

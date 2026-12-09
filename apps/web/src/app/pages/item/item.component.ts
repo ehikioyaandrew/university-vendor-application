@@ -8,7 +8,7 @@ import { PasswordModule } from 'primeng/password';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { MediaAsset, assetUrl } from '../../core/media';
-import { Order, Product, Review } from '../../core/models';
+import { Order, Product, Review, orderCheckoutUrl } from '../../core/models';
 import { PosthogService } from '../../core/posthog.service';
 import { SavedService } from '../../core/saved.service';
 import { SessionService } from '../../core/session.service';
@@ -318,12 +318,12 @@ export class ItemComponent {
     });
   }
 
-  orderPickup(pay: 'squad' | 'cash' = 'squad') {
+  orderPickup(pay: 'paystack' | 'cash' = 'paystack') {
     if (!this.item || !this.canBuy) return;
     this.withBuyer((token) => {
       const email = this.checkoutEmail();
-      if (pay === 'squad' && !email) {
-        this.notify.fail('Add a real email for the Squad receipt.');
+      if (pay === 'paystack' && !email) {
+        this.notify.fail('Add a real email for the Paystack receipt.');
         return;
       }
       this.busy = true;
@@ -365,12 +365,12 @@ export class ItemComponent {
               goOrders();
               return;
             }
-            this.api.payWithSquad(token, response.data.documentId, { email }).subscribe({
+            this.api.payWithPaystack(token, response.data.documentId, { email }).subscribe({
               next: (paid) => {
                 this.busy = false;
                 this.order = paid.data;
-                this.notify.ok('Opening Squad checkout…');
-                const url = paid.meta?.checkoutUrl || paid.data?.squadCheckoutUrl;
+                this.notify.ok('Opening Paystack checkout…');
+                const url = paid.meta?.checkoutUrl || orderCheckoutUrl(paid.data);
                 if (url) window.open(url, '_blank', 'noopener');
                 goOrders();
               },
@@ -378,7 +378,7 @@ export class ItemComponent {
                 this.busy = false;
                 this.notify.warn(
                   err?.error?.error?.message ||
-                    'Order saved, but Squad failed — pay from My orders or cash at the stall.',
+                    'Order saved, but Paystack failed — pay from My orders or cash at the stall.',
                 );
                 goOrders();
               },
@@ -406,20 +406,20 @@ export class ItemComponent {
     if (!token || !this.order) return;
     const email = this.checkoutEmail();
     if (!email) {
-      this.notify.fail('Add an email on My orders to open Squad checkout.');
+      this.notify.fail('Add an email on My orders to open Paystack checkout.');
       return;
     }
     this.busy = true;
-    this.api.payWithSquad(token, this.order.documentId, { email }).subscribe({
+    this.api.payWithPaystack(token, this.order.documentId, { email }).subscribe({
       next: (paid) => {
         this.busy = false;
         this.order = paid.data;
-        const url = paid.meta?.checkoutUrl || paid.data?.squadCheckoutUrl;
+        const url = paid.meta?.checkoutUrl || orderCheckoutUrl(paid.data);
         if (url) window.open(url, '_blank', 'noopener');
       },
       error: (err) => {
         this.busy = false;
-        this.notify.fail(err?.error?.error?.message || 'Could not open Squad.');
+        this.notify.fail(err?.error?.error?.message || 'Could not open Paystack.');
       },
     });
   }

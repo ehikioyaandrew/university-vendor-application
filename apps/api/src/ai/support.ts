@@ -48,7 +48,7 @@ export function classifyFeedback(message: string, audienceHint?: string) {
     category = 'improvement';
   } else if (/idea|feature|wish|should|add a|new feature/.test(t)) category = 'idea';
   else if (/ui|ux|design|button|layout|screen|mobile/.test(t)) category = 'ux';
-  else if (/pay|squad|transfer|cash|refund|owing/.test(t)) category = 'payment';
+  else if (/pay|paystack|squad|transfer|cash|refund|owing/.test(t)) category = 'payment';
   else if (/stall|shop|item|stock|listing/.test(t)) category = 'stall';
   else if (/study|exam|cbt|assignment|tutor/.test(t)) category = 'study';
 

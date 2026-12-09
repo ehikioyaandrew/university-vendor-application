@@ -2,7 +2,7 @@
   <p class="eyebrow">Payments</p>
   <h1>Payment settings</h1>
   <p class="muted">
-    Prefer Paystack for student checkout (buyer pays Oja % + Paystack fee). Squad stays available for SMS and fallback.
+    Paystack is the only online checkout for students (buyer pays Oja % + Paystack fee). Cash stays available.
   </p>
 </div>
 
@@ -20,7 +20,7 @@
     <div class="row switch">
       <div>
         <strong>Enable Paystack on Oja</strong>
-        <p>When on, cart prefers Paystack for card/bank checkout.</p>
+        <p>When on, cart and stall plans can open Paystack for card/bank checkout.</p>
       </div>
       <p-toggleswitch [(ngModel)]="settings.paystackEnabled" name="paystackEnabled" />
     </div>
@@ -58,28 +58,6 @@
       />
     </app-field>
 
-    <hr class="section-rule" />
-    <h2 class="section-title">Squad (fallback / SMS)</h2>
-    <div class="row switch">
-      <div>
-        <strong>Enable Squad on Oja</strong>
-        <p>When on, checkout can open Squad for orders.</p>
-      </div>
-      <p-toggleswitch [(ngModel)]="settings.squadEnabled" name="enabled" />
-    </div>
-
-    <app-field label="Mode">
-      <p-selectbutton [options]="modes" optionLabel="label" optionValue="id" [(ngModel)]="settings.squadMode" name="mode" />
-    </app-field>
-
-    <app-field label="Public key">
-      <input pInputText name="pk" [(ngModel)]="settings.squadPublicKey" placeholder="sandbox_pk_… or pk_…" />
-    </app-field>
-
-    <app-field [label]="settings.hasSecretKey ? 'Secret key (leave blank to keep current)' : 'Secret key'">
-      <p-password name="sk" [(ngModel)]="secretKey" [feedback]="false" [toggleMask]="true" [fluid]="true" placeholder="sandbox_sk_…" />
-    </app-field>
-
     <app-field label="Oja fee percent (buyer-pays on Paystack)">
       <p-inputnumber
         name="fee"
@@ -101,7 +79,7 @@
     <div class="row switch">
       <div>
         <strong>Buyer checkout fee</strong>
-        <p>Campus fee on Squad pay so sellers keep the item total. Auto-covers Squad (~1.2%) so Oja doesn’t net ₦0.</p>
+        <p>Campus fee on Paystack pay so sellers keep the item total. Auto-covers Paystack (~1.5%) so Oja doesn’t net ₦0.</p>
       </div>
       <p-toggleswitch [(ngModel)]="settings.buyerFeeEnabled" name="buyerFee" />
     </div>
@@ -114,12 +92,12 @@
     <app-field label="Checkout fee soft cap (₦)">
       <p-inputnumber name="buyerCap" [(ngModel)]="settings.buyerFeeCapNaira" [min]="0" [fluid]="true" />
     </app-field>
-    <app-field label="Min Oja keep after Squad (₦)">
+    <app-field label="Min Oja keep after Paystack (₦)">
       <p-inputnumber name="buyerMinNet" [(ngModel)]="settings.buyerFeeMinNetNaira" [min]="0" [fluid]="true" />
     </app-field>
     <p class="fee-note">
-      Fee = flat + % of items (soft-capped), then raised if needed so Squad’s cut + min keep still fit. Charged per
-      stall order; multi-shop carts pay once on Squad.
+      Fee = flat + % of items (soft-capped), then raised if needed so Paystack’s cut + min keep still fit. Charged per
+      stall order; multi-shop carts pay once on Paystack.
     </p>
 
     <app-field label="Semester stall plan (₦)">
@@ -138,16 +116,26 @@
       creating a stall unless you Waive them on Money.
     </p>
 
+    <hr class="section-rule" />
+    <h2 class="section-title">SMS (messaging only)</h2>
     <div class="row switch">
       <div>
-        <strong>Enable Squad SMS</strong>
-        <p>Bulk and reminder texts via Squad VAS (~₦5.41 each).</p>
+        <strong>Enable SMS</strong>
+        <p>Bulk and reminder texts (~₦5.41 each). Not used for payments.</p>
       </div>
-      <p-toggleswitch [(ngModel)]="settings.squadSmsEnabled" name="sms" />
+      <p-toggleswitch [(ngModel)]="settings.smsEnabled" name="sms" />
     </div>
 
+    <app-field label="SMS mode">
+      <p-selectbutton [options]="smsModes" optionLabel="label" optionValue="id" [(ngModel)]="settings.smsMode" name="smsMode" />
+    </app-field>
+
+    <app-field [label]="settings.hasSmsKey ? 'SMS API key (leave blank to keep current)' : 'SMS API key'">
+      <p-password name="smsKey" [(ngModel)]="smsSecretKey" [feedback]="false" [toggleMask]="true" [fluid]="true" placeholder="sandbox_sk_…" />
+    </app-field>
+
     <app-field label="SMS sender ID">
-      <input pInputText name="sender" [(ngModel)]="settings.squadSenderId" placeholder="Approved sender name from Squad" />
+      <input pInputText name="sender" [(ngModel)]="settings.smsSenderId" placeholder="Approved sender name" />
     </app-field>
 
     <hr class="section-rule" />
@@ -208,17 +196,10 @@
     </p>
 
     <div class="hint">
-      <p><strong>Squad webhook</strong>: <code>https://YOUR-API-HOST{{ settings.squadWebhookHint }}</code></p>
+      <p><strong>Paystack webhook</strong>: <code>https://YOUR-API-HOST{{ settings.paystackWebhookHint }}</code></p>
       <p><strong>WhatsApp webhook</strong>: <code>https://YOUR-API-HOST{{ settings.whatsappWebhookHint }}</code></p>
-      <p>Local testing uses sandbox keys. Live needs api-d.squadco.com and your business KYC.</p>
-      <p>
-        Stall “Connect Squad” calls Squad’s <strong>Aggregator / Sub-merchants</strong> API.
-        If sellers see “Merchant not authorized for feature”, email Squad support and ask them to
-        profile this merchant as an <strong>aggregator</strong> (sandbox and/or live). Until then,
-        save bank details on the stall; settlement linking will wait.
-      </p>
-      <p>POS stays on your Squad/GTBank settlement. Online multi-vendor uses sub-merchants per stall.</p>
-      <p>SMS needs an approved sender ID on your Squad account. Reminders and campus broadcasts use Instant SMS; full template/bucket campaigns can come next.</p>
+      <p>Local testing uses Paystack test keys. Live needs your business KYC.</p>
+      <p>SMS needs an approved sender ID on your SMS provider account. Reminders and campus broadcasts use Instant SMS.</p>
       <p>See <code>infra/aws/WHATSAPP-STAGING.md</code> for the Meta checklist.</p>
     </div>
 

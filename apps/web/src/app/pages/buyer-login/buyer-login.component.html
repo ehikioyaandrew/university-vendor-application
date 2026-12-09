@@ -2,7 +2,7 @@
   door="student"
   variant="student"
   [badge]="mode === 'login' ? 'Campus is live' : 'Student door'"
-  [headline]="mode === 'login' ? 'Cart, pickup, Squad pay.' : 'Join the market.'"
+  [headline]="mode === 'login' ? 'Cart, pickup, Paystack pay.' : 'Join the market.'"
   [lead]="
     mode === 'login'
       ? 'Phone or email you used on campus — then browse stalls that are open now.'
@@ -21,7 +21,7 @@
       <p class="m-0 font-semibold leading-relaxed text-oja-muted">
         {{
           mode === 'login'
-            ? 'Cart, pickup orders, and Squad pay — phone or email you used on campus.'
+            ? 'Cart, pickup orders, and Paystack pay — phone or email you used on campus.'
             : 'Create a student account with your real email and phone, then finish your campus profile.'
         }}
       </p>

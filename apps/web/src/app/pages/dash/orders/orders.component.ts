@@ -8,7 +8,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
 import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
-import { Order } from '../../../core/models';
+import { Order, orderCheckoutUrl, orderPayRef, paidOnline } from '../../../core/models';
 import { PosthogService } from '../../../core/posthog.service';
 import { PhotoComponent } from '../../../shell/photo/photo.component';
 import { FieldComponent } from '../../../ui/field/field.component';
@@ -38,17 +38,17 @@ export class DashOrdersComponent {
   private readonly api = inject(ApiService);
   private readonly notify = inject(NotifyService);
   private readonly posthog = inject(PosthogService);
-  filter: 'all' | 'cash' | 'transfer' | 'squad' | 'owed' = 'all';
+  filter: 'all' | 'cash' | 'transfer' | 'paystack' | 'owed' = 'all';
   stage: 'all' | 'placed' | 'accepted' | 'preparing' | 'ready' | 'collected' = 'all';
   dateRange: 'day' | 'week' | 'month' | 'all' = 'day';
   selectedId = '';
-  squadEmail = '';
+  payEmail = '';
   busy = false;
   readonly filters = [
     { id: 'all' as const, label: 'All' },
     { id: 'cash' as const, label: 'Cash' },
     { id: 'transfer' as const, label: 'Transfer' },
-    { id: 'squad' as const, label: 'Squad' },
+    { id: 'paystack' as const, label: 'Paystack' },
     { id: 'owed' as const, label: 'Owing' },
   ];
   readonly stages = [
@@ -77,6 +77,8 @@ export class DashOrdersComponent {
       if (this.stage !== 'all' && (order.fulfillmentStatus || 'placed') !== this.stage) return false;
       if (this.filter === 'all') return true;
       if (this.filter === 'owed') return order.status === 'owed';
+      // Old online sales were stored as 'squad' — they count as Paystack/online.
+      if (this.filter === 'paystack') return paidOnline(order.paymentMethod);
       return order.paymentMethod === this.filter;
     });
   }
@@ -139,7 +141,7 @@ export class DashOrdersComponent {
 
   paySeverity(order: Order): 'success' | 'info' | 'warn' | 'secondary' {
     if (order.paymentMethod === 'cash') return 'success';
-    if (order.paymentMethod === 'transfer' || order.paymentMethod === 'squad') return 'info';
+    if (order.paymentMethod === 'transfer' || paidOnline(order.paymentMethod)) return 'info';
     if (order.status === 'owed') return 'warn';
     return 'secondary';
   }
@@ -147,7 +149,7 @@ export class DashOrdersComponent {
   payLabel(order: Order) {
     if (order.paymentMethod === 'cash') return 'Cash';
     if (order.paymentMethod === 'transfer') return 'Transfer';
-    if (order.paymentMethod === 'squad') return 'Squad';
+    if (paidOnline(order.paymentMethod)) return 'Paystack';
     if (order.status === 'owed') return 'Owing';
     return 'Untagged';
   }
@@ -191,7 +193,9 @@ export class DashOrdersComponent {
     this.save(order, {
       status: 'collected',
       fulfillmentStatus: 'collected',
-      ...(order.paymentMethod ? { paymentMethod: order.paymentMethod } : {}),
+      ...(order.paymentMethod === 'cash' || order.paymentMethod === 'transfer'
+        ? { paymentMethod: order.paymentMethod }
+        : {}),
     });
   }
 
@@ -211,52 +215,61 @@ export class DashOrdersComponent {
     return value;
   }
 
-  startSquad(order: Order) {
+  payRef(order: Order) {
+    return orderPayRef(order);
+  }
+
+  checkoutUrl(order: Order) {
+    return orderCheckoutUrl(order);
+  }
+
+  startPaystack(order: Order) {
     const token = this.stall.token;
     if (!token) return;
-    const email = (this.squadEmail || order.buyerEmail || '').trim();
+    const email = (this.payEmail || order.buyerEmail || '').trim();
     if (!email || !email.includes('@')) {
-      this.notify.fail('Enter the buyer email for Squad checkout.');
+      this.notify.fail('Enter the buyer email for Paystack checkout.');
       return;
     }
     this.busy = true;
-    this.api.payWithSquad(token, order.documentId, { email }).subscribe({
+    this.api.payWithPaystack(token, order.documentId, { email }).subscribe({
       next: (response) => {
         this.busy = false;
         this.selectedId = order.documentId;
-        this.notify.ok('Squad checkout ready — open the link for the buyer.');
+        this.notify.ok('Paystack checkout ready — open the link for the buyer.');
         this.stall.refreshLive();
-        const url = response.meta?.checkoutUrl || response.data?.squadCheckoutUrl;
+        const url = response.meta?.checkoutUrl || orderCheckoutUrl(response.data);
         if (url && typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
       },
       error: (err) => {
         this.busy = false;
-        this.notify.fail(err?.error?.error?.message || 'Could not start Squad checkout.');
+        this.notify.fail(err?.error?.error?.message || 'Could not start Paystack checkout.');
       },
     });
   }
 
-  verifySquad(order: Order) {
+  verifyPaystack(order: Order) {
     const token = this.stall.token;
     if (!token) return;
     this.busy = true;
-    this.api.verifySquad(token, order.documentId, order.squadRef || undefined).subscribe({
+    this.api.verifyPaystack(token, order.documentId, orderPayRef(order) || undefined).subscribe({
       next: () => {
         this.busy = false;
         this.selectedId = order.documentId;
-        this.notify.ok('Squad payment verified.');
+        this.notify.ok('Paystack payment verified.');
         this.stall.refreshLive();
       },
       error: (err) => {
         this.busy = false;
-        this.notify.fail(err?.error?.error?.message || 'Could not verify Squad payment.');
+        this.notify.fail(err?.error?.error?.message || 'Could not verify Paystack payment.');
       },
     });
   }
 
   openCheckout(order: Order) {
-    if (order.squadCheckoutUrl && typeof window !== 'undefined') {
-      window.open(order.squadCheckoutUrl, '_blank', 'noopener');
+    const url = orderCheckoutUrl(order);
+    if (url && typeof window !== 'undefined') {
+      window.open(url, '_blank', 'noopener');
     }
   }
 
@@ -265,7 +278,7 @@ export class DashOrdersComponent {
     input: {
       status?: Order['status'];
       fulfillmentStatus?: Order['fulfillmentStatus'];
-      paymentMethod?: 'cash' | 'transfer' | 'squad';
+      paymentMethod?: 'cash' | 'transfer';
     },
   ) {
     const token = this.stall.token;

@@ -13,7 +13,7 @@
             }
           </h1>
           <p class="orders-lead">
-            Pay unpaid stall orders with Squad, track pickup live, and rate after you collect. One order per
+            Pay unpaid stall orders with Paystack, track pickup live, and rate after you collect. One order per
             stall.
           </p>
         </div>
@@ -60,7 +60,7 @@
       @if (!orders.length) {
         <div class="orders-empty">
           <h2>No orders yet</h2>
-          <p>Pay with Squad or cash from the cart / product page — orders land here to track pickup.</p>
+          <p>Pay with Paystack or cash from the cart / product page — orders land here to track pickup.</p>
           <a routerLink="/market" class="orders-empty__cta">Browse market</a>
         </div>
       } @else {
@@ -210,7 +210,7 @@
                     }
                     @if (order.status === 'owed') {
                       <p-button
-                        label="Pay with Squad"
+                        label="Pay with Paystack"
                         styleClass="order-pay"
                         [loading]="busyId === order.documentId"
                         (onClick)="expandOrder(order); pay(order)"
@@ -224,13 +224,13 @@
                     @if (order.status === 'owed') {
                       <div class="order-expand__grid">
                         <div class="order-panel">
-                          <h3>Pay with Squad</h3>
+                          <h3>Pay with Paystack</h3>
                           <p>
-                            Payment still due — Squad online, or cash / transfer when you collect. Receipt needs
+                            Payment still due — Paystack online, or cash / transfer when you collect. Receipt needs
                             a real campus email.
                           </p>
                           <label class="orders-field" [class.need]="needEmail && !email.trim()">
-                            <span>Squad receipt email</span>
+                            <span>Paystack receipt email</span>
                             <input
                               type="email"
                               [ngModel]="email"
@@ -246,7 +246,7 @@
                             [loading]="busyId === order.documentId"
                             (onClick)="pay(order)"
                           />
-                          @if (order.squadRef || order.squadCheckoutUrl) {
+                          @if (orderRef(order) || orderLink(order)) {
                             <p-button
                               label="I’ve paid — verify"
                               severity="secondary"
@@ -376,7 +376,7 @@
 
         <div class="orders-trust" aria-label="How Oja works">
           <span>One order / stall<em>Multi-stall cart splits cleanly</em></span>
-          <span>Squad escrow<em>Pay releases after collect</em></span>
+          <span>Paystack checkout<em>Card, bank, or transfer — receipt by email</em></span>
           <span>Live pickup<em>Status updates as the stall works</em></span>
         </div>
       }

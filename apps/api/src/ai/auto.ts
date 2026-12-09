@@ -232,7 +232,7 @@ function isPendingStallEscalation(job: { title?: string | null; escalateReason?:
   return /pending stall/i.test(title) || /waiting for approval/i.test(reason) || /cash paid/i.test(reason);
 }
 
-/** Close Dayo’s escalated “pending stall” jobs after approve / Squad auto-live. */
+/** Close Dayo’s escalated “pending stall” jobs after approve / Paystack auto-live. */
 export async function resolvePendingStallJobs(
   strapi: Core.Strapi,
   input: { shopId: string; summary: string },
@@ -266,7 +266,7 @@ export async function autoPendingStallJob(
   const result = await runAiJob(strapi, { jobType: 'pulse_digest', message });
   result.agentId = 'dayo';
   result.title = 'Pending stall';
-  result.summary = `Dayo: “${input.shopName}” is pending. Cash stays in the Oja queue; Squad payment can auto-approve.`;
+  result.summary = `Dayo: “${input.shopName}” is pending. Cash stays in the Oja queue; Paystack plan payment can auto-approve.`;
   result.status = 'escalated';
   result.escalateToOwner = true;
   result.escalateReason = `${input.shopName} waiting for approval`;
@@ -328,9 +328,9 @@ export async function markPendingStallCashPaid(
 
 export async function autoApprovedStallJob(
   strapi: Core.Strapi,
-  input: { shopId: string; shopName: string; how: 'oja' | 'squad' },
+  input: { shopId: string; shopName: string; how: 'oja' | 'paystack' },
 ) {
-  const howLabel = input.how === 'squad' ? 'Squad payment (auto)' : 'Oja admin';
+  const howLabel = input.how === 'paystack' ? 'Paystack payment (auto)' : 'Oja admin';
   const message = `Stall approved: ${input.shopName} via ${howLabel}`;
   const result: JobResult = {
     agentId: 'dayo',

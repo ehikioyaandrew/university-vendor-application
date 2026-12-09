@@ -23,7 +23,7 @@ export class AuthStageComponent {
   @Input() door: 'student' | 'seller' = 'student';
   @Input() variant: AuthStageVariant = 'student';
   @Input() badge = 'Campus is live';
-  @Input() headline = 'Cart, pickup, Squad pay.';
+  @Input() headline = 'Cart, pickup, Paystack pay.';
   @Input() lead = 'Phone or email you used on campus — then browse stalls that are open now.';
   @Input() image = '/hero/market-fruit.jpg';
   @Input() showTickets = true;
@@ -36,7 +36,7 @@ export class AuthStageComponent {
 
   readonly steps = [
     { n: '1', label: 'Campus + stall details' },
-    { n: '2', label: 'Pay the plan with Squad' },
+    { n: '2', label: 'Pay the plan with Paystack' },
     { n: '3', label: 'Oja review, then go live' },
   ];
 

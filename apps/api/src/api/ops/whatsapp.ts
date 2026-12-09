@@ -1,5 +1,5 @@
 import type { Core } from '@strapi/strapi';
-import { normalizeNgPhone } from './squad';
+import { normalizeNgPhone } from './sms';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
@@ -46,7 +46,7 @@ export async function sendWhatsAppText(
   input: { to: string; body: string },
 ) {
   const ops = await getOps(strapi);
-  if (!ops?.whatsappEnabled) throw new Error('Turn on WhatsApp in Ops → Squad / WhatsApp settings');
+  if (!ops?.whatsappEnabled) throw new Error('Turn on WhatsApp in Ops → Settings → WhatsApp');
   const phoneId = String(ops.whatsappPhoneNumberId || '').trim();
   const token = String(ops.whatsappAccessToken || '').trim();
   if (!phoneId || !token) throw new Error('Add WhatsApp Phone number ID and access token');
@@ -90,7 +90,7 @@ export async function sendWhatsAppTemplate(
   },
 ) {
   const ops = await getOps(strapi);
-  if (!ops?.whatsappEnabled) throw new Error('Turn on WhatsApp in Ops → Squad / WhatsApp settings');
+  if (!ops?.whatsappEnabled) throw new Error('Turn on WhatsApp in Ops → Settings → WhatsApp');
   const phoneId = String(ops.whatsappPhoneNumberId || '').trim();
   const token = String(ops.whatsappAccessToken || '').trim();
   if (!phoneId || !token) throw new Error('Add WhatsApp Phone number ID and access token');

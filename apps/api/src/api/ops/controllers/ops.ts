@@ -5,17 +5,19 @@ import { markShopLive } from '../../shop/approve';
 import { SETUP_MS, shopIsOpen } from '../../shop/open';
 import { emitAdminPulse, emitHeroPulse, emitSitePulse } from '../../../realtime/socket';
 import { writeAudit } from '../audit';
+import { ensureOps, publicSettings } from '../settings';
+import { createSmsTemplate, sendInstantSms } from '../sms';
 import {
-  createSquadSmsTemplate,
-  createSubMerchant,
-  ensureOps,
-  estimateSquadProcessorFee,
-  getOps,
-  publicSettings,
-  sendInstantSms,
-  SQUAD_PROCESSOR_FEE_CAP_NAIRA,
-  SQUAD_PROCESSOR_FEE_PERCENT,
-} from '../squad';
+  createPaystackSubaccount,
+  estimatePaystackFee,
+  PAYSTACK_FEE_CAP_NAIRA,
+  PAYSTACK_FEE_PERCENT,
+} from '../paystack';
+
+/** Historical Squad rows only — rough gateway cost to show Oja's net on old sales. */
+function legacySquadGatewayCost(chargedNaira: number) {
+  return Math.min(1500, Math.round(Math.max(0, Number(chargedNaira) || 0) * 0.012));
+}
 import {
   sendWhatsAppTemplate,
   sendWhatsAppText,
@@ -159,8 +161,8 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         lastSaleAt: last,
         bankName: shop.bankName ?? '',
         accountNumber: shop.accountNumber ?? '',
-        squadSubMerchantId: shop.squadSubMerchantId ?? '',
-        squadReady: !!shop.squadSubMerchantId,
+        paystackSubaccountCode: shop.paystackSubaccountCode ?? '',
+        paystackReady: !!shop.paystackSubaccountCode,
       });
     }
     rows.sort((a, b) => b.made - a.made);
@@ -289,7 +291,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       try {
         const sms = await sendInstantSms(strapi, [{ phone_number: phone, message: body }]);
         channel = 'sms';
-        delivery = { delivery: 'squad_sms', ...sms };
+        delivery = { delivery: 'sms', ...sms };
       } catch (error: any) {
         delivery = { delivery: 'logged', smsError: error?.message || 'SMS skipped' };
       }
@@ -354,7 +356,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
           data: {
             channel: 'sms',
             kind: 'manual',
-            title: 'Squad SMS broadcast',
+            title: 'SMS broadcast',
             body: message,
             status: 'sent',
             sentAt: new Date().toISOString(),
@@ -375,7 +377,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         },
       };
     } catch (error: any) {
-      return ctx.badRequest(error?.message || 'Could not send Squad SMS');
+      return ctx.badRequest(error?.message || 'Could not send SMS');
     }
   },
 
@@ -421,11 +423,10 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     const body = ctx.request.body?.data ?? {};
     const ops = await ensureOps(strapi);
     const data: Record<string, unknown> = {};
-    if (typeof body.squadEnabled === 'boolean') data.squadEnabled = body.squadEnabled;
-    if (body.squadMode === 'sandbox' || body.squadMode === 'live') data.squadMode = body.squadMode;
-    if (typeof body.squadPublicKey === 'string') data.squadPublicKey = body.squadPublicKey.trim();
-    if (typeof body.squadSecretKey === 'string' && body.squadSecretKey.trim()) {
-      data.squadSecretKey = body.squadSecretKey.trim();
+    // SMS provider keys (messaging only — DB columns keep their historical squad* names).
+    if (body.smsMode === 'sandbox' || body.smsMode === 'live') data.squadMode = body.smsMode;
+    if (typeof body.smsSecretKey === 'string' && body.smsSecretKey.trim()) {
+      data.squadSecretKey = body.smsSecretKey.trim();
     }
     if (typeof body.paystackEnabled === 'boolean') data.paystackEnabled = body.paystackEnabled;
     if (body.paystackMode === 'test' || body.paystackMode === 'live') data.paystackMode = body.paystackMode;
@@ -459,8 +460,8 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       data.yearlyPlanNaira = Math.max(0, Math.round(Number(body.yearlyPlanNaira)));
     }
     if (typeof body.note === 'string') data.note = body.note;
-    if (typeof body.squadSmsEnabled === 'boolean') data.squadSmsEnabled = body.squadSmsEnabled;
-    if (typeof body.squadSenderId === 'string') data.squadSenderId = body.squadSenderId.trim();
+    if (typeof body.smsEnabled === 'boolean') data.squadSmsEnabled = body.smsEnabled;
+    if (typeof body.smsSenderId === 'string') data.squadSenderId = body.smsSenderId.trim();
     if (typeof body.whatsappEnabled === 'boolean') data.whatsappEnabled = body.whatsappEnabled;
     if (typeof body.whatsappPhoneNumberId === 'string') {
       data.whatsappPhoneNumberId = body.whatsappPhoneNumberId.trim();
@@ -480,7 +481,6 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (typeof body.whatsappTemplateLanguage === 'string') {
       data.whatsappTemplateLanguage = body.whatsappTemplateLanguage.trim() || 'en';
     }
-    data.squadWebhookHint = '/api/payments/squad/webhook';
     data.paystackWebhookHint = '/api/payments/paystack/webhook';
 
     const updated = await strapi.documents('api::ops.ops').update({
@@ -820,37 +820,36 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     ctx.body = { data: updated };
   },
 
-  async syncShopSquad(ctx) {
+  async syncShopPaystack(ctx) {
     const admin = await requireOjaAdmin(strapi, ctx);
     if (!admin) return;
     const shop = await strapi.documents('api::shop.shop').findOne({ documentId: ctx.params.id });
     if (!shop) return ctx.notFound('Shop not found');
-    if (!shop.accountNumber || !shop.accountName || !shop.bankCode || !shop.bankName) {
+    if (!shop.accountNumber || !shop.bankCode) {
       return ctx.badRequest('Save bank name, code, account name and number first');
     }
     try {
-      const accountId = await createSubMerchant(strapi, {
-        displayName: shop.name || 'Oja stall',
-        accountName: shop.accountName,
+      const code = await createPaystackSubaccount(strapi, {
+        businessName: shop.name || shop.accountName || 'Oja stall',
         accountNumber: shop.accountNumber,
         bankCode: shop.bankCode,
-        bankName: shop.bankName,
+        percentageCharge: 0,
       });
-      if (!accountId) return ctx.badRequest('Squad did not return a sub-merchant id');
+      if (!code) return ctx.badRequest('Paystack did not return a subaccount code');
       const updated = await strapi.documents('api::shop.shop').update({
         documentId: shop.documentId,
-        data: { squadSubMerchantId: accountId },
+        data: { paystackSubaccountCode: code },
         populate: { university: true, owner: true },
       });
       await writeAudit(strapi, {
-        action: 'shop.squad_sync',
-        detail: `Sub-merchant ${accountId}`,
+        action: 'shop.paystack_sync',
+        detail: `Subaccount ${code}`,
         actor: admin,
         shop: updated,
       });
       ctx.body = { data: updated };
     } catch (error: any) {
-      return ctx.badRequest(error?.message || 'Could not create Squad sub-merchant');
+      return ctx.badRequest(error?.message || 'Could not create Paystack subaccount');
     }
   },
 
@@ -861,7 +860,8 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     const feePercent = Number(ops.ojaFeePercent ?? 2.5);
     const orders = await strapi.documents('api::order.order').findMany({
       filters: {
-        paymentMethod: 'squad',
+        // Old online sales were stored as 'squad' — still shown here.
+        paymentMethod: { $in: ['paystack', 'squad'] },
         status: { $in: ['paid', 'collected'] },
       },
       populate: { shop: true, product: true },
@@ -872,7 +872,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     const from = new Date(book.from).getTime();
     const rows = [];
     let feeTotal = 0;
-    let squadCostTotal = 0;
+    let gatewayCostTotal = 0;
     let ojaNetTotal = 0;
     let volume = 0;
     for (const order of orders as any[]) {
@@ -883,11 +883,15 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       const platformFee = Number(
         order.platformFee ?? (feePaidBy === 'buyer' ? 0 : Math.round(amount * (feePercent / 100))),
       );
-      const charged = feePaidBy === 'buyer' ? amount + platformFee : amount;
-      const squadCost = estimateSquadProcessorFee(charged);
-      const ojaNet = Math.max(0, platformFee - squadCost);
+      // Paystack sales gross the gateway fee into the buyer charge, so Oja keeps the full platform fee.
+      // Legacy Squad sales had Oja absorb the processor fee inside the platform fee.
+      const gatewayCost =
+        order.paymentMethod === 'squad'
+          ? legacySquadGatewayCost(feePaidBy === 'buyer' ? amount + platformFee : amount)
+          : 0;
+      const ojaNet = Math.max(0, platformFee - gatewayCost);
       feeTotal += platformFee;
-      squadCostTotal += squadCost;
+      gatewayCostTotal += gatewayCost;
       ojaNetTotal += ojaNet;
       volume += amount;
       rows.push({
@@ -898,10 +902,10 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         buyerName: order.buyerName,
         amount,
         platformFee,
-        squadCost,
+        gatewayCost,
         ojaNet,
         feePaidBy,
-        squadRef: order.squadRef || '',
+        paymentRef: order.paymentRef || order.squadRef || '',
       });
     }
     const buyerOn = ops.buyerFeeEnabled !== false;
@@ -913,15 +917,15 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         feePercent,
         volume,
         platformFee: feeTotal,
-        squadCost: squadCostTotal,
+        gatewayCost: gatewayCostTotal,
         ojaNet: ojaNetTotal,
         salesCount: rows.length,
         allInFee: true,
-        squadFeePercent: SQUAD_PROCESSOR_FEE_PERCENT,
-        squadFeeCap: SQUAD_PROCESSOR_FEE_CAP_NAIRA,
+        gatewayFeePercent: PAYSTACK_FEE_PERCENT,
+        gatewayFeeCap: PAYSTACK_FEE_CAP_NAIRA,
         note: buyerOn
-          ? `Buyer checkout fee is on (₦${Number(ops.buyerFeeFlatNaira ?? 30)} + ${Number(ops.buyerFeePercent ?? 2)}%, soft cap ₦${Number(ops.buyerFeeCapNaira ?? 500)}; auto-raises to cover Squad ~${SQUAD_PROCESSOR_FEE_PERCENT}% + ₦${Number(ops.buyerFeeMinNetNaira ?? 20)} Oja keep). Sellers keep the item total.`
-          : `Sellers see one ${feePercent}% cut. Squad’s ~${SQUAD_PROCESSOR_FEE_PERCENT}% (cap ₦${SQUAD_PROCESSOR_FEE_CAP_NAIRA}) is estimated as Oja’s cost inside that fee.`,
+          ? `Paystack checkout: students pay items + Oja ${feePercent}% + Paystack’s ~${PAYSTACK_FEE_PERCENT}% (cap ₦${PAYSTACK_FEE_CAP_NAIRA}), so Oja keeps the full ${feePercent}%. Sellers keep the item total.`
+          : `Sellers see one ${feePercent}% cut. Paystack’s ~${PAYSTACK_FEE_PERCENT}% (cap ₦${PAYSTACK_FEE_CAP_NAIRA}) is estimated as Oja’s cost inside that fee.`,
         rows,
       },
     };
@@ -1062,11 +1066,12 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     const description = String(body.description ?? name).trim();
     if (name.length < 2 || message.length < 3) return ctx.badRequest('Name and message are required');
 
-    let squadTemplateId = '';
+    // Column keeps its historical name (squadTemplateId) — it is the SMS provider's template id.
+    let providerTemplateId = '';
     try {
-      squadTemplateId = await createSquadSmsTemplate(strapi, { name, description, message });
+      providerTemplateId = await createSmsTemplate(strapi, { name, description, message });
     } catch {
-      // Keep local template even if Squad template API is unavailable.
+      // Keep local template even if the SMS template API is unavailable.
     }
 
     let saved;
@@ -1077,12 +1082,12 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
           name,
           description,
           message,
-          ...(squadTemplateId ? { squadTemplateId } : {}),
+          ...(providerTemplateId ? { squadTemplateId: providerTemplateId } : {}),
         },
       });
     } else {
       saved = await strapi.documents('api::sms-template.sms-template').create({
-        data: { name, description, message, squadTemplateId },
+        data: { name, description, message, squadTemplateId: providerTemplateId },
       });
     }
     await writeAudit(strapi, {
@@ -1093,10 +1098,10 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     ctx.body = {
       data: saved,
       meta: {
-        syncedToSquad: !!squadTemplateId,
-        hint: squadTemplateId
-          ? 'Saved locally and on Squad.'
-          : 'Saved on Oja. Squad template sync skipped or failed — broadcast still works.',
+        syncedToProvider: !!providerTemplateId,
+        hint: providerTemplateId
+          ? 'Saved locally and with the SMS provider.'
+          : 'Saved on Oja. SMS template sync skipped or failed — broadcast still works.',
       },
     };
   },
@@ -1160,7 +1165,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
           data: {
             channel: 'sms',
             kind: 'manual',
-            title: 'Squad SMS campaign',
+            title: 'SMS campaign',
             body: message,
             status: 'sent',
             sentAt: new Date().toISOString(),
@@ -1181,7 +1186,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         },
       };
     } catch (error: any) {
-      return ctx.badRequest(error?.message || 'Could not send Squad SMS');
+      return ctx.badRequest(error?.message || 'Could not send SMS');
     }
   },
 }));

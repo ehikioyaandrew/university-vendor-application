@@ -35,8 +35,8 @@ const customerActions = [
   'api::order.order.cartRemove',
   'api::order.order.cartClear',
   'api::order.order.checkout',
-  'api::order.order.payWithSquad',
-  'api::order.order.verifySquad',
+  'api::order.order.payWithPaystack',
+  'api::order.order.verifyPaystack',
   'api::review.review.create',
   'api::review.review.find',
   'api::review.review.findOne',
@@ -62,7 +62,7 @@ const sellerActions = [
   'api::shop.shop.find',
   'api::shop.shop.findOne',
   'api::shop.shop.mine',
-  'api::shop.shop.syncSquad',
+  'api::shop.shop.syncPaystack',
   'api::shop.shop.goLive',
   'api::shop.shop.resetSetup',
   'api::shop.shop.notifications',
@@ -86,8 +86,8 @@ const sellerActions = [
   'api::order.order.findOne',
   'api::order.order.update',
   'api::order.order.summary',
-  'api::order.order.payWithSquad',
-  'api::order.order.verifySquad',
+  'api::order.order.payWithPaystack',
+  'api::order.order.verifyPaystack',
   // Sellers can also buy / leave feedback with the same account.
   'api::order.order.place',
   'api::order.order.history',
@@ -135,7 +135,7 @@ const ojaAdminActions = [
   'api::ops.ops.saveHomepageSlide',
   'api::ops.ops.deleteHomepageSlide',
   'api::ops.ops.saveShopBank',
-  'api::ops.ops.syncShopSquad',
+  'api::ops.ops.syncShopPaystack',
   'api::ops.ops.feeLedger',
   'api::ops.ops.auditLogs',
   'api::ops.ops.setShopOpen',
@@ -259,7 +259,6 @@ export default {
 
     await allow(strapi, 'public', [
       ...publicActions,
-      'api::order.order.squadWebhook',
       'api::order.order.paystackWebhook',
     ]);
     await allow(strapi, 'authenticated', sellerActions);

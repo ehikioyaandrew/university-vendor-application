@@ -113,7 +113,7 @@
             </label>
 
             <label class="cart-field">
-              Squad receipt email
+              Paystack receipt email
               <input
                 type="email"
                 name="email"
@@ -128,7 +128,7 @@
                 <span>Items ({{ cart.count || cart.items.length }})</span>
                 <b>₦{{ cart.subtotal | number }}</b>
               </div>
-              @if (preferredPay === 'paystack' && (cart.ojaFee || 0) > 0) {
+              @if ((cart.ojaFee || 0) > 0) {
                 <div>
                   <span>Oja fee ({{ cart.ojaFeePercent || 2.5 }}%)</span>
                   <b>₦{{ cart.ojaFee | number }}</b>
@@ -148,13 +148,13 @@
                   <span>
                     Checkout fee
                     @if ((cart.stallOrders || 1) > 1) {
-                      ({{ cart.stallOrders }} stalls · one Squad pay)
+                      ({{ cart.stallOrders }} stalls · one Paystack pay)
                     }
                   </span>
                   <b>₦{{ cart.checkoutFee | number }}</b>
                 </div>
                 <p class="cart-fee-note">
-                  Campus fee so stalls keep listed prices. Scales with cart size to cover Squad’s cut.
+                  Campus fee so stalls keep listed prices. Scales with cart size to cover the gateway cut.
                 </p>
               }
               <div>
@@ -164,7 +164,7 @@
             </div>
 
             <div class="cart-pay">
-              <span>You pay{{ preferredPay === 'paystack' ? ' at Paystack' : ' at Squad' }}</span>
+              <span>You pay at Paystack</span>
               <strong>₦{{ (cart.total ?? cart.subtotal) | number }}</strong>
             </div>
 

@@ -10,7 +10,7 @@
           <span>· {{ name }}</span>
         </h1>
         <p class="account-lead">
-          Cart, open orders, and recent stalls in one place. Squad pay and Ready status live on My orders.
+          Cart, open orders, and recent stalls in one place. Paystack pay and Ready status live on My orders.
         </p>
 
         <div class="profile-strip">
@@ -60,7 +60,7 @@
         <a routerLink="/orders" class="desk-jump">
           <p>Open orders</p>
           <strong>{{ openOrders }}</strong>
-          <span>Pickup &amp; Squad pay</span>
+          <span>Pickup &amp; Paystack pay</span>
         </a>
         <a routerLink="/market" class="desk-jump desk-jump--accent">
           <p>Campus market</p>
@@ -83,7 +83,7 @@
         } @else if (!orders.length) {
           <div class="account-empty account-empty--box">
             <h3>No orders yet</h3>
-            <p>When you buy from a stall, pickup status and Squad pay show up here.</p>
+            <p>When you buy from a stall, pickup status and Paystack pay show up here.</p>
             <a routerLink="/market" class="account-empty__cta">Start shopping</a>
           </div>
         } @else {
@@ -118,7 +118,7 @@
                     <span class="order-row__fee">+₦{{ buyerFee(order) | number }} fee</span>
                   }
                   @if (order.status === 'owed') {
-                    <a routerLink="/orders" [queryParams]="{ pay: order.documentId }" class="order-pay">Pay with Squad</a>
+                    <a routerLink="/orders" [queryParams]="{ pay: order.documentId }" class="order-pay">Pay with Paystack</a>
                   }
                 </div>
               </article>
@@ -129,7 +129,7 @@
 
       <div class="account-trust" aria-label="How Oja works">
         <div>
-          <strong>Squad</strong>
+          <strong>Paystack</strong>
           <span>Pay online, collect on campus</span>
         </div>
         <div>

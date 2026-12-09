@@ -15,7 +15,7 @@
     },
     "reason": {
       "type": "enumeration",
-      "enum": ["squad_sale", "plan_charge", "payout", "adjustment", "ai_pack"],
+      "enum": ["paystack_sale", "squad_sale", "plan_charge", "payout", "adjustment", "ai_pack"],
       "required": true
     },
     "amount": { "type": "integer", "required": true, "min": 1 },

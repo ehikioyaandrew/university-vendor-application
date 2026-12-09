@@ -163,7 +163,7 @@ export class AdminMessagesComponent {
         next: (response) => {
           this.busy = false;
           this.notify.ok(
-            `Campaign sent to ${response.data.recipients} seller(s) via Squad (${response.data.senderId}).`,
+            `Campaign sent to ${response.data.recipients} seller(s) via SMS (${response.data.senderId}).`,
           );
           this.message = '';
           this.templateId = '';
@@ -171,7 +171,7 @@ export class AdminMessagesComponent {
         error: (err) => {
           this.busy = false;
           this.notify.fail(
-            err?.error?.error?.message || 'Could not send SMS. Enable Squad SMS and set a sender ID.',
+            err?.error?.error?.message || 'Could not send SMS. Enable SMS in Settings and set a sender ID.',
           );
         },
       });

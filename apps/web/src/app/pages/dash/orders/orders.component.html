@@ -139,10 +139,10 @@
             <span>Paid</span>
             <strong>{{ order.paidAt ? (order.paidAt | date: 'EEE d MMM y, HH:mm') : 'Not yet' }}</strong>
           </div>
-          @if (order.squadRef) {
+          @if (payRef(order)) {
             <div>
-              <span>Squad ref</span>
-              <strong class="mono">{{ order.squadRef }}</strong>
+              <span>Paystack ref</span>
+              <strong class="mono">{{ payRef(order) }}</strong>
             </div>
           }
           @if (order.platformFee) {
@@ -166,22 +166,22 @@
         </div>
 
         @if (order.status === 'owed') {
-          <div class="squad-box">
-            <app-field label="Buyer email for Squad">
+          <div class="pay-box">
+            <app-field label="Buyer email for Paystack">
               <input
                 pInputText
-                name="squadEmail"
-                [(ngModel)]="squadEmail"
+                name="payEmail"
+                [(ngModel)]="payEmail"
                 [placeholder]="order.buyerEmail || 'buyer@campus.edu'"
               />
             </app-field>
             <div class="actions">
-              <p-button label="Open Squad checkout" icon="pi pi-credit-card" [loading]="busy" (onClick)="startSquad(order)" />
-              @if (order.squadCheckoutUrl) {
+              <p-button label="Open Paystack checkout" icon="pi pi-credit-card" [loading]="busy" (onClick)="startPaystack(order)" />
+              @if (checkoutUrl(order)) {
                 <p-button label="Reopen link" icon="pi pi-external-link" severity="secondary" [outlined]="true" (onClick)="openCheckout(order)" />
               }
-              @if (order.squadRef) {
-                <p-button label="Verify Squad" icon="pi pi-verified" severity="secondary" [outlined]="true" [loading]="busy" (onClick)="verifySquad(order)" />
+              @if (payRef(order)) {
+                <p-button label="Verify Paystack" icon="pi pi-verified" severity="secondary" [outlined]="true" [loading]="busy" (onClick)="verifyPaystack(order)" />
               }
             </div>
           </div>
@@ -203,8 +203,8 @@
           }
           @if (order.status === 'paid' || order.fulfillmentStatus === 'ready') {
             <p-button label="Mark collected" icon="pi pi-box" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="collect(order)" />
-            @if (order.paymentMethod === 'squad' || order.squadRef) {
-              <p-button label="Re-verify Squad" icon="pi pi-verified" severity="secondary" [text]="true" [loading]="busy" (onClick)="verifySquad(order)" />
+            @if (order.paymentMethod === 'paystack' || order.paymentMethod === 'squad' || payRef(order)) {
+              <p-button label="Re-verify Paystack" icon="pi pi-verified" severity="secondary" [text]="true" [loading]="busy" (onClick)="verifyPaystack(order)" />
             }
           }
           @if ((order.status === 'paid' || order.status === 'collected') && !order.paymentMethod) {

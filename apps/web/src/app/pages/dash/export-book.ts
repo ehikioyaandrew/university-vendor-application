@@ -1,4 +1,4 @@
-import { SalesBook } from '../../core/models';
+import { SalesBook, paidOnline } from '../../core/models';
 
 function slug(shop: string, label: string) {
   const name = `${shop}-${label}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -37,9 +37,9 @@ export function downloadExcel(shop: string, book: SalesBook) {
     row(['Made (NGN)', { value: book.made }]),
     row(['Cash (NGN)', { value: book.cash }]),
     row(['Transfer (NGN)', { value: book.transfer }]),
-    row(['Squad gross (NGN)', { value: book.squad ?? 0 }]),
-    row([`Oja fee ${book.ojaFeePercent ?? 2.5}% on Squad (NGN)`, { value: book.squadFee ?? 0 }]),
-    row(['Squad net to stall (NGN)', { value: book.squadNet ?? 0 }]),
+    row(['Paystack gross (NGN)', { value: book.online ?? 0 }]),
+    row([`Oja fee ${book.ojaFeePercent ?? 2.5}% on Paystack (NGN)`, { value: book.onlineFee ?? 0 }]),
+    row(['Paystack net to stall (NGN)', { value: book.onlineNet ?? 0 }]),
     row(['Not tagged (NGN)', { value: book.unmarked }]),
     row(['Still owing (NGN)', { value: book.owing }]),
     row(['Sales', { value: book.salesCount }]),
@@ -131,9 +131,9 @@ export function downloadPdf(shop: string, book: SalesBook) {
     `Made          NGN ${book.made.toLocaleString('en-NG')}`,
     `Cash          NGN ${book.cash.toLocaleString('en-NG')}`,
     `Transfer      NGN ${book.transfer.toLocaleString('en-NG')}`,
-    `Squad gross   NGN ${(book.squad ?? 0).toLocaleString('en-NG')}`,
-    `Oja fee ${book.ojaFeePercent ?? 2.5}%  NGN ${(book.squadFee ?? 0).toLocaleString('en-NG')}`,
-    `Squad net     NGN ${(book.squadNet ?? 0).toLocaleString('en-NG')}`,
+    `Paystack gross NGN ${(book.online ?? 0).toLocaleString('en-NG')}`,
+    `Oja fee ${book.ojaFeePercent ?? 2.5}%  NGN ${(book.onlineFee ?? 0).toLocaleString('en-NG')}`,
+    `Paystack net   NGN ${(book.onlineNet ?? 0).toLocaleString('en-NG')}`,
     `Not tagged    NGN ${book.unmarked.toLocaleString('en-NG')}`,
     `Still owing   NGN ${book.owing.toLocaleString('en-NG')}`,
     `Sales         ${book.salesCount}`,
@@ -144,7 +144,7 @@ export function downloadPdf(shop: string, book: SalesBook) {
     'Each sale',
     ...book.sales.map((sale) => {
       const net =
-        sale.paymentMethod === 'squad'
+        paidOnline(sale.paymentMethod)
           ? ` net NGN ${(sale.sellerNet ?? sale.amount).toLocaleString('en-NG')}`
           : '';
       return `${sale.buyerName}  ${sale.item}  x${sale.quantity}  NGN ${sale.amount.toLocaleString('en-NG')}${net}  ${sale.paymentMethod || sale.status}`;

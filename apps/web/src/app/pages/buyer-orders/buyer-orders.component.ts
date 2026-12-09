@@ -11,7 +11,8 @@ import { catchError, map } from 'rxjs/operators';
 import { ApiService } from '../../core/api.service';
 import { assetUrl } from '../../core/media';
 import { NotifyService } from '../../core/notify.service';
-import { Order, OrderItem, Product } from '../../core/models';
+import { Order, OrderItem, Product, orderCheckoutUrl, orderPayRef } from '../../core/models';
+import { isRealPayEmail, readPayEmail, savePayEmail } from '../../core/pay-email';
 import { PosthogService } from '../../core/posthog.service';
 import { RealtimeService } from '../../core/realtime.service';
 import { SessionService } from '../../core/session.service';
@@ -98,14 +99,13 @@ export class BuyerOrdersComponent {
     });
   }
 
-  /** Squad rejects synthetic @oja.local accounts — need a real inbox. */
+  /** Paystack rejects synthetic @oja.local accounts — need a real inbox. */
   private isRealEmail(value: string) {
-    const email = value.trim().toLowerCase();
-    return email.includes('@') && !email.endsWith('@oja.local');
+    return isRealPayEmail(value);
   }
 
   private rememberedEmail() {
-    const saved = localStorage.getItem('oja.squadEmail') || '';
+    const saved = readPayEmail();
     if (this.isRealEmail(saved)) return saved.trim();
     const account = this.session.user()?.email || '';
     if (this.isRealEmail(account)) return account.trim();
@@ -116,7 +116,7 @@ export class BuyerOrdersComponent {
     const candidates = [
       this.email,
       order.buyerEmail || '',
-      localStorage.getItem('oja.squadEmail') || '',
+      readPayEmail(),
       this.session.user()?.email || '',
     ];
     return candidates.map((v) => String(v || '').trim()).find((v) => this.isRealEmail(v)) || '';
@@ -125,7 +125,7 @@ export class BuyerOrdersComponent {
   onEmailChange(value: string) {
     this.email = value;
     this.needEmail = false;
-    if (this.isRealEmail(value)) localStorage.setItem('oja.squadEmail', value.trim());
+    savePayEmail(value);
   }
 
   private statusKey(order: Order) {
@@ -166,7 +166,7 @@ export class BuyerOrdersComponent {
 
   private afterOrdersLoad() {
     try {
-      sessionStorage.removeItem('oja.pendingSquad');
+      sessionStorage.removeItem('oja.pendingSquad'); // old key, just clear it
     } catch {
       /* ignore */
     }
@@ -175,7 +175,7 @@ export class BuyerOrdersComponent {
       const fromOrder = this.orders.map((o) => o.buyerEmail || '').find((v) => this.isRealEmail(v));
       if (fromOrder) {
         this.email = fromOrder;
-        localStorage.setItem('oja.squadEmail', fromOrder);
+        savePayEmail(fromOrder);
       }
     }
 
@@ -186,14 +186,14 @@ export class BuyerOrdersComponent {
       (paidId
         ? this.orders.find((o) => o.documentId === paidId && o.status === 'owed')
         : undefined) ||
-      (ref ? this.orders.find((o) => o.squadRef === ref && o.status === 'owed') : undefined);
+      (ref ? this.orders.find((o) => orderPayRef(o) === ref && o.status === 'owed') : undefined);
 
     if (paidId) {
       this.focusPayId = paidId;
       this.expandedRows = { ...this.expandedRows, [paidId]: true };
     }
 
-    if (target?.squadRef && !this.verifyingReturn) {
+    if (target && orderPayRef(target) && !this.verifyingReturn) {
       this.verifyingReturn = true;
       this.verify(target, true, () => {
         this.verifyingReturn = false;
@@ -331,9 +331,17 @@ export class BuyerOrdersComponent {
     return 'paid';
   }
 
+  orderRef(order: Order) {
+    return orderPayRef(order);
+  }
+
+  orderLink(order: Order) {
+    return orderCheckoutUrl(order);
+  }
+
   payAmountLabel(order: Order) {
     const total = Number(order.amount || 0) + this.buyerFee(order);
-    return `Pay ₦${total.toLocaleString('en-NG')} with Squad`;
+    return `Pay ₦${total.toLocaleString('en-NG')} with Paystack`;
   }
 
   isExpanded(order: Order) {
@@ -497,21 +505,21 @@ export class BuyerOrdersComponent {
     if (!token) return;
     const email = this.resolvePayEmail(order);
 
-    const existingUrl = order.squadCheckoutUrl;
-    if (existingUrl && (order.squadRef || order.buyerEmail)) {
+    const existingUrl = orderCheckoutUrl(order);
+    if (existingUrl && (orderPayRef(order) || order.buyerEmail)) {
       if (email) {
         this.email = email;
-        localStorage.setItem('oja.squadEmail', email);
+        savePayEmail(email);
       }
       window.open(existingUrl, '_blank', 'noopener');
-      this.notify.info('Squad reopened — after paying, tap I’ve paid — verify.');
+      this.notify.info('Paystack reopened — after paying, tap I’ve paid — verify.');
       return;
     }
 
     if (!email) {
       this.needEmail = true;
       this.expandOrder(order);
-      this.notify.fail('Add your email in the row — Squad needs it for the receipt.');
+      this.notify.fail('Add your email in the row — Paystack needs it for the receipt.');
       queueMicrotask(() =>
         document.querySelector<HTMLInputElement>('.pay-email input')?.focus(),
       );
@@ -519,25 +527,25 @@ export class BuyerOrdersComponent {
     }
     this.email = email;
     this.needEmail = false;
-    localStorage.setItem('oja.squadEmail', email);
+    savePayEmail(email);
     this.busyId = order.documentId;
     const callbackUrl = `${window.location.origin}/orders?paid=${order.documentId}`;
-    this.api.payWithSquad(token, order.documentId, { email, callbackUrl }).subscribe({
+    this.api.payWithPaystack(token, order.documentId, { email, callbackUrl }).subscribe({
       next: (response) => {
         this.busyId = '';
         const fee = Number(response.meta?.checkoutFee || 0);
         this.notify.ok(
           fee > 0
-            ? `Squad opened — items ₦${Number(response.meta?.itemTotal || order.amount).toLocaleString('en-NG')} + checkout fee ₦${fee.toLocaleString('en-NG')}.`
-            : 'Squad checkout opened.',
+            ? `Paystack opened — items ₦${Number(response.meta?.itemTotal || order.amount).toLocaleString('en-NG')} + checkout fee ₦${fee.toLocaleString('en-NG')}.`
+            : 'Paystack checkout opened.',
         );
-        const url = response.meta?.checkoutUrl || response.data.squadCheckoutUrl;
+        const url = response.meta?.checkoutUrl || orderCheckoutUrl(response.data);
         if (url) window.open(url, '_blank', 'noopener');
         this.reload();
       },
       error: (err) => {
         this.busyId = '';
-        this.notify.fail(err?.error?.error?.message || 'Could not start Squad.');
+        this.notify.fail(err?.error?.error?.message || 'Could not start Paystack.');
       },
     });
   }
@@ -546,11 +554,11 @@ export class BuyerOrdersComponent {
     const token = this.session.token();
     if (!token) return;
     this.busyId = order.documentId;
-    this.api.verifySquad(token, order.documentId, order.squadRef || undefined).subscribe({
+    this.api.verifyPaystack(token, order.documentId, orderPayRef(order) || undefined).subscribe({
       next: () => {
         this.busyId = '';
-        this.posthog.capture('order_payment_verified', { amount: order.amount, payment_method: 'squad' });
-        this.posthog.log('order payment verified', { payment_method: 'squad' });
+        this.posthog.capture('order_payment_verified', { amount: order.amount, payment_method: 'paystack' });
+        this.posthog.log('order payment verified', { payment_method: 'paystack' });
         this.notify.ok('Payment verified.');
         this.reload(() => done?.(true));
       },
@@ -558,11 +566,11 @@ export class BuyerOrdersComponent {
         this.busyId = '';
         this.posthog.log(
           'order payment verification failed',
-          { payment_method: 'squad', quiet, http_status: Number(err?.status) || 0 },
+          { payment_method: 'paystack', quiet, http_status: Number(err?.status) || 0 },
           'warn',
         );
         if (quiet) {
-          this.notify.info('Payment not confirmed yet — tap I’ve paid — verify after Squad finishes.');
+          this.notify.info('Payment not confirmed yet — tap I’ve paid — verify after Paystack finishes.');
           done?.(false);
           return;
         }

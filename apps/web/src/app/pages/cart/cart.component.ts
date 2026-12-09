@@ -7,6 +7,7 @@ import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { assetUrl } from '../../core/media';
 import { Cart, CartLine } from '../../core/models';
+import { isRealPayEmail, readPayEmail, savePayEmail } from '../../core/pay-email';
 import { PosthogService } from '../../core/posthog.service';
 import { SessionService } from '../../core/session.service';
 import { HeaderComponent } from '../../shell/header/header.component';
@@ -28,12 +29,9 @@ export class CartComponent {
   note = '';
   email = '';
   busy = false;
-  /** Card checkout provider from cart meta / ops. */
-  preferredPay: 'paystack' | 'squad' = 'squad';
-
   constructor() {
-    const saved = localStorage.getItem('oja.squadEmail') || '';
-    if (saved.includes('@') && !saved.toLowerCase().endsWith('@oja.local')) this.email = saved;
+    const saved = readPayEmail();
+    if (isRealPayEmail(saved)) this.email = saved;
     this.reload();
   }
 
@@ -47,21 +45,17 @@ export class CartComponent {
     this.api.cart(token).subscribe({
       next: (response) => {
         this.cart = response.data;
-        const pref = (response.data as Cart & { preferredCheckout?: string })?.preferredCheckout;
-        if (pref === 'paystack' || pref === 'squad') this.preferredPay = pref;
       },
       error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load cart.'),
     });
   }
 
   get cardPayLabel() {
-    return this.preferredPay === 'paystack' ? 'Pay with Paystack' : 'Pay with Squad';
+    return 'Pay with Paystack';
   }
 
   get cardPayHint() {
-    return this.preferredPay === 'paystack'
-      ? 'Campus fee ~4%: Oja 2.5% + Paystack ~1.5%. Stalls keep the listed total.'
-      : 'Pay places one order per stall (same stall lines merge). Squad opens now, or pay cash when you collect.';
+    return 'Campus fee ~4%: Oja 2.5% + Paystack ~1.5%. Pay places one order per stall; stalls keep the listed total. Or pay cash when you collect.';
   }
 
   thumb(row: CartLine): string | null {
@@ -116,31 +110,27 @@ export class CartComponent {
     });
   }
 
-  private squadEmail() {
+  private payEmail() {
     const typed = this.email.trim();
-    if (typed.includes('@') && !typed.toLowerCase().endsWith('@oja.local')) return typed;
-    const saved = localStorage.getItem('oja.squadEmail') || '';
-    if (saved.includes('@') && !saved.toLowerCase().endsWith('@oja.local')) return saved.trim();
+    if (isRealPayEmail(typed)) return typed;
+    const saved = readPayEmail();
+    if (isRealPayEmail(saved)) return saved.trim();
     const account = String(this.session.user()?.email || '').trim();
-    if (account.includes('@') && !account.toLowerCase().endsWith('@oja.local')) return account;
+    if (isRealPayEmail(account)) return account;
     return '';
   }
 
-  checkout(pay: 'squad' | 'paystack' | 'cash') {
+  checkout(pay: 'paystack' | 'cash') {
     const token = this.session.token();
     if (!token || this.busy) return;
-    const email = this.squadEmail();
-    if ((pay === 'squad' || pay === 'paystack') && !email) {
-      this.notify.fail(
-        pay === 'paystack'
-          ? 'Add a real email for the Paystack receipt.'
-          : 'Add a real email for the Squad receipt.',
-      );
+    const email = this.payEmail();
+    if (pay === 'paystack' && !email) {
+      this.notify.fail('Add a real email for the Paystack receipt.');
       return;
     }
     if (email) {
       this.email = email;
-      localStorage.setItem('oja.squadEmail', email);
+      savePayEmail(email);
     }
     this.busy = true;
     const callbackUrl = `${window.location.origin}/orders`;
@@ -149,7 +139,7 @@ export class CartComponent {
         fulfillment: 'pickup',
         note: this.note.trim() || undefined,
         pay,
-        ...(pay === 'squad' || pay === 'paystack' ? { email, callbackUrl } : {}),
+        ...(pay === 'paystack' ? { email, callbackUrl } : {}),
       })
       .subscribe({
         next: (response) => {
@@ -164,20 +154,17 @@ export class CartComponent {
             total: checkedOut.total,
           });
           const payments = (response.meta?.payments || []).filter((p) => p?.checkoutUrl);
-          if ((pay === 'squad' || pay === 'paystack') && payments[0]?.checkoutUrl) {
-            const label = pay === 'paystack' ? 'Paystack' : 'Squad';
+          if (pay === 'paystack' && payments[0]?.checkoutUrl) {
             this.notify.ok(
               orders.length > 1
-                ? `One ${label} payment for ${orders.length} stalls — each shop gets its share after you pay.`
-                : `Opening ${label} — you’ll return here after paying.`,
+                ? `One Paystack payment for ${orders.length} stalls — each shop gets its share after you pay.`
+                : 'Opening Paystack — you’ll return here after paying.',
             );
             window.location.assign(payments[0].checkoutUrl);
             return;
           }
-          if (pay === 'squad' || pay === 'paystack') {
-            this.notify.ok(
-              `${orders.length} order(s) ready — finish ${pay === 'paystack' ? 'Paystack' : 'Squad'} from My orders.`,
-            );
+          if (pay === 'paystack') {
+            this.notify.ok(`${orders.length} order(s) ready — finish Paystack from My orders.`);
           } else {
             this.notify.ok(
               `${orders.length} order(s) placed for cash / transfer at pickup. Track them on My orders.`,
@@ -197,6 +184,6 @@ export class CartComponent {
   }
 
   checkoutCard() {
-    this.checkout(this.preferredPay);
+    this.checkout('paystack');
   }
 }

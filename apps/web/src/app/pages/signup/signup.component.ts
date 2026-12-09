@@ -90,7 +90,7 @@ export class SignupComponent {
   }
 
   get submitLabel() {
-    if (this.busy) return 'Opening Squad…';
+    if (this.busy) return 'Opening Paystack…';
     const amount = this.selectedPlan?.amountNaira;
     if (amount == null) return 'Create my shop';
     return `Create & pay ₦${amount.toLocaleString('en-NG')}`;
@@ -148,7 +148,7 @@ export class SignupComponent {
         // Stall exists; seller can finish payment from Settings.
         this.error =
           err?.error?.error?.message ||
-          'Shop created. Open Settings to pay your stall plan when Squad is ready.';
+          'Shop created. Open Plan to pay your stall plan when Paystack is ready.';
         this.router.navigateByUrl('/dashboard/plan?sub=pay');
       },
     });

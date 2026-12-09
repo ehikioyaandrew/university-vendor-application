@@ -7,7 +7,7 @@ import { shopIsOpen } from './open';
 export async function markShopLive(
   strapi: Core.Strapi,
   shop: { documentId: string; name?: string | null; opensAt?: string | Date | null; status?: string | null },
-  how: 'oja' | 'squad',
+  how: 'oja' | 'paystack',
 ) {
   const data: Record<string, unknown> = { status: 'live' };
   if (!shopIsOpen(shop)) {
@@ -29,8 +29,8 @@ export async function markShopLive(
       kind: 'manual',
       title: 'Stall approved',
       body:
-        how === 'squad'
-          ? `${name} is live after Squad plan payment.`
+        how === 'paystack'
+          ? `${name} is live after Paystack plan payment.`
           : `${name} is approved and can sell on the campus market.`,
       status: 'sent',
       sentAt: new Date().toISOString(),

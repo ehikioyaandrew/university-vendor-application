@@ -410,7 +410,7 @@ async function syncAdaHeroSlides(strapi: Core.Strapi, picked: ScoredStall[]) {
     {
       title: (n: string) => `${n} is open`,
       subtitle: (spot: string, campus: string) =>
-        campus ? `Collect at ${spot} · ${campus}` : `Collect at ${spot} — cash or Squad`,
+        campus ? `Collect at ${spot} · ${campus}` : `Collect at ${spot} — cash or Paystack`,
     },
     {
       title: (n: string) => `From ${n}`,

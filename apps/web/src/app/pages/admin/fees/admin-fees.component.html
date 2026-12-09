@@ -3,7 +3,7 @@
     <div class="title-block">
       <p class="eyebrow">Platform take</p>
       <h1>Fee ledger</h1>
-      <p class="muted">{{ ledger?.span || 'Loading…' }} · all-in {{ ledger?.feePercent || 8 }}% on Squad (cash is free)</p>
+      <p class="muted">{{ ledger?.span || 'Loading…' }} · all-in {{ ledger?.feePercent || 8 }}% on Paystack (cash is free)</p>
     </div>
   </ng-template>
   <ng-template pTemplate="end">
@@ -20,22 +20,22 @@
     <article class="metric hero">
       <span>Gross · {{ ledger.feePercent }}%</span>
       <strong>₦{{ ledger.platformFee | number }}</strong>
-      <p>{{ ledger.salesCount }} Squad sale(s)</p>
+      <p>{{ ledger.salesCount }} online sale(s)</p>
     </article>
     <article class="metric">
-      <span>Squad cost · ~{{ ledger.squadFeePercent }}%</span>
-      <strong class="cost">₦{{ ledger.squadCost | number }}</strong>
-      <p>Est. processor fee (cap ₦{{ ledger.squadFeeCap | number }})</p>
+      <span>Gateway cost · ~{{ ledger.gatewayFeePercent }}%</span>
+      <strong class="cost">₦{{ ledger.gatewayCost | number }}</strong>
+      <p>Est. processor fee (cap ₦{{ ledger.gatewayFeeCap | number }})</p>
     </article>
     <article class="metric net">
       <span>Oja net</span>
       <strong>₦{{ ledger.ojaNet | number }}</strong>
-      <p>What you keep after Squad</p>
+      <p>What you keep after the gateway</p>
     </article>
     <article class="metric">
-      <span>Squad volume</span>
+      <span>Online volume</span>
       <strong>₦{{ ledger.volume | number }}</strong>
-      <p>Gross paid through Squad</p>
+      <p>Gross paid through Paystack</p>
     </article>
   </div>
 
@@ -43,8 +43,8 @@
     <ng-template pTemplate="header">
       <div class="board-head">
         <div>
-          <h2>Squad fee rows</h2>
-          <p>Gross platform fee minus estimated Squad cost = Oja net</p>
+          <h2>Online fee rows</h2>
+          <p>Gross platform fee minus estimated gateway cost = Oja net</p>
         </div>
       </div>
     </ng-template>
@@ -65,7 +65,7 @@
           <th>Buyer</th>
           <th>Amount</th>
           <th>Gross {{ ledger.feePercent }}%</th>
-          <th>Squad ~</th>
+          <th>Gateway ~</th>
           <th>Oja net</th>
           <th>Ref</th>
         </tr>
@@ -78,14 +78,14 @@
           <td>{{ row.buyerName }}</td>
           <td>₦{{ row.amount | number }}</td>
           <td class="fee">₦{{ row.platformFee | number }}</td>
-          <td class="cost">₦{{ row.squadCost | number }}</td>
+          <td class="cost">₦{{ row.gatewayCost | number }}</td>
           <td class="net-cell">₦{{ row.ojaNet | number }}</td>
-          <td class="tiny">{{ row.squadRef || '—' }}</td>
+          <td class="tiny">{{ row.paymentRef || '—' }}</td>
         </tr>
       </ng-template>
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="9" class="empty">No Squad fees in this period yet.</td>
+          <td colspan="9" class="empty">No online fees in this period yet.</td>
         </tr>
       </ng-template>
     </p-table>

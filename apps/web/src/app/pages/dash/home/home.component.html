@@ -15,7 +15,7 @@
       <p-message severity="error" text="This stall is suspended. Buyers cannot see it on the market — contact Oja support." />
     }
     @if (pendingApproval) {
-      <p-message severity="warn" text="Pending Oja approval — prep the shelf, but the market listing waits. Squad plan payment can auto-approve; cash stays in the Oja queue." />
+      <p-message severity="warn" text="Pending Oja approval — prep the shelf, but the market listing waits. Paystack plan payment can auto-approve; cash stays in the Oja queue." />
     }
     @if (subscriptionAlert; as sub) {
       <div class="alert-row">
@@ -80,16 +80,16 @@
       <p>Recorded at the stall</p>
     </article>
     <article class="metric">
-      <div class="metric-top"><span>Transfer / Squad</span><i class="pi pi-credit-card"></i></div>
+      <div class="metric-top"><span>Transfer / Paystack</span><i class="pi pi-credit-card"></i></div>
       <strong class="transfer">₦{{ digitalTotal | number }}</strong>
-      <p>Transfer ₦{{ transferTotal | number }} · Squad ₦{{ squadTotal | number }}</p>
-      @if (squadTotal > 0) {
+      <p>Transfer ₦{{ transferTotal | number }} · Paystack ₦{{ onlineTotal | number }}</p>
+      @if (onlineTotal > 0) {
         <p class="fee-note">
-          @if (squadFeeTotal > 0) {
-            Squad sales: Oja takes {{ ojaFeePercent }}% (₦{{ squadFeeTotal | number }}) —
-            you settle ~₦{{ squadNetTotal | number }} (not the full ₦{{ squadTotal | number }}).
+          @if (onlineFeeTotal > 0) {
+            Paystack sales: Oja takes {{ ojaFeePercent }}% (₦{{ onlineFeeTotal | number }}) —
+            you settle ~₦{{ onlineNetTotal | number }} (not the full ₦{{ onlineTotal | number }}).
           } @else {
-            Squad sales: you keep the item totals (~₦{{ squadNetTotal | number }}). Buyers pay a small checkout fee to Oja.
+            Paystack sales: you keep the item totals (~₦{{ onlineNetTotal | number }}). Buyers pay a small checkout fee to Oja.
           }
         </p>
       }
@@ -160,7 +160,7 @@
         }
         <div>
           <h2>Record a sale</h2>
-          <p>Log cash or bank transfer here. Squad checkouts appear on their own when buyers pay online.</p>
+          <p>Log cash or bank transfer here. Paystack checkouts appear on their own when buyers pay online.</p>
         </div>
       </div>
       <app-field label="Buyer">
