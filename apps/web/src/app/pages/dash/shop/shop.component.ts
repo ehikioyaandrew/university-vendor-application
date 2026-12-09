@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, DoCheck, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -65,6 +65,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   readonly stall = inject(StallStore);
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly notify = inject(NotifyService);
   private readonly posthog = inject(PosthogService);
 
@@ -79,9 +80,14 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     { id: 'plan', label: 'Plan' },
     { id: 'details', label: 'Details' },
     { id: 'photo', label: 'Photo' },
-    { id: 'bank', label: 'Settlement' },
+    { id: 'bank', label: 'Bank' },
     { id: 'reviews', label: 'Reviews' },
   ];
+
+  /** Settings page tabs — Plan lives under Money → Plan. */
+  get settingsTabs() {
+    return this.tabs.filter((row) => row.id !== 'plan');
+  }
 
   readonly payMethods: { id: PayMethod; label: string }[] = [
     { id: 'cash', label: 'Cash' },
@@ -116,6 +122,9 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   private subHandled = false;
 
   constructor() {
+    const seededTab = this.route.snapshot.data['tab'] as SettingsTab | undefined;
+    if (seededTab) this.tab = seededTab;
+
     this.api.stallPlans().subscribe({
       next: (response) => {
         this.plans = response.data?.plans ?? [];
@@ -128,6 +137,10 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     this.route.queryParamMap.subscribe((params) => {
       const sub = params.get('sub');
       if (!sub || this.subHandled) return;
+      if (!this.planOnly) {
+        void this.router.navigate(['/dashboard/plan'], { queryParams: { sub }, replaceUrl: true });
+        return;
+      }
       this.tab = 'plan';
       if (sub === 'paid') {
         this.subHandled = true;
@@ -137,6 +150,10 @@ export class DashShopComponent implements DoCheck, OnDestroy {
         this.notify.info('Finish your stall plan so the shelf can stay on campus.');
       }
     });
+  }
+
+  get planOnly() {
+    return this.route.snapshot.data['tab'] === 'plan';
   }
 
   ngDoCheck() {
@@ -419,7 +436,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     }
 
     this.busySub = true;
-    const callbackUrl = `${window.location.origin}/dashboard/settings?sub=paid`;
+    const callbackUrl = `${window.location.origin}/dashboard/plan?sub=paid`;
     this.api
       .payShopSubscription(token, {
         plan: this.payPlan,

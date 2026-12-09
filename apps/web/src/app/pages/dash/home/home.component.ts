@@ -179,14 +179,14 @@ export class DashHomeComponent {
       return {
         severity: 'error',
         text: 'Stall plan unpaid or expired — pay in Settings so your items can stay on the market.',
-        link: '/dashboard/settings?sub=pay',
+        link: '/dashboard/plan?sub=pay',
       };
     }
     if (status === 'grace') {
       return {
         severity: 'warn',
         text: 'Subscription in grace — renew in Settings so the stall stays visible.',
-        link: '/dashboard/settings?sub=pay',
+        link: '/dashboard/plan?sub=pay',
       };
     }
     if (shop.subscriptionEndsAt && status === 'active') {
@@ -196,7 +196,7 @@ export class DashHomeComponent {
         return {
           severity: 'warn',
           text: `Subscription ends ${new Date(shop.subscriptionEndsAt).toLocaleDateString('en-NG')} — ${Math.ceil(days)} day(s) left.`,
-          link: '/dashboard/settings?sub=pay',
+          link: '/dashboard/plan?sub=pay',
         };
       }
     }

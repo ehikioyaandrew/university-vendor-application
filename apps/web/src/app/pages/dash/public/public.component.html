@@ -1,0 +1,44 @@
+<header class="top">
+  <div>
+    <p class="eyebrow">Desk · Public stall</p>
+    <h1>Public page</h1>
+    <p class="lede">Share your stall link. Buyers land on the same page students see in the market.</p>
+  </div>
+</header>
+
+@if (!stall.shop) {
+  <p class="muted">Open your stall first, then share the public page.</p>
+} @else {
+  <div class="layout">
+    <section class="panel">
+      <h2>Share</h2>
+      <p>Copy the link for WhatsApp, flyers, or your hostel group chat.</p>
+      <div class="linkbox">
+        <code>{{ publicUrl }}</code>
+        <p-button
+          [label]="linkCopied ? 'Copied' : 'Copy link'"
+          [icon]="linkCopied ? 'pi pi-check' : 'pi pi-copy'"
+          (onClick)="copyPublicLink()"
+        />
+      </div>
+      <div class="actions">
+        <a class="ghost-btn outline" [routerLink]="publicPath">Open public page</a>
+        <a class="ghost-btn" routerLink="/market">Browse market</a>
+      </div>
+    </section>
+
+    <aside class="preview" aria-label="Public stall preview">
+      <div class="hero">
+        <strong>{{ stall.shop.name }}</strong>
+        <span>{{ stall.shop.spot || 'Campus stall' }} · open now</span>
+      </div>
+      <div class="body">
+        <p-tag [value]="itemLabel" severity="secondary" />
+        <p>
+          Share this page so campus buyers can browse your shelf and place pickup orders without hunting the market
+          list.
+        </p>
+      </div>
+    </aside>
+  </div>
+}
