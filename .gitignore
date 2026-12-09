@@ -18,6 +18,8 @@ postgres-data
 *.md
 !README.md
 !infra/**/*.md
+!oja-financial-staff/**/*.md
+!oja-financial-staff/**/AGENTS.md
 # PostHog wizard scratch (SDK wiring lives in src/)
 apps/web/.posthog-wizard-cache
 apps/web/.claude
