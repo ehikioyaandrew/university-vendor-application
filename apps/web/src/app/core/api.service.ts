@@ -36,6 +36,7 @@ import {
   AdminPayoutRequest,
   AuthResponse,
   AuthUser,
+  BuyerVerifyPending,
   Cart,
   Category,
   SocialStatus,
@@ -628,7 +629,7 @@ export class ApiService {
   }
 
   registerBuyer(input: { phone: string; password: string; name: string; email: string }) {
-    return this.http.post<AuthResponse>(`${this.base}/api/auth/buyer/register`, input);
+    return this.http.post<AuthResponse | BuyerVerifyPending>(`${this.base}/api/auth/buyer/register`, input);
   }
 
   loginBuyer(input: { phone?: string; email?: string; password: string }) {
@@ -637,6 +638,17 @@ export class ApiService {
       email: input.email,
       password: input.password,
     });
+  }
+
+  verifyBuyerEmail(input: { email: string; code: string }) {
+    return this.http.post<AuthResponse>(`${this.base}/api/auth/buyer/verify-email`, input);
+  }
+
+  resendBuyerVerifyEmail(email: string) {
+    return this.http.post<{ data: { ok: boolean; message: string } }>(
+      `${this.base}/api/auth/buyer/resend-verify-email`,
+      { email },
+    );
   }
 
   socialStatus() {

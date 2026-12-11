@@ -8,7 +8,7 @@ import { PasswordModule } from 'primeng/password';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { MediaAsset, assetUrl } from '../../core/media';
-import { Order, Product, Review, orderCheckoutUrl } from '../../core/models';
+import { AuthUser, Order, Product, Review, orderCheckoutUrl } from '../../core/models';
 import { PosthogService } from '../../core/posthog.service';
 import { SavedService } from '../../core/saved.service';
 import { SessionService } from '../../core/session.service';
@@ -277,9 +277,23 @@ export class ItemComponent {
     this.busy = true;
     this.api.registerBuyer({ phone, password, name, email: accountEmail }).subscribe({
       next: (auth) => {
-        this.session.save(auth.jwt, auth.user);
+        if ('needsEmailVerification' in auth && auth.needsEmailVerification) {
+          this.busy = false;
+          this.notify.ok('Check your email for a verification code.');
+          void this.router.navigate(['/buy'], {
+            queryParams: {
+              verify: auth.email,
+              next: this.route.snapshot.url.length
+                ? `/${this.route.snapshot.url.map((s) => s.path).join('/')}`
+                : '/market',
+            },
+          });
+          return;
+        }
+        const signedIn = auth as { jwt: string; user: AuthUser };
+        this.session.save(signedIn.jwt, signedIn.user);
         this.posthog.capture('buyer_signed_up', { source: 'item_page' });
-        then(auth.jwt);
+        then(signedIn.jwt);
       },
       error: () => {
         this.api.loginBuyer({ phone, password }).subscribe({
@@ -287,8 +301,15 @@ export class ItemComponent {
             this.session.save(auth.jwt, auth.user);
             then(auth.jwt);
           },
-          error: () => {
+          error: (err) => {
             this.busy = false;
+            if (err?.error?.needsEmailVerification && err?.error?.email) {
+              this.notify.ok('Verify your email before buying.');
+              void this.router.navigate(['/buy'], {
+                queryParams: { verify: err.error.email, next: '/market' },
+              });
+              return;
+            }
             this.notify.fail('Could not sign you in. Check phone/password, or register with a new email.');
           },
         });

@@ -1,12 +1,16 @@
 <app-auth-stage
   door="student"
   variant="student"
-  [badge]="mode === 'login' ? 'Campus is live' : 'Student door'"
-  [headline]="mode === 'login' ? 'Cart, pickup, Paystack pay.' : 'Join the market.'"
+  [badge]="mode === 'verify' ? 'Check your inbox' : mode === 'login' ? 'Campus is live' : 'Student door'"
+  [headline]="
+    mode === 'verify' ? 'Confirm your email.' : mode === 'login' ? 'Cart, pickup, Paystack pay.' : 'Join the market.'
+  "
   [lead]="
-    mode === 'login'
-      ? 'Phone or email you used on campus — then browse stalls that are open now.'
-      : 'Create a student account with your real email and phone, then finish your campus profile.'
+    mode === 'verify'
+      ? 'Enter the 6-digit code we sent. Then finish your campus profile and shop.'
+      : mode === 'login'
+        ? 'Phone or email you used on campus — then browse stalls that are open now.'
+        : 'Create a student account with your real email and phone. We will email a code to verify it.'
   "
   image="/hero/market-fruit.jpg"
   [showTickets]="mode === 'login'"
@@ -16,127 +20,178 @@
 
     <div class="oja-auth-lead">
       <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">
-        {{ mode === 'login' ? 'Welcome back.' : 'Join the market.' }}
+        {{ mode === 'verify' ? 'Enter your code.' : mode === 'login' ? 'Welcome back.' : 'Join the market.' }}
       </h1>
       <p class="m-0 font-semibold leading-relaxed text-oja-muted">
         {{
-          mode === 'login'
-            ? 'Cart, pickup orders, and Paystack pay — phone or email you used on campus.'
-            : 'Create a student account with your real email and phone, then finish your campus profile.'
+          mode === 'verify'
+            ? verifyHint || 'We sent a verification code to your email.'
+            : mode === 'login'
+              ? 'Cart, pickup orders, and Paystack pay — phone or email you used on campus.'
+              : 'Create a student account with your real email and phone, then confirm the email.'
         }}
       </p>
     </div>
 
-    @if (providers.google || providers.facebook) {
-      <div class="grid gap-3">
-        @if (providers.google) {
+    @if (mode === 'verify') {
+      <app-field label="Email">
+        <input pInputText name="oja_buyer_verify_email" type="email" [(ngModel)]="email" readonly />
+      </app-field>
+      <app-field label="6-digit code">
+        <input
+          pInputText
+          name="oja_buyer_verify_code"
+          [(ngModel)]="verifyCode"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="6"
+          placeholder="······"
+          required
+        />
+      </app-field>
+
+      @if (error) {
+        <p-message severity="error" [text]="error" />
+      }
+
+      <p-button
+        type="submit"
+        styleClass="oja-auth-primary"
+        label="Confirm email"
+        [loading]="busy"
+        [fluid]="true"
+      />
+
+      <div class="grid gap-3 pt-1">
+        <p class="m-0 font-semibold text-oja-muted">
+          Did not get it?
           <button
             type="button"
-            class="inline-flex h-12 items-center justify-center gap-2 rounded-[18px] bg-oja-ink px-4 text-sm font-extrabold text-[color:var(--surface-solid)] transition hover:opacity-90 disabled:opacity-45"
-            [disabled]="busy || socialBusy"
-            (click)="startSocial('google')"
+            class="border-0 bg-transparent p-0 font-extrabold text-oja-deep"
+            [disabled]="busy"
+            (click)="resendCode()"
           >
-            <i class="pi pi-google"></i>
-            Continue with Google
+            Resend code
           </button>
-        }
-        @if (providers.facebook) {
-          <button
-            type="button"
-            class="inline-flex h-12 items-center justify-center gap-2 rounded-[18px] border border-[color:var(--line)] bg-[color:var(--surface-solid)] px-4 text-sm font-extrabold text-oja-ink transition hover:bg-oja-ink/[0.03] disabled:opacity-45"
-            [disabled]="busy || socialBusy"
-            (click)="startSocial('facebook')"
-          >
-            <i class="pi pi-facebook text-[#1877f2]"></i>
-            Continue with Facebook
+        </p>
+        <p class="m-0 text-[13px] font-semibold text-oja-muted">
+          <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="backFromVerify()">
+            Back to sign in
           </button>
-        }
-        <div class="flex items-center gap-3 py-1">
-          <span class="h-px flex-1 bg-[color:var(--line)]"></span>
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-oja-muted">or email</span>
-          <span class="h-px flex-1 bg-[color:var(--line)]"></span>
+        </p>
+      </div>
+    } @else {
+      @if (providers.google || providers.facebook) {
+        <div class="grid gap-3">
+          @if (providers.google) {
+            <button
+              type="button"
+              class="inline-flex h-12 items-center justify-center gap-2 rounded-[18px] bg-oja-ink px-4 text-sm font-extrabold text-[color:var(--surface-solid)] transition hover:opacity-90 disabled:opacity-45"
+              [disabled]="busy || socialBusy"
+              (click)="startSocial('google')"
+            >
+              <i class="pi pi-google"></i>
+              Continue with Google
+            </button>
+          }
+          @if (providers.facebook) {
+            <button
+              type="button"
+              class="inline-flex h-12 items-center justify-center gap-2 rounded-[18px] border border-[color:var(--line)] bg-[color:var(--surface-solid)] px-4 text-sm font-extrabold text-oja-ink transition hover:bg-oja-ink/[0.03] disabled:opacity-45"
+              [disabled]="busy || socialBusy"
+              (click)="startSocial('facebook')"
+            >
+              <i class="pi pi-facebook text-[#1877f2]"></i>
+              Continue with Facebook
+            </button>
+          }
+          <div class="flex items-center gap-3 py-1">
+            <span class="h-px flex-1 bg-[color:var(--line)]"></span>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-oja-muted">or email</span>
+            <span class="h-px flex-1 bg-[color:var(--line)]"></span>
+          </div>
         </div>
+      }
+
+      @if (mode === 'register') {
+        <app-field label="Your name">
+          <input
+            pInputText
+            name="oja_buyer_name"
+            [(ngModel)]="name"
+            autocomplete="off"
+            autocapitalize="words"
+            placeholder="First name"
+            required
+          />
+        </app-field>
+        <app-field label="Email">
+          <input
+            pInputText
+            name="oja_buyer_email"
+            type="email"
+            [(ngModel)]="email"
+            autocomplete="off"
+            placeholder="you@school.edu"
+            required
+          />
+        </app-field>
+      }
+
+      <app-field [label]="mode === 'login' ? 'Phone or email' : 'Phone'">
+        <input
+          pInputText
+          name="oja_buyer_id"
+          [(ngModel)]="phone"
+          [attr.inputmode]="mode === 'login' ? 'email' : 'tel'"
+          [attr.autocomplete]="mode === 'login' ? 'username' : 'off'"
+          [placeholder]="mode === 'login' ? '080… or you@school.edu' : '080…'"
+          required
+        />
+      </app-field>
+      <app-field label="Password">
+        <p-password
+          name="oja_buyer_password"
+          [(ngModel)]="password"
+          [feedback]="false"
+          [toggleMask]="true"
+          [fluid]="true"
+          [attr.autocomplete]="mode === 'register' ? 'new-password' : 'current-password'"
+        />
+      </app-field>
+
+      @if (error) {
+        <p-message severity="error" [text]="error" />
+      }
+
+      <p-button
+        type="submit"
+        styleClass="oja-auth-primary"
+        [label]="mode === 'login' ? 'Enter as student' : 'Create student account'"
+        [loading]="busy"
+        [fluid]="true"
+      />
+
+      <div class="grid gap-3 pt-1">
+        <p class="m-0 font-semibold text-oja-muted">
+          @if (mode === 'login') {
+            First time here?
+            <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="toggleMode()">
+              Create an account
+            </button>
+          } @else {
+            Already shopping?
+            <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="toggleMode()">
+              Log in
+            </button>
+          }
+        </p>
+
+        <p class="m-0 text-[13px] font-semibold text-oja-muted">
+          Selling on campus?
+          <a class="font-extrabold text-oja-deep" routerLink="/login">Seller door</a>
+        </p>
       </div>
     }
-
-    @if (mode === 'register') {
-      <app-field label="Your name">
-        <input
-          pInputText
-          name="oja_buyer_name"
-          [(ngModel)]="name"
-          autocomplete="off"
-          autocapitalize="words"
-          placeholder="First name"
-          required
-        />
-      </app-field>
-      <app-field label="Email">
-        <input
-          pInputText
-          name="oja_buyer_email"
-          type="email"
-          [(ngModel)]="email"
-          autocomplete="off"
-          placeholder="you@school.edu"
-          required
-        />
-      </app-field>
-    }
-
-    <app-field [label]="mode === 'login' ? 'Phone or email' : 'Phone'">
-      <input
-        pInputText
-        name="oja_buyer_id"
-        [(ngModel)]="phone"
-        [attr.inputmode]="mode === 'login' ? 'email' : 'tel'"
-        [attr.autocomplete]="mode === 'login' ? 'username' : 'off'"
-        [placeholder]="mode === 'login' ? '080… or you@school.edu' : '080…'"
-        required
-      />
-    </app-field>
-    <app-field label="Password">
-      <p-password
-        name="oja_buyer_password"
-        [(ngModel)]="password"
-        [feedback]="false"
-        [toggleMask]="true"
-        [fluid]="true"
-        [attr.autocomplete]="mode === 'register' ? 'new-password' : 'current-password'"
-      />
-    </app-field>
-
-    @if (error) {
-      <p-message severity="error" [text]="error" />
-    }
-
-    <p-button
-      type="submit"
-      styleClass="oja-auth-primary"
-      [label]="mode === 'login' ? 'Enter as student' : 'Create student account'"
-      [loading]="busy"
-      [fluid]="true"
-    />
-
-    <div class="grid gap-3 pt-1">
-      <p class="m-0 font-semibold text-oja-muted">
-        @if (mode === 'login') {
-          First time here?
-          <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="toggleMode()">
-            Create an account
-          </button>
-        } @else {
-          Already shopping?
-          <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="toggleMode()">
-            Log in
-          </button>
-        }
-      </p>
-
-      <p class="m-0 text-[13px] font-semibold text-oja-muted">
-        Selling on campus?
-        <a class="font-extrabold text-oja-deep" routerLink="/login">Seller door</a>
-      </p>
-    </div>
   </form>
 </app-auth-stage>

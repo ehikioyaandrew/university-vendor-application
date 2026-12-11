@@ -49,9 +49,17 @@ export class SessionService {
     return role === 'authenticated' || role === 'oja_admin' || !!this.token();
   }
 
+  needsEmailVerification() {
+    const user = this.user();
+    if (!user || !this.isBuyer()) return false;
+    if (user.provider === 'google' || user.provider === 'facebook') return false;
+    return user.confirmed === false;
+  }
+
   needsProfile() {
     const user = this.user();
     if (!user || !this.isBuyer()) return false;
+    if (this.needsEmailVerification()) return false;
     if (user.profileComplete === false) return true;
     if (user.profileComplete === true) return false;
     return !user.university?.documentId || !user.displayName || !user.phone || !user.avatar;
