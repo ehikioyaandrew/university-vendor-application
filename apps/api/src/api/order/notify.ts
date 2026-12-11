@@ -3,6 +3,7 @@ import { logAiJob } from '../../ai/auto';
 import { emitAdminPulse, emitToShop } from '../../realtime/socket';
 import { getOps } from '../ops/settings';
 import { sendWhatsAppTemplate, whatsappConfigured } from '../ops/whatsapp';
+import { brevoConfigured, sendBrevoEmail, sendBrevoSms } from '../ops/brevo';
 
 export async function notifyShop(
   strapi: Core.Strapi,
@@ -42,6 +43,15 @@ export async function notifyShop(
     await maybeEmailPaidOrder(strapi, input).catch((err) => {
       strapi.log.warn(`Email paid-order skip: ${(err as Error)?.message || err}`);
     });
+    await maybeSmsPaidOrder(strapi, input).catch((err) => {
+      strapi.log.warn(`SMS paid-order skip: ${(err as Error)?.message || err}`);
+    });
+  }
+
+  if (input.title === 'Problem reported' && input.orderDocumentId) {
+    await notifySellerProblem(strapi, input).catch((err) => {
+      strapi.log.warn(`Problem notice skip: ${(err as Error)?.message || err}`);
+    });
   }
 
   return row;
@@ -58,6 +68,41 @@ function realEmail(value: unknown) {
   return email;
 }
 
+async function deliverEmail(
+  strapi: Core.Strapi,
+  input: { to: string; subject: string; text: string },
+) {
+  if (!input.to) return;
+  if (brevoConfigured()) {
+    try {
+      if (await sendBrevoEmail(input)) return;
+      strapi.log.warn('Brevo email skipped: set BREVO_FROM_EMAIL to a verified sender');
+    } catch (err) {
+      strapi.log.warn(`Brevo email skip: ${(err as Error)?.message || err}`);
+    }
+  }
+  if (!String(process.env.SMTP_HOST || '').trim()) {
+    strapi.log.info('Email skipped: BREVO_API_KEY and SMTP_HOST are not set');
+    return;
+  }
+  await strapi.plugin('email').service('email').send(input);
+}
+
+async function loadOrderContacts(strapi: Core.Strapi, orderDocumentId?: string) {
+  if (!orderDocumentId) return null;
+  return (await strapi.documents('api::order.order').findOne({
+    documentId: orderDocumentId,
+    populate: { customer: true, shop: { populate: { owner: true } } },
+  })) as {
+    buyerEmail?: string;
+    pickupCode?: string;
+    code?: string;
+    buyerName?: string;
+    customer?: { email?: string; contactEmail?: string; phone?: string };
+    shop?: { name?: string; owner?: { contactEmail?: string; email?: string; phone?: string } };
+  } | null;
+}
+
 async function maybeEmailPaidOrder(
   strapi: Core.Strapi,
   input: {
@@ -68,37 +113,26 @@ async function maybeEmailPaidOrder(
     orderDocumentId?: string;
   },
 ) {
-  if (!String(process.env.SMTP_HOST || '').trim()) {
-    strapi.log.info('Email paid-order skipped: SMTP_HOST is not set');
-    return;
-  }
   const shop = await strapi.documents('api::shop.shop').findOne({
     documentId: input.shopId,
     populate: { owner: true },
   });
   const owner = shop?.owner as { contactEmail?: string; email?: string } | undefined;
   const sellerTo = realEmail(owner?.contactEmail) || realEmail(owner?.email);
-  let buyerTo = '';
-  let pickup = '';
-  if (input.orderDocumentId) {
-    const order = (await strapi.documents('api::order.order').findOne({
-      documentId: input.orderDocumentId,
-      populate: { customer: true },
-    })) as { buyerEmail?: string; pickupCode?: string; customer?: { email?: string; contactEmail?: string } } | null;
-    buyerTo = realEmail(order?.buyerEmail) || realEmail(order?.customer?.contactEmail) || realEmail(order?.customer?.email);
-    pickup = String(order?.pickupCode || '').trim();
-  }
-  const email = strapi.plugin('email').service('email');
+  const order = await loadOrderContacts(strapi, input.orderDocumentId);
+  const buyerTo =
+    realEmail(order?.buyerEmail) || realEmail(order?.customer?.contactEmail) || realEmail(order?.customer?.email);
+  const pickup = String(order?.pickupCode || '').trim();
   const code = String(input.orderCode || '').trim();
   if (sellerTo) {
-    await email.send({
+    await deliverEmail(strapi, {
       to: sellerTo,
       subject: `Paid order ${code || ''}`.trim(),
       text: `${input.title}\n${input.body}\nOpen Oja to prepare it.`,
     });
   }
   if (buyerTo) {
-    await email.send({
+    await deliverEmail(strapi, {
       to: buyerTo,
       subject: `Your Oja order ${code || ''} is paid`.trim(),
       text: [
@@ -108,6 +142,125 @@ async function maybeEmailPaidOrder(
       ]
         .filter(Boolean)
         .join('\n'),
+    });
+  }
+}
+
+async function maybeSmsPaidOrder(
+  strapi: Core.Strapi,
+  input: {
+    shopId: string;
+    body: string;
+    orderCode?: string;
+    orderDocumentId?: string;
+  },
+) {
+  if (!brevoConfigured()) return;
+  const shop = await strapi.documents('api::shop.shop').findOne({
+    documentId: input.shopId,
+    populate: { owner: true },
+  });
+  const owner = shop?.owner as { phone?: string } | undefined;
+  const order = await loadOrderContacts(strapi, input.orderDocumentId);
+  const code = String(input.orderCode || order?.code || '').trim();
+  const pickup = String(order?.pickupCode || '').trim();
+  if (owner?.phone) {
+    await sendBrevoSms({
+      to: owner.phone,
+      content: `Oja: paid order ${code || ''}. ${input.body}`.slice(0, 320),
+      tag: 'order-paid-stall',
+    });
+  }
+  if (order?.customer?.phone) {
+    await sendBrevoSms({
+      to: order.customer.phone,
+      content: [
+        `Oja: order ${code || ''} is paid.`,
+        pickup ? `Pickup code ${pickup}.` : '',
+        'Show the code at the stall.',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      tag: 'order-paid-buyer',
+    });
+  }
+}
+
+async function notifySellerProblem(
+  strapi: Core.Strapi,
+  input: { shopId: string; title: string; body: string; orderDocumentId?: string },
+) {
+  const shop = await strapi.documents('api::shop.shop').findOne({
+    documentId: input.shopId,
+    populate: { owner: true },
+  });
+  const owner = shop?.owner as { contactEmail?: string; email?: string; phone?: string } | undefined;
+  const sellerTo = realEmail(owner?.contactEmail) || realEmail(owner?.email);
+  const order = await loadOrderContacts(strapi, input.orderDocumentId);
+  const code = String(order?.code || '').trim();
+  if (sellerTo) {
+    await deliverEmail(strapi, {
+      to: sellerTo,
+      subject: `Problem reported${code ? ` on ${code}` : ''}`,
+      text: `${input.body}\nOpen Oja orders to review it.`,
+    });
+  }
+  if (owner?.phone) {
+    await sendBrevoSms({
+      to: owner.phone,
+      content: `Oja: problem reported${code ? ` on ${code}` : ''}. Open orders to review it.`,
+      tag: 'order-problem',
+    });
+  }
+}
+
+const STATUS_COPY: Record<string, string> = {
+  accepted: 'was accepted by the stall',
+  preparing: 'is being prepared',
+  ready: 'is ready for pickup',
+  collected: 'was collected',
+  cancelled: 'was cancelled',
+  resolved: 'problem was marked resolved',
+  refunded: 'was refunded',
+};
+
+export async function notifyOrderProgress(
+  strapi: Core.Strapi,
+  input: { orderDocumentId: string; status: string },
+) {
+  const copy = STATUS_COPY[input.status];
+  if (!copy) return;
+  const order = await loadOrderContacts(strapi, input.orderDocumentId);
+  if (!order) return;
+  const code = String(order.code || '').trim();
+  const pickup = String(order.pickupCode || '').trim();
+  const buyerTo =
+    realEmail(order.buyerEmail) || realEmail(order.customer?.contactEmail) || realEmail(order.customer?.email);
+  const lines = [
+    `Your Oja order ${code || ''} ${copy}.`.replace(/\s+/g, ' ').trim(),
+    input.status === 'ready' && pickup ? `Show this pickup code at the stall: ${pickup}` : '',
+  ].filter(Boolean);
+  if (buyerTo) {
+    await deliverEmail(strapi, {
+      to: buyerTo,
+      subject: `Oja order ${code || ''} ${input.status}`.trim(),
+      text: lines.join('\n'),
+    }).catch((err) => {
+      strapi.log.warn(`Order status email skip: ${(err as Error)?.message || err}`);
+    });
+  }
+  if (order.customer?.phone) {
+    await sendBrevoSms({
+      to: order.customer.phone,
+      content: [
+        `Oja: order ${code || ''} ${copy}.`,
+        input.status === 'ready' && pickup ? `Pickup code ${pickup}.` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      tag: `order-${input.status}`,
+    }).catch((err) => {
+      strapi.log.warn(`Order status SMS skip: ${(err as Error)?.message || err}`);
     });
   }
 }

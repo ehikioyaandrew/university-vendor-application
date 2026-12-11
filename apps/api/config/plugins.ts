@@ -83,35 +83,58 @@ function uploadConfig(env: Core.Config.Shared.ConfigParams['env']) {
 }
 
 const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin => {
+  const brevoSmtpLogin = env('BREVO_SMTP_LOGIN', '').trim();
+  const brevoSmtpKey = env('BREVO_SMTP_KEY', '').trim();
   const smtpHost = env('SMTP_HOST', '').trim();
-  const defaultFrom = env('SMTP_FROM', 'Oja <noreply@oja.local>');
-  const defaultReplyTo = env('SMTP_REPLY_TO', defaultFrom);
+  const defaultFrom = env('BREVO_FROM_EMAIL', '').trim()
+    ? `Oja <${env('BREVO_FROM_EMAIL', '').trim()}>`
+    : env('SMTP_FROM', 'Oja <noreply@oja.local>');
+  const defaultReplyTo = env('BREVO_REPLY_TO', env('SMTP_REPLY_TO', defaultFrom));
 
   // Always set settings.defaultFrom — Strapi admin Email page crashes if settings is missing.
-  const emailConfig = smtpHost
-    ? {
-        provider: 'nodemailer',
-        providerOptions: {
-          host: smtpHost,
-          port: env.int('SMTP_PORT', 587),
-          secure: env.bool('SMTP_SECURE', false),
-          auth: {
-            user: env('SMTP_USERNAME'),
-            pass: env('SMTP_PASSWORD'),
+  // Brevo SMTP covers password reset and other Strapi mail. Order mail uses the Brevo API when BREVO_API_KEY is set.
+  const emailConfig =
+    brevoSmtpLogin && brevoSmtpKey
+      ? {
+          provider: 'nodemailer',
+          providerOptions: {
+            host: 'smtp-relay.brevo.com',
+            port: 587,
+            secure: false,
+            auth: {
+              user: brevoSmtpLogin,
+              pass: brevoSmtpKey,
+            },
           },
-        },
-        settings: {
-          defaultFrom,
-          defaultReplyTo,
-        },
-      }
-    : {
-        provider: 'sendmail',
-        settings: {
-          defaultFrom,
-          defaultReplyTo,
-        },
-      };
+          settings: {
+            defaultFrom,
+            defaultReplyTo,
+          },
+        }
+      : smtpHost
+        ? {
+            provider: 'nodemailer',
+            providerOptions: {
+              host: smtpHost,
+              port: env.int('SMTP_PORT', 587),
+              secure: env.bool('SMTP_SECURE', false),
+              auth: {
+                user: env('SMTP_USERNAME'),
+                pass: env('SMTP_PASSWORD'),
+              },
+            },
+            settings: {
+              defaultFrom,
+              defaultReplyTo,
+            },
+          }
+        : {
+            provider: 'sendmail',
+            settings: {
+              defaultFrom,
+              defaultReplyTo,
+            },
+          };
 
   return {
     // legacy-support: Angular stores the JWT; refresh+httpOnly cookies break behind
