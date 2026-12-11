@@ -12,7 +12,7 @@ import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { PosthogService } from '../../../core/posthog.service';
-import { assetUrl } from '../../../core/media';
+import { productPhoto } from '../../../core/media';
 import { Category, Product, ProductDetail } from '../../../core/models';
 import { FieldComponent } from '../../../ui/field/field.component';
 import { StallStore } from '../stall.store';
@@ -149,7 +149,7 @@ export class DashItemsComponent {
   }
 
   photoUrl(item: Product) {
-    return assetUrl(item.image);
+    return productPhoto(item);
   }
 
   initial(name: string) {
@@ -412,7 +412,7 @@ export class DashItemsComponent {
           ids.push(id);
           done += 1;
           if (done === uploads.length) {
-            const cover = this.photo ? ids[0] : undefined;
+            const cover = this.photo ? ids[0] : ids[0];
             const gallery = this.photo ? ids.slice(1) : ids;
             finish(cover, gallery);
           }

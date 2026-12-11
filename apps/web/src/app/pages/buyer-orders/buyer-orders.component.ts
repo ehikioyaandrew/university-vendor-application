@@ -9,7 +9,7 @@ import { SelectModule } from 'primeng/select';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { ApiService } from '../../core/api.service';
-import { assetUrl } from '../../core/media';
+import { assetUrl, productPhoto } from '../../core/media';
 import { NotifyService } from '../../core/notify.service';
 import { Order, OrderItem, Product, orderCheckoutUrl, orderPayRef } from '../../core/models';
 import { isRealPayEmail, readPayEmail, savePayEmail } from '../../core/pay-email';
@@ -60,6 +60,16 @@ export class BuyerOrdersComponent {
   rateComment: Record<string, string> = {};
   issueReason: Record<string, string> = {};
   issueNote: Record<string, string> = {};
+  readonly issueReasons = [
+    { value: 'missing', label: 'Missing item' },
+    { value: 'wrong', label: 'Wrong item' },
+    { value: 'not_handed', label: 'Not handed over' },
+    { value: 'other', label: 'Other' },
+  ];
+
+  issueLabel(reason?: string | null) {
+    return this.issueReasons.find((row) => row.value === reason)?.label || reason || 'problem';
+  }
   rated = new Set<string>();
   feedback = '';
   feedbackBusy = false;
@@ -279,7 +289,7 @@ export class BuyerOrdersComponent {
   lineThumb(line: OrderItem) {
     const id = line.product?.documentId;
     if (id && this.thumbCache.has(id)) return this.thumbCache.get(id)!;
-    return assetUrl(line.product?.image);
+    return productPhoto(line.product);
   }
 
   productThumb(order: Order) {
@@ -290,8 +300,8 @@ export class BuyerOrdersComponent {
     for (const id of ids) {
       if (this.thumbCache.has(id)) return this.thumbCache.get(id)!;
     }
-    const fromLines = order.items?.map((line) => assetUrl(line.product?.image)).find(Boolean);
-    return fromLines || assetUrl(order.product?.image);
+    const fromLines = order.items?.map((line) => productPhoto(line.product)).find(Boolean);
+    return fromLines || productPhoto(order.product);
   }
 
   /** Staging history often omits product.image — pull thumbs from product endpoint. */
@@ -300,7 +310,7 @@ export class BuyerOrdersComponent {
     for (const order of orders) {
       const consider = (product?: Product | null) => {
         if (!product?.documentId) return;
-        if (assetUrl(product.image) || this.thumbCache.has(product.documentId)) return;
+        if (productPhoto(product) || this.thumbCache.has(product.documentId)) return;
         missing.add(product.documentId);
       };
       consider(order.product);
@@ -310,7 +320,7 @@ export class BuyerOrdersComponent {
     forkJoin(
       [...missing].map((id) =>
         this.api.product(id).pipe(
-          map((res) => ({ id, url: assetUrl(res.data?.image) })),
+          map((res) => ({ id, url: productPhoto(res.data) })),
           catchError(() => of({ id, url: null as string | null })),
         ),
       ),

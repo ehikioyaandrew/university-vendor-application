@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { assetUrl } from '../../core/media';
+import { productPhoto } from '../../core/media';
 import { Product } from '../../core/models';
 
 const swatches = ['#ff5c14', '#0f766e', '#1d4e89', '#b54708', '#344054', '#9a3412'];
@@ -25,7 +25,7 @@ export class ProductCardComponent {
   @Output() readonly toggleSaved = new EventEmitter<Product>();
 
   get photoUrl() {
-    return assetUrl(this.product.image);
+    return productPhoto(this.product);
   }
 
   get isSoldOut() {
