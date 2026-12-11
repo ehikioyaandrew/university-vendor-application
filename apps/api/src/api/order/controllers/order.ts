@@ -1,7 +1,7 @@
 import { factories, type Core } from '@strapi/strapi';
 import { buildBook, type BookOrder, type SalesRange } from '../book';
 import { autoOrderDeskJob } from '../../../ai/auto';
-import { notifyShop } from '../notify';
+import { notifyOrderProgress, notifyShop } from '../notify';
 import { emitOrderPulse } from '../../../realtime/socket';
 import { consumeStock, loadSellableProduct, newPickupCode, orderCode, productAvailable } from '../stock';
 import { refundPaystackPayment } from '../../ops/paystack';
@@ -998,6 +998,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         kind: 'new_order',
         title: 'Problem reported',
         body: `${order.buyerName || 'Buyer'} reported a problem on ${order.code || 'an order'}`,
+        orderDocumentId: order.documentId,
       });
     }
     ctx.body = { data: updated };
@@ -1017,6 +1018,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       documentId: order.documentId,
       data: { issueStatus: 'resolved' },
       populate: orderPopulate,
+    });
+    await notifyOrderProgress(strapi, { orderDocumentId: order.documentId, status: 'resolved' }).catch((err) => {
+      strapi.log.warn(`Resolved notice skip: ${(err as Error)?.message || err}`);
     });
     ctx.body = { data: withoutPickupCode(updated) };
   },
@@ -1043,6 +1047,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       documentId: order.documentId,
       data: { issueStatus: 'resolved' },
       populate: { shop: true },
+    });
+    await notifyOrderProgress(strapi, { orderDocumentId: order.documentId, status: 'resolved' }).catch((err) => {
+      strapi.log.warn(`Resolved notice skip: ${(err as Error)?.message || err}`);
     });
     ctx.body = { data: updated };
   },
@@ -1111,6 +1118,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         fulfillmentStatus: 'cancelled',
       },
       populate: { shop: true },
+    });
+    await notifyOrderProgress(strapi, { orderDocumentId: order.documentId, status: 'refunded' }).catch((err) => {
+      strapi.log.warn(`Refund notice skip: ${(err as Error)?.message || err}`);
     });
     ctx.body = { data: updated };
   },
@@ -1271,6 +1281,26 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         orderCode: label,
           paymentConfirmed: true,
         orderDocumentId: saved.documentId,
+      });
+    }
+
+    const previousFulfillment = saved.fulfillmentStatus || 'placed';
+    const nextFulfillment =
+      (order as { fulfillmentStatus?: string | null }).fulfillmentStatus || previousFulfillment;
+    const nextOrderStatus = (order as { status?: string | null }).status;
+    if (nextFulfillment !== previousFulfillment && nextFulfillment !== 'placed') {
+      await notifyOrderProgress(strapi, {
+        orderDocumentId: saved.documentId,
+        status: nextFulfillment,
+      }).catch((err) => {
+        strapi.log.warn(`Order status notice skip: ${(err as Error)?.message || err}`);
+      });
+    } else if (nextOrderStatus === 'cancelled' && saved.status !== 'cancelled') {
+      await notifyOrderProgress(strapi, {
+        orderDocumentId: saved.documentId,
+        status: 'cancelled',
+      }).catch((err) => {
+        strapi.log.warn(`Order status notice skip: ${(err as Error)?.message || err}`);
       });
     }
 
