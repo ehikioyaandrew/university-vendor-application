@@ -56,6 +56,15 @@
     "squadCheckoutUrl": { "type": "string" },
     "platformFee": { "type": "integer", "min": 0 },
     "paystackSplit": { "type": "boolean", "default": false },
+    "pickupCode": { "type": "string" },
+    "issueStatus": {
+      "type": "enumeration",
+      "enum": ["none", "open", "resolved", "refunded"],
+      "default": "none"
+    },
+    "issueReason": { "type": "string" },
+    "issueNote": { "type": "text" },
+    "issueReportedAt": { "type": "datetime" },
     "feePaidBy": {
       "type": "enumeration",
       "enum": ["seller", "buyer"],

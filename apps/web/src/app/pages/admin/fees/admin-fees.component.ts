@@ -8,7 +8,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { ToolbarModule } from 'primeng/toolbar';
 import { ApiService } from '../../../core/api.service';
-import { AdminPayoutRequest, FeeLedger, SalesRange } from '../../../core/models';
+import { AdminPayoutRequest, FeeLedger, Order, SalesRange } from '../../../core/models';
 import { NotifyService } from '../../../core/notify.service';
 import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
@@ -37,6 +37,8 @@ export class AdminFeesComponent {
 
   ledger: FeeLedger | null = null;
   payouts: AdminPayoutRequest[] = [];
+  issues: Order[] = [];
+  issueBusy = '';
   range: SalesRange = 'day';
   error = '';
   payoutBusy = '';
@@ -73,6 +75,44 @@ export class AdminFeesComponent {
     this.api.adminWalletPayouts(token).subscribe({
       next: (response) => (this.payouts = response.data ?? []),
       error: () => (this.payouts = []),
+    });
+    this.api.adminOrderIssues(token).subscribe({
+      next: (response) => (this.issues = response.data ?? []),
+      error: () => (this.issues = []),
+    });
+  }
+
+  resolveIssue(id: string) {
+    const token = this.session.token();
+    if (!token) return;
+    this.issueBusy = id;
+    this.api.adminResolveOrderIssue(token, id).subscribe({
+      next: () => {
+        this.issueBusy = '';
+        this.notify.ok('Problem marked resolved.');
+        this.load();
+      },
+      error: (err) => {
+        this.issueBusy = '';
+        this.notify.fail(err?.error?.error?.message || 'Could not resolve that problem.');
+      },
+    });
+  }
+
+  refundIssue(id: string) {
+    const token = this.session.token();
+    if (!token) return;
+    this.issueBusy = id;
+    this.api.adminRefundOrder(token, id).subscribe({
+      next: () => {
+        this.issueBusy = '';
+        this.notify.ok('Order refunded.');
+        this.load();
+      },
+      error: (err) => {
+        this.issueBusy = '';
+        this.notify.fail(err?.error?.error?.message || 'Could not refund that order.');
+      },
     });
   }
 

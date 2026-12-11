@@ -46,6 +46,21 @@
       </article>
     </div>
 
+    @if (wallet.available > 0) {
+      <section class="panel">
+        <h2>Release money waiting on bank</h2>
+        <p class="muted">
+          ₦{{ wallet.available | number }} is still waiting on bank. Ask Oja to send it to your saved account. Sales already settled to your bank stay out of this.
+        </p>
+        <p-button
+          label="Release waiting money"
+          [loading]="busy"
+          [disabled]="busy || !wallet.bankReady || wallet.pendingPayouts > 0"
+          (onClick)="releaseHeld()"
+        />
+      </section>
+    }
+
     @if (!wallet.bankReady) {
       <p-message
         severity="warn"

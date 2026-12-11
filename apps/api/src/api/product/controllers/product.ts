@@ -1,6 +1,7 @@
 import { factories } from '@strapi/strapi';
 import { autoLowStockJob } from '../../../ai/auto';
 import { emitShelfPulse } from '../../../realtime/socket';
+import { withDailyLeft } from '../../order/stock';
 
 const productPopulate = {
   image: true,
@@ -34,6 +35,13 @@ export default factories.createCoreController('api::product.product', ({ strapi 
               { shop: { subscriptionStatus: { $ne: 'expired' } } },
             ],
           },
+          {
+            $or: [
+              { shop: { subscriptionStatus: { $eq: 'waived' } } },
+              { shop: { subscriptionEndsAt: { $null: true } } },
+              { shop: { subscriptionEndsAt: { $gte: now } } },
+            ],
+          },
         ],
       },
       populate: {
@@ -43,7 +51,11 @@ export default factories.createCoreController('api::product.product', ({ strapi 
         shop: { populate: ['university'] },
       },
     };
-    return super.find(ctx);
+    const response = (await super.find(ctx)) as { data?: any[] };
+    if (Array.isArray(response?.data)) {
+      response.data = response.data.map((row) => withDailyLeft(row));
+    }
+    return response;
   },
 
   async findOne(ctx) {
@@ -119,9 +131,9 @@ export default factories.createCoreController('api::product.product', ({ strapi 
 
     ctx.body = {
       data: {
-        ...row,
+        ...withDailyLeft(row),
         rating,
-        related,
+        related: (related as any[]).map((item) => withDailyLeft(item)),
       },
     };
   },
@@ -148,6 +160,14 @@ export default factories.createCoreController('api::product.product', ({ strapi 
     const stock = hasStock ? Math.max(0, Math.round(Number(body.stock) || 0)) : undefined;
     const lowStockAt =
       body.lowStockAt === undefined ? 3 : Math.max(0, Math.round(Number(body.lowStockAt) || 0));
+    const dailyQuantity =
+      body.dailyQuantity === null || body.dailyQuantity === undefined || body.dailyQuantity === ''
+        ? undefined
+        : Math.max(0, Math.round(Number(body.dailyQuantity) || 0));
+    const readyInMinutes =
+      body.readyInMinutes === null || body.readyInMinutes === undefined || body.readyInMinutes === ''
+        ? undefined
+        : Math.max(0, Math.round(Number(body.readyInMinutes) || 0));
 
     const compareAtPrice =
       body.compareAtPrice === null || body.compareAtPrice === undefined || body.compareAtPrice === ''
@@ -164,6 +184,8 @@ export default factories.createCoreController('api::product.product', ({ strapi 
         details,
         ...(hasStock ? { stock } : {}),
         lowStockAt,
+        ...(dailyQuantity != null ? { dailyQuantity, dailySold: 0 } : {}),
+        ...(readyInMinutes != null ? { readyInMinutes } : {}),
         soldOut: hasStock && stock === 0,
         shop: shop.documentId,
         category: body.category,
@@ -234,6 +256,14 @@ export default factories.createCoreController('api::product.product', ({ strapi 
     if (typeof body.soldOut === 'boolean') data.soldOut = body.soldOut;
     if (body.lowStockAt !== undefined && body.lowStockAt !== null && body.lowStockAt !== '') {
       data.lowStockAt = Math.max(0, Math.round(Number(body.lowStockAt) || 0));
+    }
+    if (body.dailyQuantity === null || body.dailyQuantity === '') data.dailyQuantity = null;
+    else if (body.dailyQuantity !== undefined) {
+      data.dailyQuantity = Math.max(0, Math.round(Number(body.dailyQuantity) || 0));
+    }
+    if (body.readyInMinutes === null || body.readyInMinutes === '') data.readyInMinutes = null;
+    else if (body.readyInMinutes !== undefined) {
+      data.readyInMinutes = Math.max(0, Math.round(Number(body.readyInMinutes) || 0));
     }
     if (body.image) data.image = body.image;
     if (body.gallery !== undefined) data.gallery = body.gallery;

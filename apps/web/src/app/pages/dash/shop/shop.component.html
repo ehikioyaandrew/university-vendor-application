@@ -129,7 +129,11 @@
           }
         </div>
       } @else if (stall.shop.subscriptionStatus === 'active') {
-        <p class="sub-note">Plan is active. Renew from here in the last 7 days, or when Oja reminds you.</p>
+        @if (stall.shop.firstTermFree) {
+          <p class="sub-note">Your first semester is free. After it ends, renew on the semester or yearly plan.</p>
+        } @else {
+          <p class="sub-note">Plan is active. Renew from here in the last 7 days, or when Oja reminds you.</p>
+        }
       } @else if (stall.shop.subscriptionStatus === 'waived') {
         <p class="sub-note">Oja waived fees for this stall. No charge needed.</p>
       }

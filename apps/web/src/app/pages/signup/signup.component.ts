@@ -90,10 +90,8 @@ export class SignupComponent {
   }
 
   get submitLabel() {
-    if (this.busy) return 'Opening Paystack…';
-    const amount = this.selectedPlan?.amountNaira;
-    if (amount == null) return 'Create my shop';
-    return `Create & pay ₦${amount.toLocaleString('en-NG')}`;
+    if (this.busy) return 'Opening your stall…';
+    return 'Create my shop';
   }
 
   submit() {
@@ -113,9 +111,14 @@ export class SignupComponent {
               subscriptionPlan: this.plan,
             })
             .subscribe({
-              next: () => {
+              next: (created) => {
                 this.posthog.capture('shop_created', { plan: this.plan, campus_id: this.university });
-                this.startSubscriptionPay(auth.jwt);
+                if (created.meta?.needsSubscriptionPay) {
+                  this.startSubscriptionPay(auth.jwt);
+                  return;
+                }
+                this.busy = false;
+                this.router.navigateByUrl('/dashboard');
               },
               error: (err) => {
                 this.busy = false;

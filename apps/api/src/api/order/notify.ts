@@ -15,6 +15,7 @@ export async function notifyShop(
     buyerName?: string;
     amountNaira?: number;
     orderCode?: string;
+    orderDocumentId?: string;
     /** WhatsApp order template only after Paystack success or cash/transfer clear. */
     paymentConfirmed?: boolean;
   },
@@ -38,9 +39,77 @@ export async function notifyShop(
     await maybeWhatsAppPaidOrder(strapi, input).catch((err) => {
       strapi.log.warn(`WhatsApp paid-order skip: ${(err as Error)?.message || err}`);
     });
+    await maybeEmailPaidOrder(strapi, input).catch((err) => {
+      strapi.log.warn(`Email paid-order skip: ${(err as Error)?.message || err}`);
+    });
   }
 
   return row;
+}
+
+function realEmail(value: unknown) {
+  const email = String(value || '')
+    .trim()
+    .toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return '';
+  if (email.endsWith('@oja.local') || email.endsWith('@buyers.oja.local') || email.endsWith('@sellers.oja.local')) {
+    return '';
+  }
+  return email;
+}
+
+async function maybeEmailPaidOrder(
+  strapi: Core.Strapi,
+  input: {
+    shopId: string;
+    title: string;
+    body: string;
+    orderCode?: string;
+    orderDocumentId?: string;
+  },
+) {
+  if (!String(process.env.SMTP_HOST || '').trim()) {
+    strapi.log.info('Email paid-order skipped: SMTP_HOST is not set');
+    return;
+  }
+  const shop = await strapi.documents('api::shop.shop').findOne({
+    documentId: input.shopId,
+    populate: { owner: true },
+  });
+  const owner = shop?.owner as { contactEmail?: string; email?: string } | undefined;
+  const sellerTo = realEmail(owner?.contactEmail) || realEmail(owner?.email);
+  let buyerTo = '';
+  let pickup = '';
+  if (input.orderDocumentId) {
+    const order = (await strapi.documents('api::order.order').findOne({
+      documentId: input.orderDocumentId,
+      populate: { customer: true },
+    })) as { buyerEmail?: string; pickupCode?: string; customer?: { email?: string; contactEmail?: string } } | null;
+    buyerTo = realEmail(order?.buyerEmail) || realEmail(order?.customer?.contactEmail) || realEmail(order?.customer?.email);
+    pickup = String(order?.pickupCode || '').trim();
+  }
+  const email = strapi.plugin('email').service('email');
+  const code = String(input.orderCode || '').trim();
+  if (sellerTo) {
+    await email.send({
+      to: sellerTo,
+      subject: `Paid order ${code || ''}`.trim(),
+      text: `${input.title}\n${input.body}\nOpen Oja to prepare it.`,
+    });
+  }
+  if (buyerTo) {
+    await email.send({
+      to: buyerTo,
+      subject: `Your Oja order ${code || ''} is paid`.trim(),
+      text: [
+        input.body,
+        pickup ? `Show this pickup code at the stall: ${pickup}` : '',
+        'Keep the code until the stall hands the order over.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    });
+  }
 }
 
 async function claimWhatsAppPaidOrder(

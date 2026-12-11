@@ -778,7 +778,7 @@ export class ApiService {
   ) {
     return this.http.post<{
       data: Shop;
-      meta?: { needsSubscriptionPay?: boolean; plan?: string; amountNaira?: number };
+      meta?: { needsSubscriptionPay?: boolean; firstTermFree?: boolean; plan?: string; amountNaira?: number };
     }>(`${this.base}/api/shops`, { data: input }, { headers: this.auth(token) });
   }
 
@@ -836,6 +836,52 @@ export class ApiService {
     );
   }
 
+  releaseHeld(token: string) {
+    return this.http.post<{ data: StallWallet }>(
+      `${this.base}/api/shops/mine/wallet/release-held`,
+      { data: {} },
+      { headers: this.auth(token) },
+    );
+  }
+
+  reportOrderIssue(token: string, orderId: string, input: { reason: string; note?: string }) {
+    return this.http.post<{ data: Order }>(
+      `${this.base}/api/orders/${orderId}/issue`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  resolveOrderIssue(token: string, orderId: string) {
+    return this.http.post<{ data: Order }>(
+      `${this.base}/api/orders/${orderId}/issue/resolve`,
+      { data: {} },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminOrderIssues(token: string) {
+    return this.http.get<{ data: Order[] }>(`${this.base}/api/admin/orders/issues`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminRefundOrder(token: string, orderId: string) {
+    return this.http.post<{ data: Order }>(
+      `${this.base}/api/admin/orders/${orderId}/refund`,
+      { data: {} },
+      { headers: this.auth(token) },
+    );
+  }
+
+  adminResolveOrderIssue(token: string, orderId: string) {
+    return this.http.post<{ data: Order }>(
+      `${this.base}/api/admin/orders/${orderId}/resolve-issue`,
+      { data: {} },
+      { headers: this.auth(token) },
+    );
+  }
+
   setPlanReserve(token: string, keep: boolean) {
     return this.http.post<{ data: StallWallet }>(
       `${this.base}/api/shops/mine/wallet/plan-reserve`,
@@ -878,6 +924,8 @@ export class ApiService {
       details?: { label: string; value: string }[];
       stock?: number | null;
       lowStockAt?: number | null;
+      dailyQuantity?: number | null;
+      readyInMinutes?: number | null;
       image?: number;
       gallery?: number[];
     },
@@ -899,6 +947,8 @@ export class ApiService {
       soldOut?: boolean;
       stock?: number | null;
       lowStockAt?: number | null;
+      dailyQuantity?: number | null;
+      readyInMinutes?: number | null;
       image?: number;
       gallery?: number[];
     },
@@ -1025,6 +1075,7 @@ export class ApiService {
       status?: Order['status'];
       fulfillmentStatus?: Order['fulfillmentStatus'];
       paymentMethod?: 'cash' | 'transfer';
+      pickupCode?: string;
     },
   ) {
     return this.http.put<{ data: Order }>(

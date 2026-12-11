@@ -192,7 +192,12 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     ) {
       return false;
     }
-    return shop.subscriptionStatus === 'expired' || shop.subscriptionStatus === 'grace';
+    if (shop.subscriptionStatus === 'expired' || shop.subscriptionStatus === 'grace') return true;
+    return !!(
+      shop.subscriptionStatus === 'active' &&
+      shop.subscriptionEndsAt &&
+      new Date(shop.subscriptionEndsAt).getTime() < Date.now()
+    );
   }
 
   get canRenewSoon() {

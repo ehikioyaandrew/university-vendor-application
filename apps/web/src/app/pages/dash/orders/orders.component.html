@@ -240,7 +240,18 @@
           @if (order.fulfillmentStatus === 'preparing' || order.fulfillmentStatus === 'accepted') {
             <p-button label="Ready for pickup" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="ready(order)" />
           }
+          @if (order.issueStatus === 'open') {
+            <div class="pay-box">
+              <p>Buyer reported {{ order.issueReason || 'a problem' }}{{ order.issueNote ? ': ' + order.issueNote : '' }}</p>
+              <p-button label="Mark problem resolved" severity="secondary" [outlined]="true" [loading]="busy" (onClick)="resolveIssue(order)" />
+            </div>
+          }
           @if (order.status === 'paid' || order.fulfillmentStatus === 'ready') {
+            @if (order.hasPickupCode) {
+              <app-field label="Pickup code from the buyer">
+                <input pInputText name="pickupCode" [(ngModel)]="pickupCode" inputmode="numeric" placeholder="6-digit code" />
+              </app-field>
+            }
             <p-button label="Mark collected" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="collect(order)" />
             @if (order.paymentMethod === 'paystack' || order.paymentMethod === 'squad' || payRef(order)) {
               <p-button label="Re-verify Paystack" severity="secondary" [outlined]="true" [loading]="busy" (onClick)="verifyPaystack(order)" />

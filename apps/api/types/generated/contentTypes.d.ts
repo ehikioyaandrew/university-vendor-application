@@ -986,6 +986,14 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
     >;
     paymentRef: Schema.Attribute.String;
     paystackSplit: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    pickupCode: Schema.Attribute.String;
+    issueStatus: Schema.Attribute.Enumeration<
+      ['none', 'open', 'resolved', 'refunded']
+    > &
+      Schema.Attribute.DefaultTo<'none'>;
+    issueReason: Schema.Attribute.String;
+    issueNote: Schema.Attribute.Text;
+    issueReportedAt: Schema.Attribute.DateTime;
     platformFee: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
@@ -1057,6 +1065,29 @@ export interface ApiProductProduct extends Struct.CollectionTypeSchema {
         number
       > &
       Schema.Attribute.DefaultTo<3>;
+    dailyQuantity: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    dailySold: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    dailySoldOn: Schema.Attribute.String;
+    readyInMinutes: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
     name: Schema.Attribute.String & Schema.Attribute.Required;
     price: Schema.Attribute.Integer &
       Schema.Attribute.Required &
@@ -1158,6 +1189,7 @@ export interface ApiShopShop extends Struct.CollectionTypeSchema {
     paystackSubaccountCode: Schema.Attribute.String;
     keepPlanReserve: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
+    firstTermFree: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     products: Schema.Attribute.Relation<'oneToMany', 'api::product.product'>;
     publishedAt: Schema.Attribute.DateTime;
     slug: Schema.Attribute.UID<'name'>;

@@ -3,7 +3,8 @@ import { buildBook, type BookOrder, type SalesRange } from '../book';
 import { autoOrderDeskJob } from '../../../ai/auto';
 import { notifyShop } from '../notify';
 import { emitOrderPulse } from '../../../realtime/socket';
-import { consumeStock, loadSellableProduct, orderCode, productAvailable } from '../stock';
+import { consumeStock, loadSellableProduct, newPickupCode, orderCode, productAvailable } from '../stock';
+import { refundPaystackPayment } from '../../ops/paystack';
 import { shopIsOpen } from '../../shop/open';
 import { activateShopSubscription, normalizePaidPlan } from '../../shop/subscription';
 import { markShopLive } from '../../shop/approve';
@@ -87,6 +88,7 @@ async function markOrderGatewayPaid(
       amountNaira: Number(order.amount) || 0,
       orderCode: label,
       paymentConfirmed: true,
+      orderDocumentId: order.documentId,
     });
   }
   emitOrderPulse({
@@ -128,6 +130,29 @@ async function markAllOrdersPaidByRef(strapi: Core.Strapi, ref: string) {
     if (row) updated.push(row);
   }
   return updated;
+}
+
+function withoutPickupCode(order: any) {
+  if (!order || typeof order !== 'object') return order;
+  const { pickupCode: _hidden, ...rest } = order;
+  return { ...rest, hasPickupCode: !!order.pickupCode };
+}
+
+async function requireOjaAdmin(strapi: Core.Strapi, ctx: any) {
+  const user = ctx.state.user;
+  if (!user) {
+    ctx.unauthorized();
+    return null;
+  }
+  const full = await strapi.db.query('plugin::users-permissions.user').findOne({
+    where: { id: user.id },
+    populate: ['role'],
+  });
+  if (full?.role?.type !== 'oja_admin') {
+    ctx.forbidden('Oja admin only');
+    return null;
+  }
+  return full;
 }
 
 async function ownedShop(strapi: Core.Strapi, user: { id: number }) {
@@ -439,6 +464,8 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           shop: shopId,
           product: lines[0].productId,
           customer: user.documentId || user.id,
+          pickupCode: newPickupCode(),
+          issueStatus: 'none',
           ...(pay === 'paystack' && payEmail ? { buyerEmail: payEmail } : {}),
           ...(avatarId ? { buyerAvatar: avatarId } : {}),
           ...(body.address ? { address: body.address } : {}),
@@ -698,6 +725,8 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
             shop: shopId,
             product: lines[0].productId,
             customer: user.documentId || user.id,
+            pickupCode: newPickupCode(),
+            issueStatus: 'none',
             ...(pay === 'paystack' && payEmail ? { buyerEmail: payEmail } : {}),
             ...(avatarId ? { buyerAvatar: avatarId } : {}),
             ...(body.address ? { address: body.address } : {}),
@@ -932,6 +961,160 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     };
   },
 
+  async reportIssue(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const order = (await strapi.documents('api::order.order').findOne({
+      documentId: ctx.params.id,
+      populate: { customer: true, shop: true },
+    })) as any;
+    if (!order || order.customer?.id !== user.id) return ctx.notFound();
+    if (order.status === 'cancelled') return ctx.badRequest('This order was cancelled');
+    if (order.status !== 'paid' && order.status !== 'collected') {
+      return ctx.badRequest('Report a problem after the order is paid');
+    }
+    if (order.issueStatus === 'open' || order.issueStatus === 'refunded') {
+      return ctx.badRequest('This order already has a problem report');
+    }
+    const body = ctx.request.body?.data ?? {};
+    const reason = String(body.reason || '').trim().slice(0, 40);
+    const note = String(body.note || '').trim().slice(0, 500);
+    if (!['missing', 'wrong', 'not_handed', 'other'].includes(reason)) {
+      return ctx.badRequest('Choose missing, wrong, not handed over, or other');
+    }
+    const updated = await strapi.documents('api::order.order').update({
+      documentId: order.documentId,
+      data: {
+        issueStatus: 'open',
+        issueReason: reason,
+        issueNote: note,
+        issueReportedAt: new Date().toISOString(),
+      },
+      populate: orderPopulate,
+    });
+    if (order.shop?.documentId) {
+      await notifyShop(strapi, {
+        shopId: order.shop.documentId,
+        kind: 'new_order',
+        title: 'Problem reported',
+        body: `${order.buyerName || 'Buyer'} reported a problem on ${order.code || 'an order'}`,
+      });
+    }
+    ctx.body = { data: updated };
+  },
+
+  async resolveIssue(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    const order = (await strapi.documents('api::order.order').findOne({
+      documentId: ctx.params.id,
+      populate: { shop: true },
+    })) as any;
+    if (!order || !shop || order.shop?.documentId !== shop.documentId) return ctx.notFound();
+    if (order.issueStatus !== 'open') return ctx.badRequest('No open problem on this order');
+    const updated = await strapi.documents('api::order.order').update({
+      documentId: order.documentId,
+      data: { issueStatus: 'resolved' },
+      populate: orderPopulate,
+    });
+    ctx.body = { data: withoutPickupCode(updated) };
+  },
+
+  async adminIssues(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const rows = await strapi.documents('api::order.order').findMany({
+      filters: { issueStatus: { $in: ['open', 'resolved'] } },
+      populate: { shop: true, customer: true },
+      sort: 'issueReportedAt:desc',
+      limit: 100,
+    });
+    ctx.body = { data: rows };
+  },
+
+  async adminResolveIssue(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const order = (await strapi.documents('api::order.order').findOne({
+      documentId: ctx.params.id,
+    })) as any;
+    if (!order) return ctx.notFound();
+    if (order.issueStatus !== 'open') return ctx.badRequest('No open problem on this order');
+    const updated = await strapi.documents('api::order.order').update({
+      documentId: order.documentId,
+      data: { issueStatus: 'resolved' },
+      populate: { shop: true },
+    });
+    ctx.body = { data: updated };
+  },
+
+  async adminRefund(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const order = (await strapi.documents('api::order.order').findOne({
+      documentId: ctx.params.id,
+      populate: { shop: true },
+    })) as any;
+    if (!order) return ctx.notFound();
+    if (order.issueStatus === 'refunded') return ctx.badRequest('This order is already refunded');
+    if (order.status !== 'paid' && order.status !== 'collected') {
+      return ctx.badRequest('Only a paid order can be refunded');
+    }
+    if (order.paymentMethod === 'paystack' || order.paymentMethod === 'squad') {
+      const ref = String(order.paymentRef || order.squadRef || '').trim();
+      if (!ref) return ctx.badRequest('This payment has no Paystack reference');
+      const amountKobo = Math.max(
+        100,
+        Math.round((Number(order.amount || 0) + Number(order.platformFee || 0)) * 100),
+      );
+      try {
+        await refundPaystackPayment(strapi, ref, amountKobo);
+      } catch (err) {
+        return ctx.badRequest((err as Error)?.message || 'Paystack could not refund this order');
+      }
+    }
+    const shopId = order.shop?.documentId;
+    if (shopId) {
+      const credits = await strapi.documents('api::wallet-entry.wallet-entry').findMany({
+        filters: {
+          shop: { documentId: shopId },
+          ref: order.documentId,
+          reason: { $in: ['paystack_sale', 'squad_sale'] },
+          status: 'posted',
+        },
+        limit: 1,
+      });
+      const credit = credits[0] as { amount?: number; settlement?: string } | undefined;
+      const already = await strapi.documents('api::wallet-entry.wallet-entry').findMany({
+        filters: { shop: { documentId: shopId }, ref: `refund-${order.documentId}` },
+        limit: 1,
+      });
+      if (credit && credit.settlement !== 'auto' && !already.length && Number(credit.amount) > 0) {
+        await strapi.documents('api::wallet-entry.wallet-entry').create({
+          data: {
+            direction: 'debit',
+            reason: 'adjustment',
+            amount: Math.round(Number(credit.amount)),
+            status: 'posted',
+            settlement: 'held',
+            ref: `refund-${order.documentId}`,
+            note: `Refund for ${order.code || order.documentId}`,
+            shop: shopId,
+            order: order.documentId,
+          },
+        });
+      }
+    }
+    const updated = await strapi.documents('api::order.order').update({
+      documentId: order.documentId,
+      data: {
+        issueStatus: 'refunded',
+        status: 'cancelled',
+        fulfillmentStatus: 'cancelled',
+      },
+      populate: { shop: true },
+    });
+    ctx.body = { data: updated };
+  },
+
   async history(ctx) {
     const user = ctx.state.user;
     if (!user) return ctx.unauthorized();
@@ -958,7 +1141,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       sort: 'createdAt:desc',
       limit: 500,
     });
-    ctx.body = { data: orders };
+    ctx.body = { data: orders.map((row) => withoutPickupCode(row)) };
   },
 
   async summary(ctx) {
@@ -997,6 +1180,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       paidAt?: string | null;
       fulfillmentStatus?: FulfillmentStatus | null;
       status?: string | null;
+      pickupCode?: string | null;
     };
     if (!saved || !shop || saved.shop?.documentId !== shop.documentId) return ctx.notFound();
     const body = ctx.request.body?.data ?? {};
@@ -1032,6 +1216,14 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     }
     if (!data.status && !data.paymentMethod && !data.fulfillmentStatus) {
       return ctx.badRequest('Nothing to update');
+    }
+
+    const markingCollected = data.status === 'collected' || data.fulfillmentStatus === 'collected';
+    if (markingCollected && saved.pickupCode) {
+      const given = String(body.pickupCode || '').replace(/\D/g, '');
+      if (given !== String(saved.pickupCode)) {
+        return ctx.badRequest('Enter the pickup code the buyer shows');
+      }
     }
 
     const status = data.status ?? saved.status;
@@ -1077,7 +1269,8 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         buyerName,
         amountNaira: amount,
         orderCode: label,
-        paymentConfirmed: true,
+          paymentConfirmed: true,
+        orderDocumentId: saved.documentId,
       });
     }
 
@@ -1085,9 +1278,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       shopId: shop.documentId,
       buyerId,
       event: 'order:updated',
-      order,
+      order: withoutPickupCode(order),
     });
-    ctx.body = { data: order };
+    ctx.body = { data: withoutPickupCode(order) };
   },
 
   async findOne(ctx) {
@@ -1103,7 +1296,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     if (!order || (!ownsShop && !ownsOrder)) {
       return ctx.notFound();
     }
-    ctx.body = { data: order };
+    ctx.body = { data: ownsOrder ? order : withoutPickupCode(order) };
   },
 
   /** Start Paystack for one order (buyer, or the seller taking an online payment for their own order). */

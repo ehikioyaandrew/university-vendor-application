@@ -37,6 +37,7 @@
     "squadSubMerchantId": { "type": "string" },
     "paystackSubaccountCode": { "type": "string" },
     "keepPlanReserve": { "type": "boolean", "default": false },
+    "firstTermFree": { "type": "boolean", "default": false },
     "cover": {
       "type": "media",
       "multiple": false,

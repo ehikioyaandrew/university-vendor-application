@@ -313,6 +313,40 @@
                           @if (pickupHint(order); as hint) {
                             <p class="detail-note">{{ hint }}</p>
                           }
+                          @if (order.pickupCode && order.status !== 'collected') {
+                            <p class="detail-note">Pickup code <strong>{{ order.pickupCode }}</strong> — show this at the stall.</p>
+                          }
+                          @if (order.issueStatus && order.issueStatus !== 'none') {
+                            <p class="detail-note">Problem {{ order.issueStatus }}{{ order.issueReason ? ' · ' + order.issueReason : '' }}</p>
+                          } @else if (order.status === 'paid' || order.status === 'collected') {
+                            <div class="rate-box">
+                              <p class="rate-title">Report a problem</p>
+                              <select
+                                [ngModel]="issueReason[order.documentId] || 'missing'"
+                                (ngModelChange)="issueReason[order.documentId] = $event"
+                                [name]="'issueReason' + order.documentId"
+                              >
+                                <option value="missing">Missing item</option>
+                                <option value="wrong">Wrong item</option>
+                                <option value="not_handed">Not handed over</option>
+                                <option value="other">Other</option>
+                              </select>
+                              <textarea
+                                rows="2"
+                                [ngModel]="issueNote[order.documentId] || ''"
+                                (ngModelChange)="issueNote[order.documentId] = $event"
+                                [name]="'issueNote' + order.documentId"
+                                placeholder="What went wrong?"
+                              ></textarea>
+                              <p-button
+                                label="Send report"
+                                size="small"
+                                styleClass="order-rate"
+                                [loading]="busyId === order.documentId"
+                                (onClick)="reportIssue(order)"
+                              />
+                            </div>
+                          }
                         }
 
                         @if ((order.items?.length || 0) > 1 || buyerFee(order) > 0) {

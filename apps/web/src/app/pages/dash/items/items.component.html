@@ -79,6 +79,12 @@
           @if (item.stock != null) {
             <p class="stock-line" [class.low]="isLowStock(item)">Stock {{ item.stock }}@if (item.lowStockAt != null) { · alert at {{ item.lowStockAt }} }</p>
           }
+          @if (item.readyInMinutes) {
+            <p class="stock-line">Ready in {{ item.readyInMinutes }} min</p>
+          }
+          @if (item.dailyQuantity != null) {
+            <p class="stock-line">{{ item.dailyQuantity }} for the day</p>
+          }
           @if (item.details?.length) {
             <ul class="facts">
               @for (row of item.details; track row.label + row.value) {
@@ -202,6 +208,16 @@
           </app-field>
         </div>
       }
+
+      <div class="pair">
+        <app-field label="Ready in minutes (optional)">
+          <p-inputnumber name="readyInMinutes" [(ngModel)]="readyInMinutes" [min]="0" [fluid]="true" />
+        </app-field>
+        <app-field label="Quantity for today (optional)">
+          <p-inputnumber name="dailyQuantity" [(ngModel)]="dailyQuantity" [min]="0" [fluid]="true" />
+        </app-field>
+      </div>
+      <p class="hint">Food stalls can set how long an order takes, and how many of this item can sell today.</p>
 
       <app-field label="Description">
         <textarea
