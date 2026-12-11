@@ -47,13 +47,14 @@ export default factories.createCoreController('api::product.product', ({ strapi 
       populate: {
         ...(typeof ctx.query?.populate === 'object' && ctx.query.populate ? ctx.query.populate : {}),
         image: true,
+        gallery: true,
         category: true,
         shop: { populate: ['university'] },
       },
     };
     const response = (await super.find(ctx)) as { data?: any[] };
     if (Array.isArray(response?.data)) {
-      response.data = response.data.map((row) => withDailyLeft(row));
+      response.data = response.data.map((row) => withShelfImage(withDailyLeft(row)));
     }
     return response;
   },
@@ -131,9 +132,9 @@ export default factories.createCoreController('api::product.product', ({ strapi 
 
     ctx.body = {
       data: {
-        ...withDailyLeft(row),
+        ...withShelfImage(withDailyLeft(row)),
         rating,
-        related: (related as any[]).map((item) => withDailyLeft(item)),
+        related: (related as any[]).map((item) => withShelfImage(withDailyLeft(item))),
       },
     };
   },
@@ -189,7 +190,7 @@ export default factories.createCoreController('api::product.product', ({ strapi 
         soldOut: hasStock && stock === 0,
         shop: shop.documentId,
         category: body.category,
-        ...(body.image ? { image: body.image } : {}),
+        ...(body.image || firstMediaId(body.gallery) ? { image: body.image || firstMediaId(body.gallery) } : {}),
         ...(body.gallery ? { gallery: body.gallery } : {}),
       },
     });
@@ -216,7 +217,7 @@ export default factories.createCoreController('api::product.product', ({ strapi 
       product: populated,
       reason: 'product:created',
     });
-    ctx.body = { data: populated };
+    ctx.body = { data: withShelfImage(populated) };
   },
 
   async update(ctx) {
@@ -225,7 +226,7 @@ export default factories.createCoreController('api::product.product', ({ strapi 
 
     const existing = await strapi.documents('api::product.product').findOne({
       documentId: ctx.params.id,
-      populate: { shop: { populate: { owner: true } } },
+      populate: { shop: { populate: { owner: true } }, image: true, gallery: true },
     });
     if (!existing) return ctx.notFound('Item not found');
     const ownerId = (existing.shop as { owner?: { id?: number } } | undefined)?.owner?.id;
@@ -267,6 +268,12 @@ export default factories.createCoreController('api::product.product', ({ strapi 
     }
     if (body.image) data.image = body.image;
     if (body.gallery !== undefined) data.gallery = body.gallery;
+    const currentImage = (existing as { image?: { id?: number } | null }).image;
+    if (!data.image && !currentImage?.id) {
+      const gallery = data.gallery !== undefined ? data.gallery : (existing as { gallery?: unknown }).gallery;
+      const cover = firstMediaId(gallery);
+      if (cover) data.image = cover;
+    }
 
     // Stock is source of truth: any restock clears sold-out; 0 marks sold-out.
     const nextStock =
@@ -313,7 +320,7 @@ export default factories.createCoreController('api::product.product', ({ strapi 
       product: populated,
       reason: 'product:updated',
     });
-    ctx.body = { data: populated };
+    ctx.body = { data: withShelfImage(populated) };
   },
 
   async delete(ctx) {
@@ -338,6 +345,27 @@ export default factories.createCoreController('api::product.product', ({ strapi 
     ctx.body = { data: { ok: true, documentId: existing.documentId } };
   },
 }));
+
+function firstMediaId(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value);
+  if (Array.isArray(value) && value.length) return firstMediaId(value[0]);
+  if (value && typeof value === 'object' && 'id' in value) {
+    const id = Number((value as { id?: unknown }).id);
+    return Number.isFinite(id) && id > 0 ? id : null;
+  }
+  return null;
+}
+
+function withShelfImage<T extends { image?: { url?: string } | null; gallery?: Array<{ url?: string }> | null }>(
+  row: T | null | undefined,
+) {
+  if (!row) return row;
+  if (row.image?.url) return row;
+  const first = (row.gallery || []).find((shot) => shot?.url);
+  if (!first) return row;
+  return { ...row, image: first };
+}
 
 function normalizeDetails(raw: unknown): { label: string; value: string }[] {
   if (!Array.isArray(raw)) return [];

@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { Cart, Order, Product } from '../../core/models';
-import { assetUrl } from '../../core/media';
+import { assetUrl, productPhoto } from '../../core/media';
 import { SessionService } from '../../core/session.service';
 import { avatarInitials, avatarPaint } from '../../shell/avatar/avatar.component';
 import { HeaderComponent } from '../../shell/header/header.component';
@@ -167,15 +167,15 @@ export class AccountComponent {
     for (const id of ids) {
       if (this.thumbCache.has(id)) return this.thumbCache.get(id)!;
     }
-    const fromLines = order.items?.map((line) => assetUrl(line.product?.image)).find(Boolean);
-    return fromLines || assetUrl(order.product?.image);
+    const fromLines = order.items?.map((line) => productPhoto(line.product)).find(Boolean);
+    return fromLines || productPhoto(order.product);
   }
 
   private hydrateThumbs(orders: Order[]) {
     for (const order of orders) {
       const consider = (product?: Product | null) => {
         if (!product?.documentId) return;
-        const url = assetUrl(product.image);
+        const url = productPhoto(product);
         if (url) this.thumbCache.set(product.documentId, url);
       };
       consider(order.product);

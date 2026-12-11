@@ -18,7 +18,7 @@
           <app-photo
             class="block h-full w-full [&_img]:h-full [&_img]:w-full [&_img]:object-cover [&_.avatar-fill]:h-full [&_.avatar-fill]:w-full [&_.hero-photo]:h-full [&_.hero-photo]:min-h-full [&_.hero-photo]:rounded-none"
             kind="hero-photo"
-            [file]="slide.product.image"
+            [file]="slide.product.image?.url ? slide.product.image : slide.product.gallery?.[0]"
             [alt]="slide.product.name"
           />
         }

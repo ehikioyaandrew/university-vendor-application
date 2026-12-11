@@ -317,20 +317,24 @@
                             <p class="detail-note">Pickup code <strong>{{ order.pickupCode }}</strong> — show this at the stall.</p>
                           }
                           @if (order.issueStatus && order.issueStatus !== 'none') {
-                            <p class="detail-note">Problem {{ order.issueStatus }}{{ order.issueReason ? ' · ' + order.issueReason : '' }}</p>
+                            <p class="detail-note">Problem {{ order.issueStatus }}{{ order.issueReason ? ' · ' + issueLabel(order.issueReason) : '' }}</p>
                           } @else if (order.status === 'paid' || order.status === 'collected') {
-                            <div class="rate-box">
+                            <div class="issue-box">
                               <p class="rate-title">Report a problem</p>
-                              <select
-                                [ngModel]="issueReason[order.documentId] || 'missing'"
-                                (ngModelChange)="issueReason[order.documentId] = $event"
-                                [name]="'issueReason' + order.documentId"
-                              >
-                                <option value="missing">Missing item</option>
-                                <option value="wrong">Wrong item</option>
-                                <option value="not_handed">Not handed over</option>
-                                <option value="other">Other</option>
-                              </select>
+                              <p class="issue-help">The stall sees this on the order. Oja can review it from there.</p>
+                              <div class="issue-reasons" role="group" aria-label="What went wrong">
+                                @for (reason of issueReasons; track reason.value) {
+                                  <button
+                                    type="button"
+                                    class="issue-reason"
+                                    [class.on]="(issueReason[order.documentId] || 'missing') === reason.value"
+                                    [attr.aria-pressed]="(issueReason[order.documentId] || 'missing') === reason.value"
+                                    (click)="issueReason[order.documentId] = reason.value"
+                                  >
+                                    {{ reason.label }}
+                                  </button>
+                                }
+                              </div>
                               <textarea
                                 rows="2"
                                 [ngModel]="issueNote[order.documentId] || ''"

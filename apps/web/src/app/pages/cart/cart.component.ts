@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
-import { assetUrl } from '../../core/media';
+import { productPhoto } from '../../core/media';
 import { Cart, CartLine } from '../../core/models';
 import { isRealPayEmail, readPayEmail, savePayEmail } from '../../core/pay-email';
 import { PosthogService } from '../../core/posthog.service';
@@ -59,7 +59,7 @@ export class CartComponent {
   }
 
   thumb(row: CartLine): string | null {
-    return assetUrl(row.product?.image);
+    return productPhoto(row.product);
   }
 
   initial(row: CartLine): string {

@@ -82,6 +82,7 @@ export class ApiService {
     const params = new URLSearchParams();
     params.set('populate[category]', 'true');
     params.set('populate[image]', 'true');
+    params.set('populate[gallery]', 'true');
     params.set('populate[shop][populate]', 'university');
     if (opts?.categoryId) params.set('filters[category][documentId][$eq]', opts.categoryId);
     if (opts?.universityId) params.set('filters[shop][university][documentId][$eq]', opts.universityId);
@@ -144,7 +145,7 @@ export class ApiService {
 
   shop(documentId: string) {
     return this.http.get<{ data: Shop }>(
-      `${this.base}/api/shops/${documentId}?populate[cover]=true&populate[university]=true&populate[products][populate][image]=true`,
+      `${this.base}/api/shops/${documentId}?populate[cover]=true&populate[university]=true&populate[products][populate][image]=true&populate[products][populate][gallery]=true`,
     );
   }
 

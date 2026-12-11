@@ -3,7 +3,7 @@ import { Component, DestroyRef, Input, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { interval } from 'rxjs';
-import { assetUrl } from '../../core/media';
+import { productPhoto } from '../../core/media';
 import { Product } from '../../core/models';
 import { PhotoComponent } from '../../shell/photo/photo.component';
 
@@ -68,6 +68,6 @@ function buildSlides(products: Product[]): HeroSlide[] {
     product,
     line: lines[i % lines.length],
     cta: product.shop?.name ? `Shop ${product.shop.name}` : 'See item',
-    imageUrl: assetUrl(product.image),
+    imageUrl: productPhoto(product),
   }));
 }

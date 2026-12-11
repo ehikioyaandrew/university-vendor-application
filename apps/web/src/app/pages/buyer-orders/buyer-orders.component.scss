@@ -665,10 +665,51 @@
   color: var(--ink);
 }
 
-.rate-box {
+.rate-box,
+.issue-box {
   display: grid;
   gap: 0.5rem;
   margin-top: 0.35rem;
+}
+
+.issue-box {
+  gap: 0.65rem;
+  margin-top: 0.85rem;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-solid);
+}
+
+.issue-help {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.issue-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.issue-reason {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  padding: 0.4rem 0.75rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.issue-reason.on {
+  border-color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 14%, var(--surface-solid));
+  color: var(--orange-deep);
 }
 
 .rate-title {
@@ -696,6 +737,7 @@
 }
 
 .rate-box textarea,
+.issue-box textarea,
 .orders-feedback textarea {
   width: 100%;
   min-height: 4.5rem;

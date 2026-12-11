@@ -166,7 +166,7 @@ async function cartRows(strapi: Core.Strapi, userId: number) {
   return strapi.documents('api::cart-item.cart-item').findMany({
     filters: { customer: { id: userId } },
     populate: {
-      product: { populate: { shop: { populate: { university: true } }, image: true, category: true } },
+      product: { populate: { shop: { populate: { university: true } }, image: true, gallery: true, category: true } },
     },
     sort: 'updatedAt:desc',
     limit: 100,
@@ -250,11 +250,11 @@ async function cartPayload(strapi: Core.Strapi, rows: any[]) {
 const orderPopulate = {
   receipt: true,
   buyerAvatar: true,
-  product: { populate: { image: true } },
+  product: { populate: { image: true, gallery: true } },
   shop: true,
   customer: { populate: { avatar: true } },
   address: true,
-  items: { populate: { product: { populate: { image: true } } } },
+  items: { populate: { product: { populate: { image: true, gallery: true } } } },
 } as any;
 
 async function buyerAvatarId(strapi: any, userId: number | string) {
