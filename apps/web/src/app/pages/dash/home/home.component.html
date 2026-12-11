@@ -33,37 +33,46 @@
         }
       </div>
     }
-    <div class="share-bar">
-      <span>Share your public stall</span>
-      <code>{{ publicUrl }}</code>
-      <a class="alert-link" routerLink="/dashboard/public">Open public desk</a>
-      <p-button
-        [label]="linkCopied ? 'Copied' : 'Copy link'"
-        [icon]="linkCopied ? 'pi pi-check' : 'pi pi-copy'"
-        size="small"
-        severity="secondary"
-        [outlined]="true"
-        (onClick)="copyPublicLink()"
-      />
-    </div>
   </div>
 
-  <p-toolbar styleClass="head-bar">
-    <ng-template pTemplate="start">
-      <div class="title-block">
-        <p class="eyebrow">Stall · Overview</p>
-        <h1>Today’s sales</h1>
-        <p class="lede">{{ stall.book.span }} · live till for {{ stall.shop.name }}</p>
+  <header class="overview-head">
+    <div class="title-block">
+      <p class="eyebrow">Stall · Overview</p>
+      <h1>Today’s sales</h1>
+      <p class="lede">{{ stall.book.span }} · live till for {{ stall.shop.name }}</p>
+    </div>
+    <div class="tools">
+      <div class="range" role="group" aria-label="Sales period">
+        @for (range of ranges; track range.id) {
+          <button
+            type="button"
+            class="chip"
+            [class.on]="stall.range === range.id"
+            (click)="stall.setRange(range.id)"
+          >
+            {{ range.label }}
+          </button>
+        }
       </div>
-    </ng-template>
-    <ng-template pTemplate="end">
-      <p-selectbutton [options]="ranges" optionLabel="label" optionValue="id" [ngModel]="stall.range" (ngModelChange)="stall.setRange($event)" />
       <div class="export">
-        <p-button label="Excel" icon="pi pi-file-excel" severity="secondary" [outlined]="true" (onClick)="excel()" />
-        <p-button label="PDF" icon="pi pi-file-pdf" severity="secondary" [outlined]="true" (onClick)="pdf()" />
+        <p-button label="Excel" severity="secondary" [outlined]="true" (onClick)="excel()" />
+        <p-button label="PDF" severity="secondary" [outlined]="true" (onClick)="pdf()" />
       </div>
-    </ng-template>
-  </p-toolbar>
+    </div>
+  </header>
+
+  <div class="share-bar">
+    <span>Share your public stall</span>
+    <code>{{ publicUrl }}</code>
+    <a class="alert-link" routerLink="/dashboard/public">Open public desk</a>
+    <p-button
+      [label]="linkCopied ? 'Copied' : 'Copy link'"
+      size="small"
+      severity="secondary"
+      [outlined]="true"
+      (onClick)="copyPublicLink()"
+    />
+  </div>
 
   <div class="metrics">
     <article class="metric hero" [class.bump]="bump">
@@ -74,14 +83,14 @@
       <strong>₦{{ stall.book.made | number }}</strong>
       <p>{{ stall.book.salesCount }} {{ stall.book.salesCount === 1 ? 'sale' : 'sales' }} in this period</p>
     </article>
-    <article class="metric">
-      <div class="metric-top"><span>Cash</span><i class="pi pi-money-bill"></i></div>
-      <strong class="cash">₦{{ stall.book.cash | number }}</strong>
+    <article class="metric cash-card">
+      <div class="metric-top"><span>Cash</span></div>
+      <strong>₦{{ stall.book.cash | number }}</strong>
       <p>Recorded at the stall</p>
     </article>
-    <article class="metric">
-      <div class="metric-top"><span>Transfer / Paystack</span><i class="pi pi-credit-card"></i></div>
-      <strong class="transfer">₦{{ digitalTotal | number }}</strong>
+    <article class="metric transfer-card">
+      <div class="metric-top"><span>Transfer / Paystack</span></div>
+      <strong>₦{{ digitalTotal | number }}</strong>
       <p>Transfer ₦{{ transferTotal | number }} · Paystack ₦{{ onlineTotal | number }}</p>
       @if (onlineTotal > 0) {
         <p class="fee-note">
@@ -94,9 +103,9 @@
         </p>
       }
     </article>
-    <article class="metric warn">
-      <div class="metric-top"><span>Still owing</span><i class="pi pi-clock"></i></div>
-      <strong class="owing">₦{{ stall.book.owing | number }}</strong>
+    <article class="metric owing-card">
+      <div class="metric-top"><span>Still owing</span></div>
+      <strong>₦{{ stall.book.owing | number }}</strong>
       <p>Names still open</p>
     </article>
   </div>
@@ -107,36 +116,29 @@
 
   <div class="split">
     <div class="stack">
-      <p-card styleClass="board">
-        <ng-template pTemplate="header">
-          <div class="board-head">
-            <div>
-              <h2>What sold</h2>
-              <p>{{ stall.book.label }}</p>
-            </div>
-          </div>
-        </ng-template>
+      <section class="board">
+        <div class="board-head">
+          <h2>What sold</h2>
+          <p>{{ stall.book.label }}</p>
+        </div>
         @for (item of stall.book.items; track item.name) {
           <app-person-row
             [name]="item.name"
             [title]="item.name"
             [detail]="item.quantity + ' sold'"
             [aside]="'₦' + (item.amount | number)"
+            [showAvatar]="false"
           />
         } @empty {
           <p class="empty">Nothing sold in this period yet. Record a sale and this number moves.</p>
         }
-      </p-card>
+      </section>
 
-      <p-card styleClass="board">
-        <ng-template pTemplate="header">
-          <div class="board-head">
-            <div>
-              <h2>Each sale</h2>
-              <p>Newest first</p>
-            </div>
-          </div>
-        </ng-template>
+      <section class="board">
+        <div class="board-head">
+          <h2>Each sale</h2>
+          <p>Newest first</p>
+        </div>
         @for (sale of stall.book.sales; track sale.at + sale.buyerName + sale.amount) {
           <app-person-row
             [name]="sale.buyerName"
@@ -148,15 +150,13 @@
         } @empty {
           <p class="empty">No sales in {{ stall.book.label.toLowerCase() }}. This week and this month keep the older ones.</p>
         }
-      </p-card>
+      </section>
     </div>
 
     <form class="composer" (ngSubmit)="save()">
       <div class="sale-head">
         @if (chosen) {
           <app-photo [file]="chosen.image" [alt]="chosen.name" />
-        } @else {
-          <app-avatar [name]="buyerName || stall.shop.name" size="lg" />
         }
         <div>
           <h2>Record a sale</h2>
@@ -177,12 +177,18 @@
           <p-inputnumber name="amount" [(ngModel)]="amount" [min]="0" [fluid]="true" />
         </app-field>
       }
-      <p-selectbutton name="pay" [options]="pays" optionLabel="label" optionValue="id" [(ngModel)]="pay" />
+      <div class="pays" role="group" aria-label="Payment">
+        @for (option of pays; track option.id) {
+          <button type="button" class="chip" [class.on]="pay === option.id" (click)="pay = option.id">
+            {{ option.label }}
+          </button>
+        }
+      </div>
       <app-field label="Receipt photo (optional)">
         <input name="receipt" type="file" accept="image/*" (change)="pickReceipt($event)" />
       </app-field>
       <p class="preview">{{ opening ? 'Sales start when the countdown ends.' : suspended ? 'Stall is suspended — recording is locked.' : preview }}</p>
-      <p-button type="submit" [label]="busy ? 'Saving…' : 'Save to the book'" icon="pi pi-plus" [fluid]="true" [loading]="busy" [disabled]="busy || opening || suspended || pendingApproval" />
+      <p-button type="submit" [label]="busy ? 'Saving…' : 'Save to the book'" [fluid]="true" [loading]="busy" [disabled]="busy || opening || suspended || pendingApproval" />
     </form>
   </div>
 }

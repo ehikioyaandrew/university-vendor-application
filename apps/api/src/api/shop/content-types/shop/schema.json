@@ -36,6 +36,7 @@
     "accountNumber": { "type": "string" },
     "squadSubMerchantId": { "type": "string" },
     "paystackSubaccountCode": { "type": "string" },
+    "keepPlanReserve": { "type": "boolean", "default": false },
     "cover": {
       "type": "media",
       "multiple": false,

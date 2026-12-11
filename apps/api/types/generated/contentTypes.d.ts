@@ -985,6 +985,7 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
       ['cash', 'transfer', 'squad', 'paystack']
     >;
     paymentRef: Schema.Attribute.String;
+    paystackSplit: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     platformFee: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
@@ -1155,6 +1156,8 @@ export interface ApiShopShop extends Struct.CollectionTypeSchema {
       'plugin::users-permissions.user'
     >;
     paystackSubaccountCode: Schema.Attribute.String;
+    keepPlanReserve: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     products: Schema.Attribute.Relation<'oneToMany', 'api::product.product'>;
     publishedAt: Schema.Attribute.DateTime;
     slug: Schema.Attribute.UID<'name'>;
@@ -1371,6 +1374,8 @@ export interface ApiWalletEntryWalletEntry extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Required;
     ref: Schema.Attribute.String;
+    settlement: Schema.Attribute.Enumeration<['held', 'auto']> &
+      Schema.Attribute.DefaultTo<'held'>;
     shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
     status: Schema.Attribute.Enumeration<['posted', 'pending', 'cancelled']> &
       Schema.Attribute.Required &

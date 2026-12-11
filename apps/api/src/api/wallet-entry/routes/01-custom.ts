@@ -14,6 +14,12 @@ export default {
     },
     {
       method: 'POST',
+      path: '/shops/mine/wallet/plan-reserve',
+      handler: 'wallet-entry.setPlanReserve',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
       path: '/shops/mine/wallet/pay-plan',
       handler: 'wallet-entry.payPlanFromWallet',
       config: { auth: {} },

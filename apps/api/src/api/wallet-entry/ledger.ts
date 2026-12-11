@@ -10,6 +10,7 @@ type ShopRow = {
   name?: string | null;
   subscriptionPlan?: string | null;
   subscriptionStatus?: string | null;
+  keepPlanReserve?: boolean | null;
   bankName?: string | null;
   accountName?: string | null;
   accountNumber?: string | null;
@@ -34,26 +35,29 @@ export async function walletTotals(strapi: Core.Strapi, shopDocumentId: string) 
     limit: 5000,
   });
   let credits = 0;
+  let settledSales = 0;
   let debitsPosted = 0;
   let pendingPayouts = 0;
   for (const row of rows as any[]) {
     const amount = money(row.amount);
     if (row.status === 'cancelled') continue;
-    if (row.direction === 'credit' && row.status === 'posted') credits += amount;
+    if (row.direction === 'credit' && row.status === 'posted') {
+      if (row.settlement === 'auto') settledSales += amount;
+      else credits += amount;
+    }
     if (row.direction === 'debit' && row.status === 'posted') debitsPosted += amount;
     if (row.direction === 'debit' && row.reason === 'payout' && row.status === 'pending') {
       pendingPayouts += amount;
     }
   }
   const balance = Math.max(0, credits - debitsPosted - pendingPayouts);
-  return { credits, debitsPosted, pendingPayouts, balance, entryCount: rows.length };
+  return { credits, settledSales, debitsPosted, pendingPayouts, balance, entryCount: rows.length };
 }
 
-export async function planReserveNaira(strapi: Core.Strapi, shop: ShopRow) {
+export async function nextPlanNaira(strapi: Core.Strapi, shop: ShopRow) {
   const plan = shop.subscriptionPlan;
   if (plan !== 'semester' && plan !== 'monthly' && plan !== 'yearly') return 0;
   if (shop.subscriptionStatus === 'waived') return 0;
-  // Keep next plan amount parked so auto-renew / renew-soon stalls don't empty the till.
   if (
     shop.subscriptionStatus === 'active' ||
     shop.subscriptionStatus === 'grace' ||
@@ -64,9 +68,15 @@ export async function planReserveNaira(strapi: Core.Strapi, shop: ShopRow) {
   return 0;
 }
 
+export async function planReserveNaira(strapi: Core.Strapi, shop: ShopRow) {
+  if (!shop.keepPlanReserve) return 0;
+  return nextPlanNaira(strapi, shop);
+}
+
 export async function walletSummary(strapi: Core.Strapi, shop: ShopRow) {
   const totals = await walletTotals(strapi, shop.documentId);
   const reservedForPlan = await planReserveNaira(strapi, shop);
+  const nextPlan = await nextPlanNaira(strapi, shop);
   const available = Math.max(0, totals.balance - reservedForPlan);
   const entries = await listEntries(strapi, shop.documentId, 30);
   const bankReady = !!(shop.bankName && shop.accountName && shop.accountNumber);
@@ -74,8 +84,11 @@ export async function walletSummary(strapi: Core.Strapi, shop: ShopRow) {
     balance: totals.balance,
     available,
     reservedForPlan,
+    keepPlanReserve: !!shop.keepPlanReserve,
+    nextPlanNaira: nextPlan,
     pendingPayouts: totals.pendingPayouts,
     credits: totals.credits,
+    settledSales: totals.settledSales,
     bankReady,
     bankName: shop.bankName || null,
     accountName: shop.accountName || null,
@@ -92,6 +105,7 @@ export async function walletSummary(strapi: Core.Strapi, shop: ShopRow) {
       note: row.note || null,
       createdAt: row.createdAt,
       orderCode: row.order?.code || null,
+      settlement: row.settlement === 'auto' ? 'auto' : 'held',
     })),
   };
 }
@@ -104,6 +118,7 @@ export async function creditPaystackSale(
     sellerNet: number;
     orderCode?: string | null;
     paymentRef?: string | null;
+    settledAuto?: boolean;
   },
 ) {
   const net = money(input.sellerNet);
@@ -127,8 +142,11 @@ export async function creditPaystackSale(
       reason: 'paystack_sale',
       amount: net,
       status: 'posted',
+      settlement: input.settledAuto ? 'auto' : 'held',
       ref: input.orderDocumentId,
-      note: `Paystack sale${input.orderCode ? ` · ${input.orderCode}` : ''}${input.paymentRef ? ` · ${input.paymentRef}` : ''}`,
+      note: input.settledAuto
+        ? `Paystack sale${input.orderCode ? ` · ${input.orderCode}` : ''} · settles to your bank on the next working day`
+        : `Paystack sale${input.orderCode ? ` · ${input.orderCode}` : ''}${input.paymentRef ? ` · ${input.paymentRef}` : ''}`,
       shop: input.shopDocumentId,
       order: input.orderDocumentId,
     },

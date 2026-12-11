@@ -2,7 +2,6 @@ import { factories } from '@strapi/strapi';
 import { notifyShop } from '../../order/notify';
 import {
   chargePlanFromWallet,
-  requestPayout,
   settlePayout,
   walletSummary,
 } from '../ledger';
@@ -31,17 +30,21 @@ export default factories.createCoreController('api::wallet-entry.wallet-entry', 
     if (!user) return ctx.unauthorized();
     const shop = await ownedShop(strapi, user);
     if (!shop) return ctx.notFound('Open a stall first');
+    return ctx.badRequest('Paystack settles sales to your bank on the next working day. A payout request is not needed.');
+  },
+
+  async setPlanReserve(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
     const body = ctx.request.body?.data ?? ctx.request.body ?? {};
-    const amount = Math.round(Number(body.amount) || 0);
-    try {
-      const entry = await requestPayout(strapi, shop, amount, body.note);
-      ctx.body = {
-        data: await walletSummary(strapi, shop),
-        meta: { requested: entry },
-      };
-    } catch (err) {
-      return ctx.badRequest((err as Error)?.message || 'Could not request payout');
-    }
+    const keep = body.keep === true || body.keepPlanReserve === true;
+    const updated = await strapi.documents('api::shop.shop').update({
+      documentId: shop.documentId,
+      data: { keepPlanReserve: keep },
+    });
+    ctx.body = { data: await walletSummary(strapi, { ...shop, ...(updated || {}), keepPlanReserve: keep }) };
   },
 
   async payPlanFromWallet(ctx) {

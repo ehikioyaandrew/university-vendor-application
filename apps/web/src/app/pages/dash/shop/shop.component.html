@@ -12,9 +12,9 @@
   </div>
   @if (!planOnly) {
     @if (bankReady) {
-      <p-tag severity="success" value="Settlement saved" icon="pi pi-check" />
+      <span class="status-pill">Settlement saved</span>
     } @else {
-      <p-tag severity="warn" value="Settlement pending" icon="pi pi-wallet" />
+      <span class="status-pill">Settlement pending</span>
     }
   }
 </header>
@@ -183,7 +183,7 @@
           </p>
         </div>
         @if (bankReady) {
-          <p-tag severity="success" value="Saved" />
+          <span class="status-pill">Saved</span>
         }
       </div>
       <form class="stack bank" (ngSubmit)="saveBank()">
@@ -226,7 +226,7 @@
           <p>What buyers wrote after collecting from your stall.</p>
         </div>
         @if (reviews.length) {
-          <p-tag severity="info" [value]="(avgStars | number: '1.1-1') + ' · ' + reviews.length" />
+          <span class="status-pill">{{ avgStars | number: '1.1-1' }} · {{ reviews.length }}</span>
         }
       </div>
       <div class="reviews">

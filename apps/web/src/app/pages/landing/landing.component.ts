@@ -58,15 +58,15 @@ export class LandingComponent {
     this.realtime.connect({ allowGuest: true });
     const offs = [
       this.realtime.onShelfRefresh(() => {
-        this.reloadProducts();
-        this.loadShelf();
+        this.reloadProducts(true);
+        this.loadShelf(true);
       }),
-      this.realtime.onHeroRefresh(() => this.reloadHero()),
+      this.realtime.onHeroRefresh(() => this.reloadHero(true)),
       this.realtime.onSiteRefresh(() => {
-        this.reloadProducts();
-        this.loadShelf();
-        this.reloadHero();
-        this.api.categories().subscribe({ next: (r) => (this.categories = r.data ?? []) });
+        this.reloadProducts(true);
+        this.loadShelf(true);
+        this.reloadHero(true);
+        this.api.categories(true).subscribe({ next: (r) => (this.categories = r.data ?? []) });
       }),
     ];
     const heroTimer = setInterval(() => {
@@ -80,13 +80,15 @@ export class LandingComponent {
     });
   }
 
-  private reloadHero() {
-    this.api.homepageSlides().subscribe({
+  private reloadHero(quiet = false) {
+    this.api.homepageSlides(quiet).subscribe({
       next: (response) => {
         const rows = response.data ?? [];
         this.setSlides(rows.length ? rows : this.fallbackSlides());
       },
-      error: () => this.setSlides(this.fallbackSlides()),
+      error: () => {
+        if (!quiet) this.setSlides(this.fallbackSlides());
+      },
     });
   }
 
@@ -95,10 +97,12 @@ export class LandingComponent {
     if (this.heroIndex >= this.heroSlides.length) this.heroIndex = 0;
   }
 
-  private reloadProducts() {
-    this.api.products().subscribe({
+  private reloadProducts(quiet = false) {
+    this.api.products(undefined, quiet).subscribe({
       next: (response) => (this.products = response.data ?? []),
-      error: () => (this.products = []),
+      error: () => {
+        if (!quiet) this.products = [];
+      },
     });
   }
 
@@ -200,10 +204,10 @@ export class LandingComponent {
     this.router.navigate(['/market'], { queryParams: query });
   }
 
-  private loadShelf() {
-    this.shelfLoading = true;
+  private loadShelf(quiet = false) {
+    if (!quiet || !this.stalls.length) this.shelfLoading = true;
 
-    this.api.shops().subscribe({
+    this.api.shops(undefined, quiet).subscribe({
       next: (response) => {
         const shops = (response.data ?? []).slice(0, 4);
         this.applyStalls(
@@ -212,13 +216,15 @@ export class LandingComponent {
         );
       },
       error: () => {
-        this.stalls = [];
-        this.centerStalls = false;
+        if (!quiet) {
+          this.stalls = [];
+          this.centerStalls = false;
+        }
         this.shelfLoading = false;
       },
     });
 
-    this.api.homepage().subscribe({
+    this.api.homepage(quiet).subscribe({
       next: (response) => {
         const shelf = response.data;
         if (!shelf || typeof shelf !== 'object' || !('stalls' in shelf)) return;

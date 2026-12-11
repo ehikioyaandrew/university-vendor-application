@@ -2,7 +2,7 @@
   <div>
     <p class="eyebrow">Stall · Orders</p>
     <h1>Orders</h1>
-    <p class="lede">Pick a sale to move it through ready → picked up. Filters stay on the desk.</p>
+    <p class="lede">Pick a sale to move it through ready → picked up.</p>
   </div>
 </header>
 
@@ -14,29 +14,68 @@
   />
 }
 
-<div class="filters">
-  <p-selectbutton
-    [options]="dates"
-    optionLabel="label"
-    optionValue="id"
-    [ngModel]="dateRange"
-    (ngModelChange)="setDateRange($event)"
-  />
-  <p-selectbutton
-    [options]="filters"
-    optionLabel="label"
-    optionValue="id"
-    [ngModel]="filter"
-    (ngModelChange)="setFilter($event)"
-  />
-  <p-selectbutton
-    [options]="stages"
-    optionLabel="label"
-    optionValue="id"
-    [ngModel]="stage"
-    (ngModelChange)="setStage($event)"
-  />
+<div class="filterbar">
+  <button type="button" class="filter-btn" (click)="openFilters()">Filters</button>
+  <p class="filter-now">{{ filterSummary }}</p>
 </div>
+
+@if (filtersOpen) {
+  <div class="scrim" (click)="closeFilters()">
+    <section
+      class="filter-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="orders-filter-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="filter-head">
+        <div>
+          <p class="eyebrow">Orders</p>
+          <h2 id="orders-filter-title">Filter orders</h2>
+        </div>
+        <button type="button" class="filter-close" (click)="closeFilters()">Close</button>
+      </header>
+
+      <div class="filter-group">
+        <p>Date</p>
+        <div class="chips" role="group" aria-label="Date">
+          @for (row of dates; track row.id) {
+            <button type="button" class="chip" [class.on]="draftDate === row.id" (click)="draftDate = row.id">
+              {{ row.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <p>Payment</p>
+        <div class="chips" role="group" aria-label="Payment">
+          @for (row of filters; track row.id) {
+            <button type="button" class="chip" [class.on]="draftFilter === row.id" (click)="draftFilter = row.id">
+              {{ row.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <p>Stage</p>
+        <div class="chips" role="group" aria-label="Stage">
+          @for (row of stages; track row.id) {
+            <button type="button" class="chip" [class.on]="draftStage === row.id" (click)="draftStage = row.id">
+              {{ row.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <footer class="filter-foot">
+        <button type="button" class="filter-btn" (click)="clearDraftFilters()">Clear</button>
+        <button type="button" class="filter-apply" (click)="applyFilters()">Show orders</button>
+      </footer>
+    </section>
+  </div>
+}
 
 @if (!visible.length) {
   <div class="empty">No orders in this date / payment filter. Try All time, or record a sale from Sales.</div>
@@ -63,7 +102,7 @@
             <small>{{ itemName(order) }} · ₦{{ order.amount | number }}</small>
             <em>{{ order.createdAt | date: 'd MMM, HH:mm' }}</em>
           </span>
-          <p-tag [value]="payLabel(order)" [severity]="paySeverity(order)" />
+          <span class="pill">{{ payLabel(order) }}</span>
         </button>
       }
     </div>
@@ -85,7 +124,7 @@
               <p class="sub">{{ order.buyerEmail }}</p>
             }
           </div>
-          <p-tag [value]="payLabel(order)" [severity]="paySeverity(order)" />
+          <span class="pill">{{ payLabel(order) }}</span>
         </div>
 
         <div class="panel">
@@ -176,12 +215,12 @@
               />
             </app-field>
             <div class="actions">
-              <p-button label="Open Paystack checkout" icon="pi pi-credit-card" [loading]="busy" (onClick)="startPaystack(order)" />
+              <p-button label="Open Paystack checkout" [loading]="busy" (onClick)="startPaystack(order)" />
               @if (checkoutUrl(order)) {
-                <p-button label="Reopen link" icon="pi pi-external-link" severity="secondary" [outlined]="true" (onClick)="openCheckout(order)" />
+                <p-button label="Reopen link" severity="secondary" [outlined]="true" (onClick)="openCheckout(order)" />
               }
               @if (payRef(order)) {
-                <p-button label="Verify Paystack" icon="pi pi-verified" severity="secondary" [outlined]="true" [loading]="busy" (onClick)="verifyPaystack(order)" />
+                <p-button label="Verify Paystack" severity="secondary" [outlined]="true" [loading]="busy" (onClick)="verifyPaystack(order)" />
               }
             </div>
           </div>
@@ -189,30 +228,30 @@
 
         <div class="actions">
           @if (order.status === 'owed') {
-            <p-button label="Paid cash" icon="pi pi-check" severity="success" [loading]="busy" [disabled]="busy" (onClick)="settleCash(order)" />
-            <p-button label="Paid transfer" icon="pi pi-building-columns" severity="info" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="settleTransfer(order)" />
+            <p-button label="Paid cash" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="settleCash(order)" />
+            <p-button label="Paid transfer" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="settleTransfer(order)" />
           }
           @if ((order.fulfillmentStatus || 'placed') === 'placed' && order.status !== 'cancelled') {
-            <p-button label="Accept" icon="pi pi-check-circle" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="accept(order)" />
+            <p-button label="Accept" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="accept(order)" />
           }
           @if (order.fulfillmentStatus === 'accepted') {
-            <p-button label="Preparing" icon="pi pi-spin pi-cog" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="preparing(order)" />
+            <p-button label="Preparing" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="preparing(order)" />
           }
           @if (order.fulfillmentStatus === 'preparing' || order.fulfillmentStatus === 'accepted') {
-            <p-button label="Ready for pickup" icon="pi pi-flag" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="ready(order)" />
+            <p-button label="Ready for pickup" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="ready(order)" />
           }
           @if (order.status === 'paid' || order.fulfillmentStatus === 'ready') {
-            <p-button label="Mark collected" icon="pi pi-box" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="collect(order)" />
+            <p-button label="Mark collected" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="collect(order)" />
             @if (order.paymentMethod === 'paystack' || order.paymentMethod === 'squad' || payRef(order)) {
-              <p-button label="Re-verify Paystack" icon="pi pi-verified" severity="secondary" [text]="true" [loading]="busy" (onClick)="verifyPaystack(order)" />
+              <p-button label="Re-verify Paystack" severity="secondary" [outlined]="true" [loading]="busy" (onClick)="verifyPaystack(order)" />
             }
           }
           @if ((order.status === 'paid' || order.status === 'collected') && !order.paymentMethod) {
-            <p-button label="Tag cash" icon="pi pi-money-bill" severity="success" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="tagCash(order)" />
-            <p-button label="Tag transfer" icon="pi pi-building-columns" severity="info" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="tagTransfer(order)" />
+            <p-button label="Tag cash" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="tagCash(order)" />
+            <p-button label="Tag transfer" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="tagTransfer(order)" />
           }
           @if (order.status !== 'cancelled' && order.status !== 'collected') {
-            <p-button label="Cancel order" icon="pi pi-times" severity="danger" [text]="true" [loading]="busy" [disabled]="busy" (onClick)="cancel(order)" />
+            <p-button label="Cancel order" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="cancel(order)" />
           }
         </div>
       </aside>

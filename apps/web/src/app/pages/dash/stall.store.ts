@@ -14,6 +14,7 @@ export class StallStore {
   range: SalesRange = 'day';
   ready = false;
   unreadNotifications = 0;
+  private readonly liveListeners = new Set<() => void>();
 
   get token() {
     return this.session.token();
@@ -59,30 +60,40 @@ export class StallStore {
     this.refreshLive();
   }
 
+  onLive(listener: () => void) {
+    this.liveListeners.add(listener);
+    return () => this.liveListeners.delete(listener);
+  }
+
   refreshLive() {
     const token = this.token;
     if (!token) return;
-    this.api.orders(token).subscribe({
-      next: (response) => (this.orders = response.data ?? []),
-      error: () => (this.orders = []),
+    this.api.myShop(token, true).subscribe({
+      next: (response) => {
+        if (response.data) this.shop = response.data;
+      },
     });
-    this.api.summary(token, this.range).subscribe({
+    this.api.orders(token, true).subscribe({
+      next: (response) => (this.orders = response.data ?? []),
+    });
+    this.api.summary(token, this.range, true).subscribe({
       next: (response) => (this.book = response.data),
     });
-    this.refreshNotifications();
+    this.refreshNotifications(true);
+    for (const listener of this.liveListeners) listener();
   }
 
-  refreshNotifications() {
+  refreshNotifications(quiet = false) {
     const token = this.token;
     if (!token) return;
-    this.api.myNotifications(token).subscribe({
+    this.api.myNotifications(token, quiet).subscribe({
       next: (response) => {
         const rows = response.data ?? [];
         this.unreadNotifications =
           response.meta?.unread ?? rows.filter((row) => !row.readAt).length;
       },
       error: () => {
-        this.unreadNotifications = 0;
+        if (!quiet) this.unreadNotifications = 0;
       },
     });
   }
@@ -91,7 +102,7 @@ export class StallStore {
     const token = this.token;
     if (!token) return;
     this.api.markNotificationsRead(token, id).subscribe({
-      next: () => this.refreshNotifications(),
+      next: () => this.refreshNotifications(true),
     });
   }
 }

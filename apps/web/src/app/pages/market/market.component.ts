@@ -84,11 +84,11 @@ export class MarketComponent {
 
     this.realtime.connect({ allowGuest: true });
     const offs = [
-      this.realtime.onShelfRefresh(() => this.reloadCatalog()),
+      this.realtime.onShelfRefresh(() => this.reloadCatalog(true)),
       this.realtime.onSiteRefresh(() => {
-        this.reloadCatalog();
-        this.api.categories().subscribe({ next: (response) => (this.categories = response.data ?? []) });
-        this.api.universities().subscribe({ next: (response) => (this.universities = response.data ?? []) });
+        this.reloadCatalog(true);
+        this.api.categories(true).subscribe({ next: (response) => (this.categories = response.data ?? []) });
+        this.api.universities(true).subscribe({ next: (response) => (this.universities = response.data ?? []) });
       }),
     ];
     inject(DestroyRef).onDestroy(() => {
@@ -210,30 +210,34 @@ export class MarketComponent {
     });
   }
 
-  private reloadCatalog() {
-    this.loading = true;
+  private reloadCatalog(quiet = false) {
+    if (!quiet) this.loading = true;
     const filters = {
       universityId: this.universityId || undefined,
       categoryId: this.categoryId || undefined,
       q: this.query || undefined,
     };
-    this.api.products(filters).subscribe({
+    this.api.products(filters, quiet).subscribe({
       next: (response) => {
         this.products = response.data ?? [];
         this.loading = false;
       },
       error: () => {
-        this.products = [];
+        if (!quiet) this.products = [];
         this.loading = false;
       },
     });
-    this.api.shops({ universityId: this.universityId || undefined }).subscribe({
+    this.api.shops({ universityId: this.universityId || undefined }, quiet).subscribe({
       next: (response) => (this.shops = response.data ?? []),
-      error: () => (this.shops = []),
+      error: () => {
+        if (!quiet) this.shops = [];
+      },
     });
-    this.api.incomingShops({ universityId: this.universityId || undefined }).subscribe({
+    this.api.incomingShops({ universityId: this.universityId || undefined }, quiet).subscribe({
       next: (response) => (this.incoming = response.data ?? []),
-      error: () => (this.incoming = []),
+      error: () => {
+        if (!quiet) this.incoming = [];
+      },
     });
   }
 }

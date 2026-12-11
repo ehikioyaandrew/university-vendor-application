@@ -15,4 +15,5 @@ export class PersonRowComponent {
   @Input() tag = '';
   @Input() severity: 'success' | 'info' | 'warn' | 'secondary' = 'secondary';
   @Input() aside = '';
+  @Input() showAvatar = true;
 }

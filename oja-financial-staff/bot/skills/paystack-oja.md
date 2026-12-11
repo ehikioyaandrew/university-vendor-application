@@ -2,7 +2,9 @@
 
 ## Locked product decisions
 
-- **Vendor-full:** vendors receive 100% of listed prices via subaccount flat shares.
+- **Vendor-full:** vendors receive 100% of listed prices via subaccount flat shares. Paystack settles that share to the stall bank on the next working day, with no extra payout fee.
+- **Checkout fee:** the student charge already covers Paystack. Settlement does not deduct the transfer fee.
+- **Plan reserve:** optional, off by default. It holds only money still in the wallet. Settled sales are not paid out again.
 - **Oja Fee:** platform commission only — never merge Paystack into this label.
 - **Buyer:** pays cart + Oja Fee only.
 - **Paystack:** paid from Oja Fee (`bearer_type=account`).

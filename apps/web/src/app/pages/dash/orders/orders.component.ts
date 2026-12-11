@@ -1,11 +1,9 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, HostListener, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { SelectButtonModule } from 'primeng/selectbutton';
-import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { Order, orderCheckoutUrl, orderPayRef, paidOnline } from '../../../core/models';
@@ -25,8 +23,6 @@ const swatches = ['#ff6a00', '#0f766e', '#1d4e89', '#b54708', '#344054', '#9a341
     ButtonModule,
     InputTextModule,
     MessageModule,
-    SelectButtonModule,
-    TagModule,
     PhotoComponent,
     FieldComponent,
   ],
@@ -41,6 +37,10 @@ export class DashOrdersComponent {
   filter: 'all' | 'cash' | 'transfer' | 'paystack' | 'owed' = 'all';
   stage: 'all' | 'placed' | 'accepted' | 'preparing' | 'ready' | 'collected' = 'all';
   dateRange: 'day' | 'week' | 'month' | 'all' = 'day';
+  draftFilter: typeof this.filter = 'all';
+  draftStage: typeof this.stage = 'all';
+  draftDate: typeof this.dateRange = 'day';
+  filtersOpen = false;
   selectedId = '';
   payEmail = '';
   busy = false;
@@ -66,6 +66,14 @@ export class DashOrdersComponent {
     { id: 'all' as const, label: 'All time' },
   ];
 
+  get filterSummary() {
+    const date = this.dates.find((row) => row.id === this.dateRange)?.label || 'Today';
+    if (this.dateRange === 'day' && this.filter === 'all' && this.stage === 'all') return 'Showing today';
+    const pay = this.filter === 'all' ? '' : this.filters.find((row) => row.id === this.filter)?.label || '';
+    const stage = this.stage === 'all' ? '' : this.stages.find((row) => row.id === this.stage)?.label || '';
+    return [date, pay, stage].filter(Boolean).join(' · ');
+  }
+
   get visible() {
     const from = this.rangeStart();
     return this.stall.orders.filter((order) => {
@@ -81,6 +89,36 @@ export class DashOrdersComponent {
       if (this.filter === 'paystack') return paidOnline(order.paymentMethod);
       return order.paymentMethod === this.filter;
     });
+  }
+
+  openFilters() {
+    this.draftDate = this.dateRange;
+    this.draftFilter = this.filter;
+    this.draftStage = this.stage;
+    this.filtersOpen = true;
+  }
+
+  closeFilters() {
+    this.filtersOpen = false;
+  }
+
+  clearDraftFilters() {
+    this.draftDate = 'day';
+    this.draftFilter = 'all';
+    this.draftStage = 'all';
+  }
+
+  applyFilters() {
+    this.dateRange = this.draftDate;
+    this.filter = this.draftFilter;
+    this.stage = this.draftStage;
+    this.filtersOpen = false;
+    this.syncSelection();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.filtersOpen) this.closeFilters();
   }
 
   setStage(stage: typeof this.stage) {
@@ -137,13 +175,6 @@ export class DashOrdersComponent {
     let hash = 0;
     for (const char of name || 'Oja') hash = (hash + char.charCodeAt(0) * 17) % 997;
     return swatches[hash % swatches.length];
-  }
-
-  paySeverity(order: Order): 'success' | 'info' | 'warn' | 'secondary' {
-    if (order.paymentMethod === 'cash') return 'success';
-    if (order.paymentMethod === 'transfer' || paidOnline(order.paymentMethod)) return 'info';
-    if (order.status === 'owed') return 'warn';
-    return 'secondary';
   }
 
   payLabel(order: Order) {

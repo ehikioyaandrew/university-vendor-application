@@ -1,42 +1,73 @@
 :host { display: block; }
 
-:host ::ng-deep .head-bar {
-  margin-bottom: 18px;
-  padding: 8px 0 18px;
-  border: 0;
-  background: transparent;
-}
-
-:host ::ng-deep .head-bar .p-toolbar-end {
+.overview-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .title-block .eyebrow {
-  margin: 0 0 4px;
-  color: var(--orange-deep);
-  font-size: 12px;
+  margin: 0 0 6px;
+  color: var(--orange);
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 h1 {
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(30px, 4vw, 42px);
-  letter-spacing: -0.05em;
+  font-size: clamp(28px, 4vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
 }
 
 .lede {
   margin: 6px 0 0;
   color: var(--muted);
+  font-size: 13px;
   font-weight: 600;
 }
 
-.export { display: flex; gap: 8px; flex-wrap: wrap; }
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.range,
+.pays,
+.export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.chip.on {
+  border-color: rgba(255, 92, 20, 0.35);
+  background: var(--orange-soft);
+  color: var(--orange-deep);
+}
 
 .alerts {
   display: grid;
@@ -63,11 +94,11 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  margin-bottom: 16px;
   padding: 12px 14px;
   border-radius: 16px;
   border: 1px solid var(--line);
   background: var(--surface-solid);
-  box-shadow: var(--shadow-soft);
 }
 
 .share-bar span {
@@ -86,16 +117,11 @@ h1 {
   font-weight: 600;
 }
 
-:host ::ng-deep .flash {
-  display: block;
-  margin-bottom: 12px;
-}
-
 .metrics {
   display: grid;
-  grid-template-columns: 1.4fr repeat(3, 1fr);
-  gap: 14px;
-  margin-bottom: 14px;
+  grid-template-columns: 1.35fr repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .metric {
@@ -103,62 +129,60 @@ h1 {
   overflow: hidden;
   padding: 18px;
   border-radius: 22px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
-  animation: rise 0.5s ease both;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--ink);
 }
 
-.metric:nth-child(2) { animation-delay: 0.05s; }
-.metric:nth-child(3) { animation-delay: 0.1s; }
-.metric:nth-child(4) { animation-delay: 0.15s; }
-
 .metric.hero {
-  color: white;
+  color: #fff;
+  border-color: transparent;
   background:
     radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.28), transparent 35%),
     linear-gradient(145deg, #ff8a2a 0%, #ff6a00 48%, #9a3412 100%);
 }
-
-.metric.warn { background: linear-gradient(180deg, #fff7ed, #fff); }
 
 .metric-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 10px;
-  opacity: 0.85;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
+.metric.hero .metric-top { color: rgba(255, 255, 255, 0.9); }
+
 .metric strong {
   display: block;
   font-family: var(--display);
-  font-size: clamp(28px, 3vw, 36px);
+  font-size: clamp(26px, 3vw, 32px);
   letter-spacing: -0.04em;
 }
 
 .metric.hero strong {
-  font-size: clamp(40px, 5vw, 56px);
+  font-size: clamp(36px, 5vw, 42px);
+  line-height: 1;
 }
 
 .metric p {
   margin: 6px 0 0;
   font-size: 13px;
   font-weight: 600;
-  opacity: 0.85;
+  color: var(--muted);
 }
+
+.metric.hero p { color: rgba(255, 255, 255, 0.88); }
 
 .metric .fee-note {
   margin-top: 8px;
   font-size: 12px;
   font-weight: 700;
   line-height: 1.35;
-  color: #1d4e89;
-  opacity: 1;
+  color: var(--ink-2);
 }
 
 .live-pill {
@@ -184,10 +208,6 @@ h1 {
 
 .metric.bump strong { animation: bump 0.45s ease; }
 
-.cash { color: #067647; }
-.transfer { color: #1d4e89; }
-.owing { color: #b54708; }
-
 .hint {
   margin: 0 0 14px;
   color: var(--muted);
@@ -196,7 +216,7 @@ h1 {
 
 .split {
   display: grid;
-  gap: 16px;
+  gap: 14px;
   align-items: start;
 }
 
@@ -204,39 +224,34 @@ h1 {
   .split { grid-template-columns: 1.15fr 0.85fr; }
 }
 
-.stack { display: grid; gap: 14px; }
+.stack { display: grid; gap: 12px; }
 
-:host ::ng-deep .board {
-  border: 0;
-  border-radius: 24px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 18px 40px rgba(18, 20, 26, 0.06);
+.board {
+  padding: 16px 16px 10px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
 }
 
-:host ::ng-deep .board .p-card-body { padding: 0 8px 12px; }
-:host ::ng-deep .board .p-card-content { padding: 0; }
-
-.board-head {
-  padding: 18px 12px 4px;
-}
-
-.board-head h2 {
+.board-head h2,
+.sale-head h2 {
   margin: 0;
   font-family: var(--display);
-  font-size: 22px;
+  font-size: 20px;
   letter-spacing: -0.03em;
 }
 
-.board-head p {
-  margin: 4px 0 0;
+.board-head p,
+.sale-head p {
+  margin: 4px 0 8px;
   color: var(--muted);
+  font-size: 12px;
   font-weight: 600;
 }
 
 .empty {
   margin: 0;
-  padding: 18px 12px 22px;
+  padding: 18px 4px 22px;
   color: var(--muted);
   font-weight: 600;
 }
@@ -244,10 +259,10 @@ h1 {
 .composer {
   display: grid;
   gap: 12px;
-  padding: 22px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 18px 40px rgba(18, 20, 26, 0.06);
+  padding: 18px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
   position: sticky;
   top: 18px;
 }
@@ -259,18 +274,9 @@ h1 {
   margin-bottom: 4px;
 }
 
-.sale-head h2 {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 22px;
-  letter-spacing: -0.03em;
-}
-
 .sale-head p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .sale-head ::ng-deep app-photo {
@@ -281,18 +287,28 @@ h1 {
   overflow: hidden;
 }
 
-.sale-head ::ng-deep app-photo span {
-  font-size: 1.1rem !important;
-}
-
 .preview {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .muted { color: var(--muted); font-weight: 600; }
+
+.composer input[type='file'] {
+  width: 100%;
+  color: var(--ink);
+}
+
+.composer ::ng-deep .p-inputtext,
+.composer ::ng-deep .p-select,
+.composer ::ng-deep .p-inputnumber,
+.composer ::ng-deep .p-inputnumber-input {
+  background: var(--ground);
+  color: var(--ink);
+  border-color: var(--line);
+}
 
 @keyframes bump {
   0% { transform: scale(1); }
@@ -308,13 +324,22 @@ h1 {
 @media (max-width: 1100px) {
   .metrics { grid-template-columns: 1fr 1fr; }
   .metric.hero { grid-column: 1 / -1; }
+  .overview-head { align-items: flex-start; flex-direction: column; }
+  .tools { justify-content: flex-start; }
+}
+
+@media (max-width: 979px) {
+  .composer { order: -1; position: static; }
 }
 
 @media (max-width: 700px) {
-  .metrics { grid-template-columns: 1fr; }
-  .composer { position: static; }
+  .metrics { grid-template-columns: 1fr 1fr; }
+  .metric.hero,
+  .transfer-card { grid-column: 1 / -1; }
+  .owing-card { order: 0; }
+  .share-bar p-button { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .metric, .live, .metric.bump strong { animation: none; }
+  .live, .metric.bump strong { animation: none; }
 }

@@ -1,12 +1,9 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { StallWallet } from '../../../core/models';
@@ -15,17 +12,7 @@ import { StallStore } from '../stall.store';
 
 @Component({
   selector: 'app-dash-wallet',
-  imports: [
-    FormsModule,
-    RouterLink,
-    DecimalPipe,
-    DatePipe,
-    ButtonModule,
-    InputNumberModule,
-    InputTextModule,
-    MessageModule,
-    TagModule,
-  ],
+  imports: [FormsModule, RouterLink, DecimalPipe, DatePipe, ButtonModule, MessageModule],
   templateUrl: './wallet.component.html',
   styleUrl: './wallet.component.scss',
 })
@@ -36,26 +23,25 @@ export class DashWalletComponent {
   private readonly posthog = inject(PosthogService);
 
   wallet: StallWallet | null = null;
-  amount: number | null = null;
-  note = '';
   busy = false;
   error = '';
 
   constructor() {
     this.reload();
+    const off = this.stall.onLive(() => this.reload(true));
+    inject(DestroyRef).onDestroy(() => off());
   }
 
-  reload() {
+  reload(quiet = false) {
     const token = this.stall.token;
     if (!token) return;
-    this.api.stallWallet(token).subscribe({
+    this.api.stallWallet(token, quiet).subscribe({
       next: (response) => {
         this.wallet = response.data;
-        if (this.amount == null && response.data.available > 0) {
-          this.amount = response.data.available;
-        }
       },
-      error: (err) => (this.error = err?.error?.error?.message || 'Could not load wallet.'),
+      error: (err) => {
+        if (!quiet) this.error = err?.error?.error?.message || 'Could not load wallet.';
+      },
     });
   }
 
@@ -81,26 +67,21 @@ export class DashWalletComponent {
     return 'success' as const;
   }
 
-  withdraw() {
+  setReserve(event: Event) {
     const token = this.stall.token;
-    const amount = Math.round(Number(this.amount) || 0);
-    if (!token || !this.wallet) return;
-    if (!this.wallet.bankReady) {
-      this.notify.fail('Add bank details in Settings first.');
-      return;
-    }
+    const keep = (event.target as HTMLInputElement).checked;
+    if (!token) return;
     this.busy = true;
-    this.api.requestWalletWithdraw(token, { amount, note: this.note.trim() || undefined }).subscribe({
+    this.api.setPlanReserve(token, keep).subscribe({
       next: (response) => {
         this.busy = false;
         this.wallet = response.data;
-        this.note = '';
-        this.posthog.capture('payout_requested', { amount });
-        this.notify.ok('Payout requested — Oja will send to your bank and mark it paid.');
+        this.notify.ok(keep ? 'Next plan will stay aside from the held balance.' : 'Plan reserve is off.');
       },
       error: (err) => {
         this.busy = false;
-        this.notify.fail(err?.error?.error?.message || 'Could not request payout.');
+        this.reload(true);
+        this.notify.fail(err?.error?.error?.message || 'Could not update the plan reserve.');
       },
     });
   }
