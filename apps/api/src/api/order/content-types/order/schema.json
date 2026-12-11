@@ -55,6 +55,7 @@
     "squadRef": { "type": "string" },
     "squadCheckoutUrl": { "type": "string" },
     "platformFee": { "type": "integer", "min": 0 },
+    "paystackSplit": { "type": "boolean", "default": false },
     "feePaidBy": {
       "type": "enumeration",
       "enum": ["seller", "buyer"],

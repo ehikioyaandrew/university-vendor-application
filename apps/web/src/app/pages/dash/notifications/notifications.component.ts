@@ -1,9 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
-import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
@@ -12,7 +11,7 @@ import { StallStore } from '../stall.store';
 
 @Component({
   selector: 'app-dash-notifications',
-  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, TagModule, TextareaModule],
+  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, TextareaModule],
   templateUrl: './notifications.component.html',
   styleUrl: './notifications.component.scss',
 })
@@ -27,13 +26,15 @@ export class DashNotificationsComponent {
 
   constructor() {
     this.reload(true);
+    const off = this.stall.onLive(() => this.reload(false, true));
+    inject(DestroyRef).onDestroy(() => off());
   }
 
-  reload(markRead = false) {
+  reload(markRead = false, quiet = false) {
     const token = this.stall.token;
     if (!token) return;
-    this.loading = true;
-    this.api.myNotifications(token).subscribe({
+    if (!quiet) this.loading = true;
+    this.api.myNotifications(token, quiet).subscribe({
       next: (response) => {
         this.rows = response.data ?? [];
         this.loading = false;
@@ -52,7 +53,7 @@ export class DashNotificationsComponent {
       },
       error: (err) => {
         this.loading = false;
-        this.notify.fail(err?.error?.error?.message || 'Could not load notifications.');
+        if (!quiet) this.notify.fail(err?.error?.error?.message || 'Could not load notifications.');
       },
     });
   }

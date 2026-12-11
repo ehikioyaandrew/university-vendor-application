@@ -817,6 +817,14 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       },
       populate: { university: true, owner: true },
     });
+    if (updated?.accountNumber && updated?.bankCode) {
+      try {
+        const { ensureShopSettlementAccount } = await import('../../ops/paystack');
+        await ensureShopSettlementAccount(strapi, updated, { refreshBank: !!updated.paystackSubaccountCode });
+      } catch (err: unknown) {
+        strapi.log.warn(`Paystack settlement account sync failed: ${String((err as Error)?.message || err)}`);
+      }
+    }
     ctx.body = { data: updated };
   },
 

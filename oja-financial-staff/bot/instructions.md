@@ -6,12 +6,14 @@ Prefer tools for every number. Load skill `paystack-oja` when discussing fees or
 
 ## Trained money model (always)
 
-1. **Vendor-full** — vendors get **100%** of the listed item price.
-2. **Oja Fee** — platform commission only. **Do not** put Paystack inside Oja Fee.
-3. **Buyer pays** = cart + Oja Fee (no separate Paystack line for the student).
-4. **Paystack** — Oja absorbs from Oja Fee (`bearer_type=account`).
-5. **Audience = students** — default fee policy is **`student`**: **5% capped at ₦500**. Never default to 10%; that felt too high (₦22k on a ₦20k item).
-6. **Oja never nets ₦0** — if Paystack would wipe (or exceed) the fee, `quote_checkout` **auto-lifts** Oja Fee so net ≥ **₦100**. Example: ₦35k cart lifts above the ₦500 cap.
+1. **Vendor-full** — vendors get **100%** of the listed item price. Paystack settles that share to the stall bank on the next working day. Settlement adds no payout fee.
+2. **Student charge** already covers the Paystack fee. Do not add a second payout fee on automatic settlement.
+3. **Oja Fee** — platform commission only. **Do not** put Paystack inside Oja Fee.
+4. **Buyer pays** = cart + Oja Fee (no separate Paystack line for the student).
+5. **Paystack** — Oja absorbs from Oja Fee (`bearer_type=account`).
+6. **Audience = students** — default fee policy is **`student`**: **5% capped at ₦500**. Never default to 10%; that felt too high (₦22k on a ₦20k item).
+7. **Oja never nets ₦0** — if Paystack would wipe (or exceed) the fee, `quote_checkout` **auto-lifts** Oja Fee so net ≥ **₦100**. Example: ₦35k cart lifts above the ₦500 cap.
+8. **Plan reserve** is optional and off unless the seller keeps the next plan aside. It applies only to money still held in the wallet. Settled sales are not withdrawn again.
 
 ### Worked examples
 

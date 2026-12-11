@@ -11,6 +11,7 @@ import { getOps } from '../../ops/settings';
 import {
   computeBuyerCheckoutFee,
   grossUpForPaystack,
+  ensureShopSettlementAccount,
   initiatePaystackPayment,
   planPaystackBuyerCharge,
   validPaystackSignature,
@@ -69,6 +70,7 @@ async function markOrderGatewayPaid(
         sellerNet,
         orderCode: order.code,
         paymentRef: ref,
+        settledAuto: !!(existing as { paystackSplit?: boolean }).paystackSplit,
       });
     } catch (err) {
       strapi.log.warn(`Wallet credit failed for ${order.documentId}: ${(err as Error)?.message || err}`);
@@ -795,38 +797,90 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
             '',
           );
           const callbackUrl = withPaidCallback(String(body.callbackUrl || '').trim(), primaryId);
-          const subaccountCode =
-            created.length === 1
-              ? (created[0] as any)?.shop?.paystackSubaccountCode || null
-              : null;
+          const splitByCode = new Map<string, { subaccount: string; share: number; orderIds: string[] }>();
+          for (const row of created) {
+            const shop = (row as any)?.shop;
+            let code: string | null = null;
+            try {
+              code = shop ? await ensureShopSettlementAccount(strapi, shop) : null;
+            } catch (err: any) {
+              strapi.log.warn(`Settlement account missing for order ${row.documentId}: ${err?.message || err}`);
+            }
+            const share = Math.max(0, Math.round(Number(row?.amount || 0))) * 100;
+            if (code && share > 0) {
+              const current = splitByCode.get(code) || { subaccount: code, share: 0, orderIds: [] };
+              current.share += share;
+              current.orderIds.push(row.documentId);
+              splitByCode.set(code, current);
+            }
+          }
+          const splitRows = [...splitByCode.values()];
+          const splitOrderIds = new Set(splitRows.flatMap((row) => row.orderIds));
+          const everyOrderSplits = created.every((row) => splitOrderIds.has(row.documentId));
+          const useSingleSubaccount = everyOrderSplits && splitRows.length === 1;
+          const useMultiSplit = splitRows.length > 1 || (splitRows.length === 1 && !useSingleSubaccount);
+          const subaccountCode = useSingleSubaccount ? splitRows[0].subaccount : null;
           // Main keeps Oja fee + Paystack fee from gross; after Paystack takes its cut, Oja nets ojaFeeSum.
           const mainChargeKobo = Math.round((ojaFeeSum + paystackFeeSum) * 100);
+          const splitShareKobo = splitRows.reduce((sum, row) => sum + row.share, 0);
+          const multiSplit =
+            useMultiSplit && splitShareKobo > 0 && splitShareKobo <= Math.round(chargeTotal * 100)
+              ? {
+                  type: 'flat' as const,
+                  bearer_type: 'account' as const,
+                  subaccounts: splitRows.map((row) => ({ subaccount: row.subaccount, share: row.share })),
+                }
+              : null;
 
-          const started = await initiatePaystackPayment(strapi, {
-            email: payEmail,
-            amountNaira: chargeTotal,
-            transactionRef: ref,
-            callbackUrl,
-            subaccountCode,
-            mainChargeKobo: subaccountCode ? mainChargeKobo : null,
-            metadata: {
-              orderIds: created.map((row) => row.documentId),
-              stallCount: created.length,
-              itemTotal: itemTotalSum,
-              ojaFee: ojaFeeSum,
-              paystackFee: paystackFeeSum,
-              feePaidBy: 'buyer',
-              custom_fields: [
-                { display_name: 'Items', variable_name: 'items', value: String(itemTotalSum) },
-                { display_name: 'Oja fee', variable_name: 'oja_fee', value: String(ojaFeeSum) },
-                {
-                  display_name: 'Paystack fee',
-                  variable_name: 'paystack_fee',
-                  value: String(paystackFeeSum),
-                },
-              ],
-            },
-          });
+          let started;
+          let splitApplied = false;
+          try {
+            started = await initiatePaystackPayment(strapi, {
+              email: payEmail,
+              amountNaira: chargeTotal,
+              transactionRef: ref,
+              callbackUrl,
+              subaccountCode,
+              mainChargeKobo: subaccountCode ? mainChargeKobo : null,
+              split: multiSplit,
+              metadata: {
+                orderIds: created.map((row) => row.documentId),
+                stallCount: created.length,
+                itemTotal: itemTotalSum,
+                ojaFee: ojaFeeSum,
+                paystackFee: paystackFeeSum,
+                feePaidBy: 'buyer',
+                custom_fields: [
+                  { display_name: 'Items', variable_name: 'items', value: String(itemTotalSum) },
+                  { display_name: 'Oja fee', variable_name: 'oja_fee', value: String(ojaFeeSum) },
+                  {
+                    display_name: 'Paystack fee',
+                    variable_name: 'paystack_fee',
+                    value: String(paystackFeeSum),
+                  },
+                ],
+              },
+            });
+            splitApplied = !!(subaccountCode || multiSplit);
+          } catch (splitErr: any) {
+            if (!subaccountCode && !multiSplit) throw splitErr;
+            strapi.log.warn(`Paystack split start failed, holding sale on Oja: ${splitErr?.message || splitErr}`);
+            started = await initiatePaystackPayment(strapi, {
+              email: payEmail,
+              amountNaira: chargeTotal,
+              transactionRef: ref,
+              callbackUrl,
+              metadata: {
+                orderIds: created.map((row) => row.documentId),
+                stallCount: created.length,
+                itemTotal: itemTotalSum,
+                ojaFee: ojaFeeSum,
+                paystackFee: paystackFeeSum,
+                feePaidBy: 'buyer',
+              },
+            });
+            splitApplied = false;
+          }
           const checkoutUrl = started.checkoutUrl || '';
 
           for (let i = 0; i < created.length; i += 1) {
@@ -840,6 +894,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
                 platformFee: plan.ojaFee,
                 feePaidBy: 'buyer',
                 paymentMethod: 'paystack',
+                paystackSplit: splitApplied && splitOrderIds.has(plan.documentId),
               },
               populate: orderPopulate,
             });
@@ -1081,24 +1136,52 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       const itemTotal = Number(order.amount || 0);
       // Student pays item + Oja % + Paystack fee (grossed up). Stall nets the item total.
       const plan = planPaystackBuyerCharge(itemTotal, ops);
-      const subaccountCode = (order.shop as any)?.paystackSubaccountCode || null;
-      const started = await initiatePaystackPayment(strapi, {
-        email,
-        amountNaira: plan.chargeNaira,
-        transactionRef: ref,
-        callbackUrl,
-        subaccountCode,
-        mainChargeKobo: subaccountCode ? Math.round((plan.ojaFee + plan.paystackFee) * 100) : null,
-        metadata: {
-          orderId: order.documentId,
-          shopId: order.shop?.documentId,
-          product: order.product?.name,
-          itemTotal,
-          ojaFee: plan.ojaFee,
-          paystackFee: plan.paystackFee,
-          feePaidBy: 'buyer',
-        },
-      });
+      let subaccountCode: string | null = null;
+      try {
+        subaccountCode = order.shop ? await ensureShopSettlementAccount(strapi, order.shop as any) : null;
+      } catch (err: any) {
+        strapi.log.warn(`Settlement account missing for order ${order.documentId}: ${err?.message || err}`);
+      }
+      let started;
+      let splitApplied = !!subaccountCode;
+      try {
+        started = await initiatePaystackPayment(strapi, {
+          email,
+          amountNaira: plan.chargeNaira,
+          transactionRef: ref,
+          callbackUrl,
+          subaccountCode,
+          mainChargeKobo: subaccountCode ? Math.round((plan.ojaFee + plan.paystackFee) * 100) : null,
+          metadata: {
+            orderId: order.documentId,
+            shopId: order.shop?.documentId,
+            product: order.product?.name,
+            itemTotal,
+            ojaFee: plan.ojaFee,
+            paystackFee: plan.paystackFee,
+            feePaidBy: 'buyer',
+          },
+        });
+      } catch (splitErr: any) {
+        if (!subaccountCode) throw splitErr;
+        strapi.log.warn(`Paystack split start failed, holding sale on Oja: ${splitErr?.message || splitErr}`);
+        splitApplied = false;
+        started = await initiatePaystackPayment(strapi, {
+          email,
+          amountNaira: plan.chargeNaira,
+          transactionRef: ref,
+          callbackUrl,
+          metadata: {
+            orderId: order.documentId,
+            shopId: order.shop?.documentId,
+            product: order.product?.name,
+            itemTotal,
+            ojaFee: plan.ojaFee,
+            paystackFee: plan.paystackFee,
+            feePaidBy: 'buyer',
+          },
+        });
+      }
       const checkoutUrl = started.checkoutUrl || '';
       const updated = await strapi.documents('api::order.order').update({
         documentId: order.documentId,
@@ -1106,6 +1189,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           paymentRef: ref,
           paymentCheckoutUrl: checkoutUrl,
           buyerEmail: email,
+          paystackSplit: splitApplied,
           platformFee: plan.ojaFee,
           feePaidBy: 'buyer',
           paymentMethod: 'paystack',

@@ -1,12 +1,11 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
-import { TagModule } from 'primeng/tag';
 import { StallStore } from '../stall.store';
 
 @Component({
   selector: 'app-dash-public',
-  imports: [RouterLink, ButtonModule, TagModule],
+  imports: [RouterLink, ButtonModule],
   templateUrl: './public.component.html',
   styleUrl: './public.component.scss',
 })

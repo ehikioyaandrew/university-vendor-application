@@ -7,7 +7,6 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
-import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { Review, StallPlanOption } from '../../../core/models';
@@ -54,7 +53,6 @@ type PayMethod = 'cash' | 'paystack';
     InputTextModule,
     SelectModule,
     SelectButtonModule,
-    TagModule,
     PhotoComponent,
     FieldComponent,
   ],

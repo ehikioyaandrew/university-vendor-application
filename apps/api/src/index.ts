@@ -73,6 +73,7 @@ const sellerActions = [
   'api::wallet-entry.wallet-entry.mine',
   'api::wallet-entry.wallet-entry.requestWithdraw',
   'api::wallet-entry.wallet-entry.payPlanFromWallet',
+  'api::wallet-entry.wallet-entry.setPlanReserve',
   'api::ai-job.ai-job.draftListing',
   'api::ai-job.ai-job.submitFeedback',
   'api::product.product.create',

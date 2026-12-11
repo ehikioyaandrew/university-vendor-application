@@ -64,19 +64,21 @@ export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
 
-  universities() {
+  universities(quiet = false) {
     return this.http.get<ListResponse<University>>(
       `${this.base}/api/universities?pagination[pageSize]=200&sort=name:asc`,
+      this.publicOpts(quiet),
     );
   }
 
-  categories() {
+  categories(quiet = false) {
     return this.http.get<ListResponse<Category>>(
       `${this.base}/api/categories?populate[image]=true&sort=name:asc`,
+      this.publicOpts(quiet),
     );
   }
 
-  products(opts?: { universityId?: string; categoryId?: string; q?: string }) {
+  products(opts?: { universityId?: string; categoryId?: string; q?: string }, quiet = false) {
     const params = new URLSearchParams();
     params.set('populate[category]', 'true');
     params.set('populate[image]', 'true');
@@ -84,7 +86,10 @@ export class ApiService {
     if (opts?.categoryId) params.set('filters[category][documentId][$eq]', opts.categoryId);
     if (opts?.universityId) params.set('filters[shop][university][documentId][$eq]', opts.universityId);
     if (opts?.q?.trim()) params.set('filters[name][$containsi]', opts.q.trim());
-    return this.http.get<ListResponse<Product>>(`${this.base}/api/products?${params.toString()}`);
+    return this.http.get<ListResponse<Product>>(
+      `${this.base}/api/products?${params.toString()}`,
+      this.publicOpts(quiet),
+    );
   }
 
   product(documentId: string) {
@@ -108,24 +113,33 @@ export class ApiService {
       );
   }
 
-  shops(opts?: { universityId?: string }) {
+  shops(opts?: { universityId?: string }, quiet = false) {
     const params = new URLSearchParams();
     params.set('populate[university]', 'true');
     params.set('populate[cover]', 'true');
     if (opts?.universityId) params.set('filters[university][documentId][$eq]', opts.universityId);
-    return this.http.get<ListResponse<Shop>>(`${this.base}/api/shops?${params.toString()}`);
+    return this.http.get<ListResponse<Shop>>(
+      `${this.base}/api/shops?${params.toString()}`,
+      this.publicOpts(quiet),
+    );
   }
 
   /** Ada-curated landing shelf: up to 4 stalls + student reviews. */
-  homepage() {
-    return this.http.get<{ data: HomepageShelf }>(`${this.base}/api/shops/homepage`);
+  homepage(quiet = false) {
+    return this.http.get<{ data: HomepageShelf }>(
+      `${this.base}/api/shops/homepage`,
+      this.publicOpts(quiet),
+    );
   }
 
-  incomingShops(opts?: { universityId?: string }) {
+  incomingShops(opts?: { universityId?: string }, quiet = false) {
     const params = new URLSearchParams();
     if (opts?.universityId) params.set('universityId', opts.universityId);
     const q = params.toString();
-    return this.http.get<ListResponse<Shop>>(`${this.base}/api/shops/incoming${q ? `?${q}` : ''}`);
+    return this.http.get<ListResponse<Shop>>(
+      `${this.base}/api/shops/incoming${q ? `?${q}` : ''}`,
+      this.publicOpts(quiet),
+    );
   }
 
   shop(documentId: string) {
@@ -418,8 +432,11 @@ export class ApiService {
     return this.http.delete(`${this.base}/api/admin/universities/${id}`, { headers: this.auth(token) });
   }
 
-  homepageSlides() {
-    return this.http.get<ListResponse<HomepageSlide>>(`${this.base}/api/homepage/slides`);
+  homepageSlides(quiet = false) {
+    return this.http.get<ListResponse<HomepageSlide>>(
+      `${this.base}/api/homepage/slides`,
+      this.publicOpts(quiet),
+    );
   }
 
   adminHomepageSlides(token: string) {
@@ -799,15 +816,15 @@ export class ApiService {
     );
   }
 
-  myShop(token: string) {
+  myShop(token: string, quiet = false) {
     return this.http.get<{ data: Shop | null }>(`${this.base}/api/shops/mine`, {
-      headers: this.auth(token),
+      headers: this.auth(token, quiet),
     });
   }
 
-  stallWallet(token: string) {
+  stallWallet(token: string, quiet = false) {
     return this.http.get<{ data: StallWallet }>(`${this.base}/api/shops/mine/wallet`, {
-      headers: this.auth(token),
+      headers: this.auth(token, quiet),
     });
   }
 
@@ -815,6 +832,14 @@ export class ApiService {
     return this.http.post<{ data: StallWallet }>(
       `${this.base}/api/shops/mine/wallet/withdraw`,
       { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  setPlanReserve(token: string, keep: boolean) {
+    return this.http.post<{ data: StallWallet }>(
+      `${this.base}/api/shops/mine/wallet/plan-reserve`,
+      { data: { keep } },
       { headers: this.auth(token) },
     );
   }
@@ -933,10 +958,10 @@ export class ApiService {
     );
   }
 
-  myNotifications(token: string) {
+  myNotifications(token: string, quiet = false) {
     return this.http.get<{ data: AdminNotification[]; meta?: { unread?: number } }>(
       `${this.base}/api/shops/mine/notifications`,
-      { headers: this.auth(token) },
+      { headers: this.auth(token, quiet) },
     );
   }
 
@@ -969,13 +994,13 @@ export class ApiService {
     });
   }
 
-  orders(token: string) {
-    return this.http.get<ListResponse<Order>>(`${this.base}/api/orders`, { headers: this.auth(token) });
+  orders(token: string, quiet = false) {
+    return this.http.get<ListResponse<Order>>(`${this.base}/api/orders`, { headers: this.auth(token, quiet) });
   }
 
-  summary(token: string, range: SalesRange) {
+  summary(token: string, range: SalesRange, quiet = false) {
     return this.http.get<{ data: SalesBook }>(`${this.base}/api/orders/summary?range=${range}`, {
-      headers: this.auth(token),
+      headers: this.auth(token, quiet),
     });
   }
 
@@ -1009,7 +1034,13 @@ export class ApiService {
     );
   }
 
-  private auth(token: string) {
-    return new HttpHeaders({ Authorization: `Bearer ${token}` });
+  private auth(token: string, quiet = false) {
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (quiet) headers['X-Skip-Loading'] = '1';
+    return new HttpHeaders(headers);
+  }
+
+  private publicOpts(quiet = false) {
+    return quiet ? { headers: new HttpHeaders({ 'X-Skip-Loading': '1' }) } : {};
   }
 }

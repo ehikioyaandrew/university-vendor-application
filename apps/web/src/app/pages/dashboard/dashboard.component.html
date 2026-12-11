@@ -74,6 +74,9 @@
       </nav>
 
       <div class="dash-side-foot">
+        <button type="button" class="dash-theme" (click)="theme.toggle()">
+          {{ theme.mode() === 'dark' ? 'Light mode' : 'Dark mode' }}
+        </button>
         <a class="dash-market" routerLink="/market">Browse market</a>
         <div class="dash-seller">
           <p-avatar [label]="initial" shape="circle" styleClass="dash-av" />
@@ -101,17 +104,27 @@
             <small>{{ stall.shop?.name || 'Stall desk' }}</small>
           </span>
         </a>
-        <a
-          class="dash-bell"
-          routerLink="/dashboard/notifications"
-          [class.has-unread]="stall.unreadNotifications > 0"
-          aria-label="Notifications"
-        >
-          N
-          @if (stall.unreadNotifications > 0) {
-            <em></em>
-          }
-        </a>
+        <div class="dash-mobile-actions">
+          <button
+            type="button"
+            class="dash-theme"
+            (click)="theme.toggle()"
+            [attr.aria-label]="theme.mode() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+          >
+            {{ theme.mode() === 'dark' ? 'Light' : 'Dark' }}
+          </button>
+          <a
+            class="dash-bell"
+            routerLink="/dashboard/notifications"
+            [class.has-unread]="stall.unreadNotifications > 0"
+            aria-label="Notifications"
+          >
+            N
+            @if (stall.unreadNotifications > 0) {
+              <em></em>
+            }
+          </a>
+        </div>
       </header>
 
       <div class="dash-rail" #menuRail aria-label="Stall menu">

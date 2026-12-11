@@ -174,9 +174,76 @@ export async function createPaystackSubaccount(
       settlement_bank: input.bankCode,
       account_number: input.accountNumber,
       percentage_charge: Number(input.percentageCharge ?? 0),
+      settlement_schedule: 'auto',
     }),
   });
   return String(json?.data?.subaccount_code || '');
+}
+
+export async function updatePaystackSubaccount(
+  strapi: Core.Strapi,
+  code: string,
+  input: {
+    businessName: string;
+    accountNumber: string;
+    bankCode: string;
+  },
+) {
+  await paystackFetch(strapi, `/subaccount/${encodeURIComponent(code)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      business_name: input.businessName,
+      settlement_bank: input.bankCode,
+      account_number: input.accountNumber,
+      settlement_schedule: 'auto',
+    }),
+  });
+}
+
+type SettlementShop = {
+  documentId: string;
+  name?: string | null;
+  accountName?: string | null;
+  accountNumber?: string | null;
+  bankCode?: string | null;
+  paystackSubaccountCode?: string | null;
+};
+
+/** Create the stall subaccount when bank details exist, so Paystack can settle sales to that bank. */
+export async function ensureShopSettlementAccount(
+  strapi: Core.Strapi,
+  shop: SettlementShop,
+  opts?: { refreshBank?: boolean },
+) {
+  const accountNumber = String(shop.accountNumber || '').trim();
+  const bankCode = String(shop.bankCode || '').trim();
+  if (!shop.documentId || !accountNumber || !bankCode) return shop.paystackSubaccountCode || null;
+
+  const businessName = String(shop.name || shop.accountName || 'Oja stall');
+  if (shop.paystackSubaccountCode) {
+    if (opts?.refreshBank) {
+      await updatePaystackSubaccount(strapi, shop.paystackSubaccountCode, {
+        businessName,
+        accountNumber,
+        bankCode,
+      });
+    }
+    return shop.paystackSubaccountCode;
+  }
+
+  const code = await createPaystackSubaccount(strapi, {
+    businessName,
+    accountNumber,
+    bankCode,
+    percentageCharge: 0,
+  });
+  if (!code) return null;
+  await strapi.documents('api::shop.shop').update({
+    documentId: shop.documentId,
+    data: { paystackSubaccountCode: code },
+  });
+  shop.paystackSubaccountCode = code;
+  return code;
 }
 
 export async function initiatePaystackPayment(
@@ -194,6 +261,12 @@ export async function initiatePaystackPayment(
      * Oja still nets ojaFee and the stall nets itemTotal.
      */
     mainChargeKobo?: number | null;
+    /** Flat multi-stall split. Share is the stall amount in kobo. */
+    split?: {
+      type: 'flat';
+      bearer_type: 'account';
+      subaccounts: { subaccount: string; share: number }[];
+    } | null;
     metadata?: Record<string, unknown>;
   },
 ) {
@@ -207,7 +280,9 @@ export async function initiatePaystackPayment(
     channels: ['card', 'bank', 'ussd', 'bank_transfer'],
   };
   if (input.callbackUrl) body.callback_url = input.callbackUrl;
-  if (input.subaccountCode) {
+  if (input.split?.subaccounts?.length) {
+    body.split = input.split;
+  } else if (input.subaccountCode) {
     body.subaccount = input.subaccountCode;
     body.bearer = 'account';
     if (input.mainChargeKobo != null && input.mainChargeKobo > 0) {

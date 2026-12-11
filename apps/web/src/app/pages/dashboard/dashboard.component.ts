@@ -5,6 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { filter } from 'rxjs/operators';
 import { RealtimeService } from '../../core/realtime.service';
 import { SessionService } from '../../core/session.service';
+import { ThemeService } from '../../core/theme.service';
 import { StallStore } from '../dash/stall.store';
 
 @Component({
@@ -16,6 +17,7 @@ import { StallStore } from '../dash/stall.store';
 })
 export class DashboardComponent implements AfterViewInit {
   readonly stall = inject(StallStore);
+  readonly theme = inject(ThemeService);
   private readonly session = inject(SessionService);
   private readonly realtime = inject(RealtimeService);
   private readonly router = inject(Router);

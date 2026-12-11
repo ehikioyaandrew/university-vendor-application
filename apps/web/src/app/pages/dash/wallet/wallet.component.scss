@@ -4,7 +4,7 @@
 
 .wallet {
   display: grid;
-  gap: 18px;
+  gap: 16px;
 }
 
 .head {
@@ -16,25 +16,28 @@
 }
 
 .eyebrow {
-  margin: 0 0 4px;
-  color: var(--orange-deep);
-  font-size: 12px;
+  margin: 0 0 6px;
+  color: var(--orange);
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 h1 {
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(30px, 4vw, 42px);
-  letter-spacing: -0.05em;
+  font-size: clamp(28px, 4vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
 }
 
 .lede,
 .muted {
   margin: 6px 0 0;
   color: var(--muted);
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -46,16 +49,17 @@ h1 {
 .metrics {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr));
 }
 
 .metric {
   display: grid;
   gap: 6px;
-  padding: 16px;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.06);
+  padding: 16px 18px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--ink);
 }
 
 .metric span {
@@ -80,18 +84,22 @@ h1 {
 }
 
 .metric.hero {
-  background: linear-gradient(145deg, #161822, #12141a);
   color: #fff;
-  box-shadow: none;
+  border-color: transparent;
+  background:
+    radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.28), transparent 35%),
+    linear-gradient(145deg, #ff8a2a 0%, #ff6a00 48%, #9a3412 100%);
+}
+
+.metric.hero span,
+.metric.hero p,
+.metric.hero strong {
+  color: #fff;
 }
 
 .metric.hero span,
 .metric.hero p {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.metric.hero strong {
-  color: #fff;
+  opacity: 0.9;
 }
 
 .metric.reserve strong {
@@ -102,20 +110,28 @@ h1 {
   display: grid;
   gap: 12px;
   padding: 18px;
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(18, 20, 26, 0.06);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
 }
 
 .panel.soft {
   background: var(--orange-soft);
-  box-shadow: none;
+}
+
+.reserve-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
 }
 
 .panel h2 {
   margin: 0;
   font-family: var(--display);
-  font-size: 22px;
+  font-size: 20px;
   letter-spacing: -0.03em;
 }
 
@@ -129,8 +145,9 @@ h1 {
 .form-row label {
   display: grid;
   gap: 6px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
+  color: var(--muted);
 }
 
 .form-row .grow {
@@ -143,14 +160,15 @@ h1 {
   min-width: 140px;
   height: 44px;
   border-radius: 12px;
-  border: 1px solid rgba(18, 20, 26, 0.1);
+  border: 1px solid var(--line);
+  background: var(--ground);
+  color: var(--ink);
   padding: 0 12px;
   font-weight: 700;
 }
 
 .ledger {
   display: grid;
-  gap: 8px;
 }
 
 .row {
@@ -159,11 +177,12 @@ h1 {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 0;
-  border-bottom: 1px solid rgba(18, 20, 26, 0.06);
+  border-top: 1px solid var(--line);
 }
 
-.row:last-child {
-  border-bottom: 0;
+.row:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .row p {
@@ -179,14 +198,47 @@ h1 {
   gap: 10px;
 }
 
+.pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--orange-soft);
+  color: var(--orange-deep);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+
 .aside b {
   font-variant-numeric: tabular-nums;
+  font-weight: 800;
 }
 
 .credit {
   color: #0f766e;
 }
 
+:host-context(html.dark) .credit {
+  color: #5eead4;
+}
+
 .debit {
   color: #b42318;
+}
+
+:host-context(html.dark) .debit {
+  color: #fda29b;
+}
+
+@media (max-width: 1100px) {
+  .metrics { grid-template-columns: 1fr 1fr; }
+  .metric.hero { grid-column: 1 / -1; }
+}
+
+@media (max-width: 700px) {
+  .metrics { grid-template-columns: 1fr 1fr; }
+  .metric.hero,
+  .metric:last-child { grid-column: 1 / -1; }
+  .form-row label,
+  .form-row .grow,
+  .form-row p-button { width: 100%; }
 }

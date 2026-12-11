@@ -373,14 +373,18 @@ export interface WalletEntryRow {
   note?: string | null;
   createdAt?: string;
   orderCode?: string | null;
+  settlement?: 'held' | 'auto' | null;
 }
 
 export interface StallWallet {
   balance: number;
   available: number;
   reservedForPlan: number;
+  keepPlanReserve?: boolean;
+  nextPlanNaira?: number;
   pendingPayouts: number;
   credits: number;
+  settledSales?: number;
   bankReady: boolean;
   bankName?: string | null;
   accountName?: string | null;

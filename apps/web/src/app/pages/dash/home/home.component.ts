@@ -16,7 +16,6 @@ import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { SalesRange, paidOnline } from '../../../core/models';
 import { shopIsOpen } from '../../../core/shop-open';
-import { AvatarComponent } from '../../../shell/avatar/avatar.component';
 import { PhotoComponent } from '../../../shell/photo/photo.component';
 import { FieldComponent } from '../../../ui/field/field.component';
 import { CountdownComponent } from '../../../ui/countdown/countdown.component';
@@ -30,19 +29,15 @@ import { StallStore } from '../stall.store';
     FormsModule,
     RouterLink,
     DecimalPipe,
-    AvatarComponent,
     PhotoComponent,
     FieldComponent,
     CountdownComponent,
     PersonRowComponent,
     ButtonModule,
-    CardModule,
     InputTextModule,
     InputNumberModule,
     SelectModule,
-    SelectButtonModule,
     MessageModule,
-    ToolbarModule,
   ],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',

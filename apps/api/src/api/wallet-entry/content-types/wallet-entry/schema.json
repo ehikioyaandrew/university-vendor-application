@@ -25,6 +25,11 @@
       "required": true,
       "default": "posted"
     },
+    "settlement": {
+      "type": "enumeration",
+      "enum": ["held", "auto"],
+      "default": "held"
+    },
     "ref": { "type": "string" },
     "note": { "type": "text" },
     "shop": {

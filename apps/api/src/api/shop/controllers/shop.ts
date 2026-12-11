@@ -8,6 +8,7 @@ import {
 import { emitShelfPulse, emitSitePulse } from '../../../realtime/socket';
 import {
   createPaystackSubaccount,
+  ensureShopSettlementAccount,
   initiatePaystackPayment,
   verifyPaystackPayment,
 } from '../../ops/paystack';
@@ -189,6 +190,24 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       }).catch((err: unknown) => {
         strapi.log.warn(`Shop media folder sync failed: ${String((err as Error)?.message || err)}`);
       });
+    }
+    const bankChanged =
+      typeof body.bankCode === 'string' ||
+      typeof body.accountNumber === 'string' ||
+      typeof body.bankName === 'string' ||
+      typeof body.accountName === 'string';
+    if (bankChanged && updated?.accountNumber && updated?.bankCode) {
+      try {
+        await ensureShopSettlementAccount(strapi, updated, { refreshBank: !!shop.paystackSubaccountCode });
+        const synced = await strapi.documents('api::shop.shop').findOne({
+          documentId: updated.documentId,
+          populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
+        });
+        ctx.body = { data: synced || updated };
+        return;
+      } catch (err: unknown) {
+        strapi.log.warn(`Paystack settlement account sync failed: ${String((err as Error)?.message || err)}`);
+      }
     }
     ctx.body = { data: updated };
   },
