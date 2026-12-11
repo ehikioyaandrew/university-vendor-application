@@ -43,6 +43,7 @@ export class DashOrdersComponent {
   filtersOpen = false;
   selectedId = '';
   payEmail = '';
+  pickupCode = '';
   busy = false;
   readonly filters = [
     { id: 'all' as const, label: 'All' },
@@ -221,12 +222,35 @@ export class DashOrdersComponent {
   }
 
   collect(order: Order) {
+    const pickupCode = this.pickupCode.trim();
+    if (order.hasPickupCode && pickupCode.replace(/\D/g, '').length < 4) {
+      this.notify.fail('Enter the pickup code the buyer shows.');
+      return;
+    }
     this.save(order, {
       status: 'collected',
       fulfillmentStatus: 'collected',
+      ...(pickupCode ? { pickupCode } : {}),
       ...(order.paymentMethod === 'cash' || order.paymentMethod === 'transfer'
         ? { paymentMethod: order.paymentMethod }
         : {}),
+    });
+  }
+
+  resolveIssue(order: Order) {
+    const token = this.stall.token;
+    if (!token) return;
+    this.busy = true;
+    this.api.resolveOrderIssue(token, order.documentId).subscribe({
+      next: () => {
+        this.busy = false;
+        this.notify.ok('Problem marked resolved.');
+        this.stall.refreshLive();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.notify.fail(err?.error?.error?.message || 'Could not resolve that problem.');
+      },
     });
   }
 
@@ -310,6 +334,7 @@ export class DashOrdersComponent {
       status?: Order['status'];
       fulfillmentStatus?: Order['fulfillmentStatus'];
       paymentMethod?: 'cash' | 'transfer';
+      pickupCode?: string;
     },
   ) {
     const token = this.stall.token;

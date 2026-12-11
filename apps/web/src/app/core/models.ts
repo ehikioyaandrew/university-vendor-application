@@ -27,6 +27,7 @@ export interface Shop {
   accountName?: string | null;
   accountNumber?: string | null;
   paystackSubaccountCode?: string | null;
+  firstTermFree?: boolean;
   cover?: MediaAsset | null;
   university?: University | null;
   products?: Product[];
@@ -317,6 +318,11 @@ export interface Product {
   soldOut: boolean;
   stock?: number | null;
   lowStockAt?: number | null;
+  dailyQuantity?: number | null;
+  dailySold?: number | null;
+  dailySoldOn?: string | null;
+  dailyLeft?: number | null;
+  readyInMinutes?: number | null;
   description?: string | null;
   unit?: string | null;
   details?: ProductDetail[] | null;
@@ -444,6 +450,12 @@ export interface Order {
   items?: OrderItem[] | null;
   shop?: Shop | null;
   address?: Address | null;
+  pickupCode?: string | null;
+  hasPickupCode?: boolean;
+  issueStatus?: 'none' | 'open' | 'resolved' | 'refunded' | null;
+  issueReason?: string | null;
+  issueNote?: string | null;
+  issueReportedAt?: string | null;
 }
 
 /** Payment ref for an order — falls back to the legacy squadRef column on older rows. */

@@ -86,6 +86,23 @@ export class DashWalletComponent {
     });
   }
 
+  releaseHeld() {
+    const token = this.stall.token;
+    if (!token) return;
+    this.busy = true;
+    this.api.releaseHeld(token).subscribe({
+      next: (response) => {
+        this.busy = false;
+        this.wallet = response.data;
+        this.notify.ok('Release sent. Oja will mark it paid after the transfer.');
+      },
+      error: (err) => {
+        this.busy = false;
+        this.notify.fail(err?.error?.error?.message || 'Could not release money waiting on bank.');
+      },
+    });
+  }
+
   payPlan() {
     const token = this.stall.token;
     if (!token) return;

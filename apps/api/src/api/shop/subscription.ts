@@ -57,12 +57,18 @@ export function renewEndsAt(plan: PaidPlan, currentEndsAt?: string | Date | null
 export function shopNeedsSubscriptionPay(shop?: {
   subscriptionPlan?: string | null;
   subscriptionStatus?: string | null;
+  subscriptionEndsAt?: string | Date | null;
 } | null) {
   if (!shop) return false;
   if (shop.subscriptionStatus === 'waived') return false;
   const plan = shop.subscriptionPlan;
   if (plan !== 'semester' && plan !== 'monthly' && plan !== 'yearly') return false;
-  return shop.subscriptionStatus === 'expired' || shop.subscriptionStatus === 'grace';
+  if (shop.subscriptionStatus === 'expired' || shop.subscriptionStatus === 'grace') return true;
+  return !!(
+    shop.subscriptionStatus === 'active' &&
+    shop.subscriptionEndsAt &&
+    new Date(shop.subscriptionEndsAt).getTime() < Date.now()
+  );
 }
 
 export async function activateShopSubscription(
@@ -77,6 +83,7 @@ export async function activateShopSubscription(
       subscriptionPlan: plan,
       subscriptionStatus: 'active',
       subscriptionEndsAt: renewEndsAt(plan, shop.subscriptionEndsAt),
+      firstTermFree: false,
       ...(payRef ? { subscriptionPayRef: payRef } : {}),
     },
     populate: { cover: true, university: true, products: { populate: { image: true, category: true } } },

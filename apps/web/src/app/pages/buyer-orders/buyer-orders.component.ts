@@ -58,6 +58,8 @@ export class BuyerOrdersComponent {
   vendorOptions: VendorOption[] = [{ label: 'All stalls', value: '' }];
   rateStars: Record<string, number> = {};
   rateComment: Record<string, string> = {};
+  issueReason: Record<string, string> = {};
+  issueNote: Record<string, string> = {};
   rated = new Set<string>();
   feedback = '';
   feedbackBusy = false;
@@ -368,6 +370,28 @@ export class BuyerOrdersComponent {
     this.dateFrom = null;
     this.dateTo = null;
     this.vendorId = '';
+  }
+
+  reportIssue(order: Order) {
+    const token = this.session.token();
+    if (!token) return;
+    this.busyId = order.documentId;
+    this.api
+      .reportOrderIssue(token, order.documentId, {
+        reason: this.issueReason[order.documentId] || 'missing',
+        note: this.issueNote[order.documentId] || '',
+      })
+      .subscribe({
+        next: () => {
+          this.busyId = '';
+          this.notify.ok('Problem reported. Oja can review this order.');
+          this.reload();
+        },
+        error: (err) => {
+          this.busyId = '';
+          this.notify.fail(err?.error?.error?.message || 'Could not send that report.');
+        },
+      });
   }
 
   reload(done?: () => void) {

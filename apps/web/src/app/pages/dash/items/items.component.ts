@@ -57,6 +57,8 @@ export class DashItemsComponent {
   lowStockAt: number | null = 3;
   trackStock = false;
   soldOut = false;
+  dailyQuantity: number | null = null;
+  readyInMinutes: number | null = null;
   details: ProductDetail[] = [{ label: '', value: '' }];
   kemiNotes = '';
   busy = false;
@@ -180,6 +182,8 @@ export class DashItemsComponent {
     this.stock = item.stock ?? null;
     this.lowStockAt = item.lowStockAt ?? 3;
     this.soldOut = !!item.soldOut;
+    this.dailyQuantity = item.dailyQuantity ?? null;
+    this.readyInMinutes = item.readyInMinutes ?? null;
     this.details = item.details?.length
       ? item.details.map((row) => ({ label: row.label, value: row.value }))
       : [{ label: '', value: '' }];
@@ -275,6 +279,8 @@ export class DashItemsComponent {
     this.stock = null;
     this.lowStockAt = 3;
     this.soldOut = false;
+    this.dailyQuantity = null;
+    this.readyInMinutes = null;
     this.details = [{ label: '', value: '' }];
     this.kemiNotes = '';
     this.photo = null;
@@ -333,6 +339,14 @@ export class DashItemsComponent {
       details,
       stock,
       lowStockAt: this.trackStock ? Math.max(0, Number(this.lowStockAt) || 0) : null,
+      dailyQuantity:
+        this.dailyQuantity == null || this.dailyQuantity === ('' as unknown)
+          ? null
+          : Math.max(0, Math.round(Number(this.dailyQuantity) || 0)),
+      readyInMinutes:
+        this.readyInMinutes == null || this.readyInMinutes === ('' as unknown)
+          ? null
+          : Math.max(0, Math.round(Number(this.readyInMinutes) || 0)),
       ...(this.editing ? { soldOut } : {}),
     };
 

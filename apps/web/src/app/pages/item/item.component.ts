@@ -150,7 +150,9 @@ export class ItemComponent {
     else push('Availability', 'Open for pickup');
     if (this.stockLeft != null) push('In stock', String(this.stockLeft));
     push('Fulfillment', 'Campus pickup');
-    push('Payment', 'Escrow until you collect');
+    push('Payment', 'Paystack settles after payment');
+    if (item.readyInMinutes) push('Ready in', `${item.readyInMinutes} minutes`);
+    if (item.dailyLeft != null) push('Left today', String(item.dailyLeft));
 
     for (const row of item.details || []) {
       push(row.label, row.value);

@@ -94,7 +94,7 @@
 
 <section class="payouts">
   <h2>Vendor payout requests</h2>
-  <p class="muted">Earlier requests only. New Paystack sales settle to the stall bank automatically. Mark paid after you transfer, or cancel to release the hold.</p>
+  <p class="muted">Earlier requests and releases of money waiting on bank. New Paystack sales settle to the stall bank automatically. Mark paid after you transfer, or cancel to release the hold.</p>
   @if (!payouts.length) {
     <p class="muted">No pending withdraw requests.</p>
   } @else {
@@ -126,6 +126,50 @@
               [loading]="payoutBusy === row.documentId"
               (onClick)="settle(row.documentId, 'cancelled')"
             />
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
+
+<section class="payouts">
+  <h2>Order problems</h2>
+  <p class="muted">Buyer reports stay on one order. Refund returns that payment, or mark the report resolved.</p>
+  @if (!issues.length) {
+    <p class="muted">No open or resolved order problems.</p>
+  } @else {
+    <div class="payout-list">
+      @for (row of issues; track row.documentId) {
+        <article class="payout-row">
+          <div>
+            <strong>{{ row.shop?.name || 'Stall' }} · {{ row.code || row.documentId }} · ₦{{ row.amount | number }}</strong>
+            <p>
+              {{ row.issueStatus }} · {{ row.issueReason || 'problem' }}
+              @if (row.issueNote) {
+                · {{ row.issueNote }}
+              }
+            </p>
+          </div>
+          <div class="actions">
+            @if (row.issueStatus === 'open') {
+              <p-button
+                label="Mark resolved"
+                size="small"
+                severity="secondary"
+                [outlined]="true"
+                [loading]="issueBusy === row.documentId"
+                (onClick)="resolveIssue(row.documentId)"
+              />
+            }
+            @if (row.issueStatus !== 'refunded') {
+              <p-button
+                label="Refund"
+                size="small"
+                [loading]="issueBusy === row.documentId"
+                (onClick)="refundIssue(row.documentId)"
+              />
+            }
           </div>
         </article>
       }

@@ -214,6 +214,32 @@ export async function chargePlanFromWallet(
   });
 }
 
+/** Release money still waiting on bank. Settled sales stay out of this path. */
+export async function requestHeldRelease(strapi: Core.Strapi, shop: ShopRow) {
+  if (!shop.bankName || !shop.accountName || !shop.accountNumber) {
+    throw new Error('Add bank details in Settings before releasing money waiting on bank');
+  }
+  const summary = await walletSummary(strapi, shop);
+  if (summary.pendingPayouts > 0) {
+    throw new Error('A release is already waiting on Oja');
+  }
+  const amount = money(summary.available);
+  if (amount < 1) throw new Error('No money is waiting on bank');
+
+  return strapi.documents('api::wallet-entry.wallet-entry').create({
+    data: {
+      direction: 'debit',
+      reason: 'payout',
+      amount,
+      status: 'pending',
+      settlement: 'held',
+      ref: `release-${Date.now().toString(36)}`,
+      note: `Release of money waiting on bank → ${shop.bankName} · ${shop.accountName} · ${shop.accountNumber}`,
+      shop: shop.documentId,
+    },
+  });
+}
+
 export async function settlePayout(
   strapi: Core.Strapi,
   entryDocumentId: string,

@@ -18,6 +18,7 @@ import { SETUP_MS, opensAtFrom, shopIsOpen } from '../open';
 import {
   activateShopSubscription,
   amountForPlan,
+  endsAtForPlan,
   normalizePaidPlan,
   planPrices,
   shopNeedsSubscriptionPay,
@@ -129,9 +130,11 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
         owner: user.documentId,
         opensAt: opensAtFrom(),
         status: 'pending',
-        // Self-serve stalls pick a paid plan at signup; unpaid until Paystack confirms.
+        // First semester is free. Renewal uses the plan chosen at signup.
         subscriptionPlan: plan,
-        subscriptionStatus: 'expired',
+        subscriptionStatus: 'active',
+        subscriptionEndsAt: endsAtForPlan('semester'),
+        firstTermFree: true,
         ...(body.cover ? { cover: body.cover } : {}),
       },
     });
@@ -146,7 +149,8 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     ctx.body = {
       data: shop,
       meta: {
-        needsSubscriptionPay: true,
+        needsSubscriptionPay: false,
+        firstTermFree: true,
         plan,
         amountNaira: plan === 'yearly' ? prices.yearlyNaira : prices.semesterNaira,
       },
@@ -294,7 +298,21 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       filters: { owner: { id: user.id } },
       populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
     });
-    ctx.body = { data: shops[0] ?? null };
+    let shop = shops[0] ?? null;
+    if (
+      shop &&
+      shop.subscriptionStatus === 'active' &&
+      shop.subscriptionEndsAt &&
+      new Date(shop.subscriptionEndsAt).getTime() < Date.now()
+    ) {
+      const expired = await strapi.documents('api::shop.shop').update({
+        documentId: shop.documentId,
+        data: { subscriptionStatus: 'expired' },
+        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
+      });
+      if (expired) shop = expired;
+    }
+    ctx.body = { data: shop };
   },
 
   async goLive(ctx) {

@@ -50,6 +50,36 @@ export default {
     },
     {
       method: 'POST',
+      path: '/orders/:id/issue',
+      handler: 'order.reportIssue',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
+      path: '/orders/:id/issue/resolve',
+      handler: 'order.resolveIssue',
+      config: { auth: {} },
+    },
+    {
+      method: 'GET',
+      path: '/admin/orders/issues',
+      handler: 'order.adminIssues',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
+      path: '/admin/orders/:id/refund',
+      handler: 'order.adminRefund',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
+      path: '/admin/orders/:id/resolve-issue',
+      handler: 'order.adminResolveIssue',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
       path: '/orders/:id/pay/paystack',
       handler: 'order.payWithPaystack',
       config: { auth: {} },

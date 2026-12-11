@@ -157,6 +157,16 @@ async function paystackFetch(
   return json;
 }
 
+export async function refundPaystackPayment(strapi: Core.Strapi, transactionRef: string, amountKobo?: number) {
+  return paystackFetch(strapi, '/refund', {
+    method: 'POST',
+    body: JSON.stringify({
+      transaction: transactionRef,
+      ...(amountKobo && amountKobo > 0 ? { amount: Math.round(amountKobo) } : {}),
+    }),
+  });
+}
+
 /** Create a stall settlement subaccount. percentage_charge is overridden per payment. */
 export async function createPaystackSubaccount(
   strapi: Core.Strapi,

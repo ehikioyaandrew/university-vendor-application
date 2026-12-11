@@ -227,7 +227,13 @@
                   <p class="pdp-note">{{ stockLeft }} available</p>
                 }
 
-                <p class="pdp-note">Pickup only · Escrow until you collect · Stall keeps this price</p>
+                <p class="pdp-note">Pickup only · Pay with Paystack · Stall keeps this price</p>
+                @if (item.readyInMinutes) {
+                  <p class="pdp-note">Ready in about {{ item.readyInMinutes }} minutes</p>
+                }
+                @if (item.dailyLeft != null) {
+                  <p class="pdp-note">{{ item.dailyLeft }} left today</p>
+                }
 
                 @if (order?.status === 'owed') {
                   <p-button
@@ -248,7 +254,7 @@
 
         <div class="pdp-trust" aria-label="How Oja works">
           <span>Campus pickup<em>Meet at the stall spot</em></span>
-          <span>Escrow hold<em>Pay releases after collect</em></span>
+          <span>Paystack pay<em>Settles after payment</em></span>
           <span>Stall price<em>No marketplace markup</em></span>
         </div>
 

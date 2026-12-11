@@ -3,7 +3,7 @@
   variant="signup"
   badge="New stall"
   headline="Open your shop."
-  lead="Pick a plan, create the account, pay with Paystack. Oja still reviews before students can buy."
+  lead="First semester is free. Pick the plan you will renew on later. Oja still reviews before students can buy."
   image="/hero/street-grill.jpg"
   [showTickets]="false"
   [showSteps]="true"
@@ -14,7 +14,7 @@
     <div class="oja-auth-lead">
       <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">Open your shop.</h1>
       <p class="m-0 font-semibold leading-relaxed text-oja-muted">
-        Pick a stall plan, create your account, then pay with Paystack.
+        First semester is free. Choose the plan that starts after that term.
       </p>
     </div>
 
@@ -91,7 +91,7 @@
       }
       @if (selectedPlan) {
         <p class="m-0.5 mb-0 text-[13px] font-bold text-oja-deep">
-          You pay ₦{{ selectedPlan.amountNaira | number }} after create — Paystack opens next.
+          First semester is free. After that, this plan is ₦{{ selectedPlan.amountNaira | number }}.
         </p>
       }
     </div>
