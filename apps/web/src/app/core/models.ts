@@ -558,12 +558,21 @@ export interface AuthUser {
   username: string;
   email: string;
   phone?: string | null;
+  contactEmail?: string | null;
   displayName?: string | null;
   provider?: string | null;
+  confirmed?: boolean;
   profileComplete?: boolean;
   avatar?: MediaAsset | null;
   university?: Pick<University, 'documentId' | 'name' | 'slug' | 'location' | 'latitude' | 'longitude'> | null;
   role?: { type?: string; name?: string } | string;
+}
+
+export interface BuyerVerifyPending {
+  needsEmailVerification: true;
+  email: string;
+  message?: string;
+  user?: AuthUser;
 }
 
 export interface SocialStatus {

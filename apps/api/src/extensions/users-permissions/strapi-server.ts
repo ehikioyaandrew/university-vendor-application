@@ -1,6 +1,8 @@
 // Plugin factories are untyped in the users-permissions package.
 // @ts-nocheck
 import { sendInstantSms } from '../../api/ops/sms';
+import { deliverTransactionalEmail, readTimedCode, sixDigitCode, storeTimedCode } from '../../api/ops/mail';
+import { sellerResetTemplate, verifyEmailTemplate, welcomeBuyerTemplate } from '../../api/ops/email-templates';
 
 function publicAvatar(avatar) {
   if (!avatar) return null;
@@ -31,6 +33,7 @@ function publicUser(user, university = null) {
     contactEmail: user.contactEmail || null,
     displayName: user.displayName || null,
     provider: user.provider || 'local',
+    confirmed: user.confirmed !== false,
     profileComplete: !!user.profileComplete,
     avatar: publicAvatar(user.avatar),
     university: university
@@ -49,6 +52,11 @@ function publicUser(user, university = null) {
         : user.role
       : undefined,
   };
+}
+
+async function sendBuyerVerifyEmail(strapi, to: string, code: string, name?: string) {
+  const mail = verifyEmailTemplate({ code, name });
+  await deliverTransactionalEmail(strapi, { to, ...mail });
 }
 
 async function loadUniversity(strapi, userId) {
@@ -126,12 +134,8 @@ async function findSellerForReset(strapi, raw: string) {
 }
 
 async function sendSellerResetEmail(strapi, to: string, code: string) {
-  await strapi.plugin('email').service('email').send({
-    to,
-    subject: 'Oja stall reset code',
-    text: `Your Oja stall reset code is ${code}. It expires in 10 minutes. If you did not ask for this, ignore this email.`,
-    html: `<p>Your Oja stall reset code is <strong>${code}</strong>.</p><p>It expires in 10 minutes. If you did not ask for this, ignore this email.</p>`,
-  });
+  const mail = sellerResetTemplate({ code });
+  await deliverTransactionalEmail(strapi, { to, ...mail });
 }
 
 export default (plugin) => {
@@ -165,21 +169,129 @@ export default (plugin) => {
       const role = await strapi.db.query('plugin::users-permissions.role').findOne({ where: { type: 'customer' } });
       if (!role) return ctx.internalServerError('Buyer role is not ready');
 
+      const code = sixDigitCode();
       const user = await strapi.plugin('users-permissions').service('user').add({
         username: `buyer${digits}`,
         email,
         password,
         phone: digits,
         displayName: name,
-        confirmed: true,
+        confirmed: false,
+        confirmationToken: storeTimedCode(code),
         provider: 'local',
         profileComplete: false,
         role: role.id,
       });
-      const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: user.id });
+
+      try {
+        await sendBuyerVerifyEmail(strapi, email, code, name);
+      } catch (error) {
+        strapi.log.warn(`Buyer verify email failed: ${error?.message || error}`);
+        return ctx.badRequest('Account created, but we could not send the verification email. Try resend in a minute.');
+      }
+
+      ctx.body = {
+        needsEmailVerification: true,
+        email,
+        message: 'We sent a 6-digit code to your email. Enter it to finish signup.',
+        user: publicUser({
+          ...user,
+          phone: digits,
+          displayName: name,
+          email,
+          confirmed: false,
+          profileComplete: false,
+          role,
+        }),
+      };
+    };
+
+    auth.buyerVerifyEmail = async (ctx) => {
+      const body = ctx.request.body ?? {};
+      const email = String(body.email ?? '').trim().toLowerCase();
+      const code = String(body.code ?? '').replace(/\D/g, '');
+      if (!isRealEmail(email) || code.length !== 6) {
+        return ctx.badRequest('Email and a 6-digit code are required');
+      }
+
+      const row = await strapi.db.query('plugin::users-permissions.user').findOne({
+        where: { email },
+        populate: ['role', 'university', 'avatar'],
+      });
+      if (!row) return ctx.badRequest('That email has no student account');
+      const roleType = row.role?.type;
+      if (roleType && roleType !== 'customer') {
+        return ctx.badRequest('That account is not a student desk. Use the seller door.');
+      }
+      if (row.confirmed) {
+        const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: row.id });
+        ctx.body = { jwt, user: publicUser(row, row.university), alreadyVerified: true };
+        return;
+      }
+
+      const stored = readTimedCode(row.confirmationToken);
+      if (!stored || stored.expired) {
+        return ctx.badRequest('That code expired. Request a new one.');
+      }
+      if (stored.code !== code) {
+        return ctx.badRequest('That code did not match. Try again.');
+      }
+
+      await strapi.db.query('plugin::users-permissions.user').update({
+        where: { id: row.id },
+        data: { confirmed: true, confirmationToken: null },
+      });
+      const refreshed = await loadUniversity(strapi, row.id);
+      try {
+        await deliverTransactionalEmail(strapi, {
+          to: email,
+          ...welcomeBuyerTemplate({ name: refreshed?.displayName || row.displayName }),
+        });
+      } catch (error) {
+        strapi.log.warn(`Welcome email skip: ${error?.message || error}`);
+      }
+      const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: row.id });
       ctx.body = {
         jwt,
-        user: publicUser({ ...user, phone: digits, displayName: name, email, profileComplete: false, role }),
+        user: publicUser({ ...refreshed, confirmed: true }, refreshed?.university),
+      };
+    };
+
+    auth.buyerResendVerifyEmail = async (ctx) => {
+      const body = ctx.request.body ?? {};
+      const email = String(body.email ?? '').trim().toLowerCase();
+      if (!isRealEmail(email)) return ctx.badRequest('A real email address is required');
+
+      const row = await strapi.db.query('plugin::users-permissions.user').findOne({
+        where: { email },
+        populate: ['role'],
+      });
+      // Avoid account enumeration.
+      if (!row || row.role?.type !== 'customer') {
+        ctx.body = { data: { ok: true, message: 'If that account needs verification, a new code was sent.' } };
+        return;
+      }
+      if (row.confirmed) {
+        ctx.body = { data: { ok: true, message: 'That email is already verified. You can log in.' } };
+        return;
+      }
+
+      const code = sixDigitCode();
+      await strapi.db.query('plugin::users-permissions.user').update({
+        where: { id: row.id },
+        data: { confirmationToken: storeTimedCode(code) },
+      });
+      try {
+        await sendBuyerVerifyEmail(strapi, email, code, row.displayName);
+      } catch (error) {
+        strapi.log.warn(`Buyer resend verify failed: ${error?.message || error}`);
+        return ctx.badRequest('Could not send the verification email. Try again shortly.');
+      }
+      ctx.body = {
+        data: {
+          ok: true,
+          message: 'A new verification code was sent.',
+        },
       };
     };
 
@@ -230,6 +342,20 @@ export default (plugin) => {
       const roleType = row.role?.type;
       if (roleType && roleType !== 'customer') {
         return ctx.badRequest('That account is not a student desk. Use the seller door.');
+      }
+
+      if (row.confirmed === false && isRealEmail(row.email)) {
+        ctx.status = 403;
+        ctx.body = {
+          error: {
+            status: 403,
+            name: 'ForbiddenError',
+            message: 'Verify your email before signing in.',
+          },
+          needsEmailVerification: true,
+          email: row.email,
+        };
+        return;
       }
 
       const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: row.id });
@@ -517,10 +643,19 @@ export default (plugin) => {
       const isSellerEmail = String(row.email || '').endsWith('@sellers.oja.local');
       const roleType = row.role?.type;
       // Social students usually land as "authenticated"; promote them to customer.
+      // Provider already verified the email — mark confirmed so OTP gate does not block them.
+      const socialPatch: Record<string, unknown> = {};
       if (customer && !isSellerEmail && roleType !== 'oja_admin' && roleType !== 'customer') {
+        socialPatch.role = customer.id;
+      }
+      if (!isSellerEmail && row.confirmed === false) {
+        socialPatch.confirmed = true;
+        socialPatch.confirmationToken = null;
+      }
+      if (Object.keys(socialPatch).length) {
         await strapi.db.query('plugin::users-permissions.user').update({
           where: { id: row.id },
-          data: { role: customer.id },
+          data: socialPatch,
         });
       }
 
@@ -555,6 +690,18 @@ export default (plugin) => {
       method: 'POST',
       path: '/auth/buyer/login',
       handler: 'auth.buyerLogin',
+      config: { prefix: '', auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/auth/buyer/verify-email',
+      handler: 'auth.buyerVerifyEmail',
+      config: { prefix: '', auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/auth/buyer/resend-verify-email',
+      handler: 'auth.buyerResendVerifyEmail',
       config: { prefix: '', auth: false },
     },
     {

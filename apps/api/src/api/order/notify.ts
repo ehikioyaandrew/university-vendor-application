@@ -3,7 +3,14 @@ import { logAiJob } from '../../ai/auto';
 import { emitAdminPulse, emitToShop } from '../../realtime/socket';
 import { getOps } from '../ops/settings';
 import { sendWhatsAppTemplate, whatsappConfigured } from '../ops/whatsapp';
-import { brevoConfigured, sendBrevoEmail, sendBrevoSms } from '../ops/brevo';
+import { brevoConfigured, sendBrevoSms } from '../ops/brevo';
+import { deliverTransactionalEmail } from '../ops/mail';
+import {
+  orderPaidBuyerTemplate,
+  orderPaidStallTemplate,
+  orderStatusBuyerTemplate,
+  problemReportedStallTemplate,
+} from '../ops/email-templates';
 
 export async function notifyShop(
   strapi: Core.Strapi,
@@ -68,26 +75,6 @@ function realEmail(value: unknown) {
   return email;
 }
 
-async function deliverEmail(
-  strapi: Core.Strapi,
-  input: { to: string; subject: string; text: string },
-) {
-  if (!input.to) return;
-  if (brevoConfigured()) {
-    try {
-      if (await sendBrevoEmail(input)) return;
-      strapi.log.warn('Brevo email skipped: set BREVO_FROM_EMAIL to a verified sender');
-    } catch (err) {
-      strapi.log.warn(`Brevo email skip: ${(err as Error)?.message || err}`);
-    }
-  }
-  if (!String(process.env.SMTP_HOST || '').trim()) {
-    strapi.log.info('Email skipped: BREVO_API_KEY and SMTP_HOST are not set');
-    return;
-  }
-  await strapi.plugin('email').service('email').send(input);
-}
-
 async function loadOrderContacts(strapi: Core.Strapi, orderDocumentId?: string) {
   if (!orderDocumentId) return null;
   return (await strapi.documents('api::order.order').findOne({
@@ -125,24 +112,12 @@ async function maybeEmailPaidOrder(
   const pickup = String(order?.pickupCode || '').trim();
   const code = String(input.orderCode || '').trim();
   if (sellerTo) {
-    await deliverEmail(strapi, {
-      to: sellerTo,
-      subject: `Paid order ${code || ''}`.trim(),
-      text: `${input.title}\n${input.body}\nOpen Oja to prepare it.`,
-    });
+    const mail = orderPaidStallTemplate({ title: input.title, body: input.body, orderCode: code });
+    await deliverTransactionalEmail(strapi, { to: sellerTo, ...mail });
   }
   if (buyerTo) {
-    await deliverEmail(strapi, {
-      to: buyerTo,
-      subject: `Your Oja order ${code || ''} is paid`.trim(),
-      text: [
-        input.body,
-        pickup ? `Show this pickup code at the stall: ${pickup}` : '',
-        'Keep the code until the stall hands the order over.',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    });
+    const mail = orderPaidBuyerTemplate({ body: input.body, orderCode: code, pickupCode: pickup });
+    await deliverTransactionalEmail(strapi, { to: buyerTo, ...mail });
   }
 }
 
@@ -199,11 +174,8 @@ async function notifySellerProblem(
   const order = await loadOrderContacts(strapi, input.orderDocumentId);
   const code = String(order?.code || '').trim();
   if (sellerTo) {
-    await deliverEmail(strapi, {
-      to: sellerTo,
-      subject: `Problem reported${code ? ` on ${code}` : ''}`,
-      text: `${input.body}\nOpen Oja orders to review it.`,
-    });
+    const mail = problemReportedStallTemplate({ body: input.body, orderCode: code });
+    await deliverTransactionalEmail(strapi, { to: sellerTo, ...mail });
   }
   if (owner?.phone) {
     await sendBrevoSms({
@@ -236,16 +208,14 @@ export async function notifyOrderProgress(
   const pickup = String(order.pickupCode || '').trim();
   const buyerTo =
     realEmail(order.buyerEmail) || realEmail(order.customer?.contactEmail) || realEmail(order.customer?.email);
-  const lines = [
-    `Your Oja order ${code || ''} ${copy}.`.replace(/\s+/g, ' ').trim(),
-    input.status === 'ready' && pickup ? `Show this pickup code at the stall: ${pickup}` : '',
-  ].filter(Boolean);
   if (buyerTo) {
-    await deliverEmail(strapi, {
-      to: buyerTo,
-      subject: `Oja order ${code || ''} ${input.status}`.trim(),
-      text: lines.join('\n'),
-    }).catch((err) => {
+    const mail = orderStatusBuyerTemplate({
+      status: input.status,
+      copy,
+      orderCode: code,
+      pickupCode: pickup,
+    });
+    await deliverTransactionalEmail(strapi, { to: buyerTo, ...mail }).catch((err) => {
       strapi.log.warn(`Order status email skip: ${(err as Error)?.message || err}`);
     });
   }

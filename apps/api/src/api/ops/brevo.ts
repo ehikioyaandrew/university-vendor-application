@@ -57,15 +57,21 @@ async function brevoPost(path: string, body: Record<string, unknown>) {
   }
 }
 
-export async function sendBrevoEmail(input: { to: string; subject: string; text: string }) {
+export async function sendBrevoEmail(input: {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+}) {
   const sender = brevoSender();
   if (!brevoConfigured() || !sender || !input.to) return false;
-  const html = `<p>${escapeHtml(input.text).replace(/\n/g, '<br>')}</p>`;
+  const html = input.html || `<p>${escapeHtml(input.text).replace(/\n/g, '<br>')}</p>`;
   await brevoPost('/smtp/email', {
     sender,
     to: [{ email: input.to }],
     subject: input.subject,
     htmlContent: html,
+    textContent: input.text,
     replyTo: {
       email: String(process.env.BREVO_REPLY_TO || process.env.SMTP_REPLY_TO || sender.email).trim() || sender.email,
       name: sender.name,

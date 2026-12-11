@@ -37,22 +37,27 @@ export class BuyerLoginComponent {
   private readonly notify = inject(NotifyService);
   private readonly posthog = inject(PosthogService);
 
-  mode: 'login' | 'register' = 'login';
+  mode: 'login' | 'register' | 'verify' = 'login';
   name = '';
   email = '';
   phone = '';
   password = '';
+  verifyCode = '';
+  verifyHint = '';
   error = '';
   busy = false;
   socialBusy = false;
   providers: SocialStatus = { google: false, facebook: false, connectBase: '/api/connect' };
 
   constructor() {
-    if (this.route.snapshot.queryParamMap.get('register') === '1') {
+    const verifyEmail = this.route.snapshot.queryParamMap.get('verify');
+    if (verifyEmail) {
+      this.openVerify(verifyEmail, `Enter the code we sent to ${verifyEmail}.`);
+    } else if (this.route.snapshot.queryParamMap.get('register') === '1') {
       this.mode = 'register';
     }
     if (this.session.token() && this.session.isBuyer()) {
-      void this.router.navigateByUrl(this.session.needsProfile() ? '/onboarding' : this.nextUrl());
+      void this.router.navigateByUrl(this.afterAuthUrl());
       return;
     }
     this.api.socialStatus().subscribe({
@@ -66,9 +71,18 @@ export class BuyerLoginComponent {
     return raw.startsWith('/') ? raw : '/account';
   }
 
+  private afterAuthUrl() {
+    if (this.session.needsProfile()) {
+      return `/onboarding?next=${encodeURIComponent(this.nextUrl())}`;
+    }
+    return this.nextUrl();
+  }
+
   toggleMode() {
     this.mode = this.mode === 'login' ? 'register' : 'login';
     this.error = '';
+    this.verifyCode = '';
+    this.verifyHint = '';
     if (this.mode === 'register') {
       this.name = '';
       this.email = '';
@@ -90,7 +104,21 @@ export class BuyerLoginComponent {
     window.location.href = this.api.socialConnectUrl(provider, this.nextUrl());
   }
 
+  private openVerify(email: string, message?: string) {
+    this.mode = 'verify';
+    this.email = email;
+    this.verifyCode = '';
+    this.verifyHint = message || `We sent a 6-digit code to ${email}.`;
+    this.error = '';
+    this.busy = false;
+  }
+
   submit() {
+    if (this.mode === 'verify') {
+      this.submitVerify();
+      return;
+    }
+
     const phone = this.phone.trim();
     const password = this.password;
     if (!phone || !password) {
@@ -116,7 +144,13 @@ export class BuyerLoginComponent {
       }
       this.api.registerBuyer({ phone, password, name, email }).subscribe({
         next: (auth) => {
-          this.finish(auth.jwt, auth.user);
+          if ('needsEmailVerification' in auth && auth.needsEmailVerification) {
+            this.openVerify(auth.email, auth.message);
+            this.notify.ok('Check your email for a verification code.');
+            this.posthog.capture('buyer_verify_email_sent', { source: 'buyer_login_page' });
+            return;
+          }
+          this.finish((auth as { jwt: string; user: AuthUser }).jwt, (auth as { jwt: string; user: AuthUser }).user);
           this.posthog.capture('buyer_signed_up', { source: 'buyer_login_page' });
         },
         error: (err) => {
@@ -140,9 +174,61 @@ export class BuyerLoginComponent {
       },
       error: (err) => {
         this.busy = false;
-        this.error = err?.error?.error?.message || 'That phone/email and password did not match a student account.';
+        const body = err?.error;
+        if (body?.needsEmailVerification && body?.email) {
+          this.openVerify(body.email, 'Verify your email before signing in.');
+          this.resendCode(false);
+          return;
+        }
+        this.error = body?.error?.message || 'That phone/email and password did not match a student account.';
       },
     });
+  }
+
+  submitVerify() {
+    const email = this.email.trim().toLowerCase();
+    const code = String(this.verifyCode || '').replace(/\D/g, '');
+    if (!email || code.length !== 6) {
+      this.error = 'Enter the 6-digit code from your email.';
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    this.api.verifyBuyerEmail({ email, code }).subscribe({
+      next: (auth) => {
+        this.finish(auth.jwt, auth.user);
+        this.posthog.capture('buyer_email_verified', { source: 'buyer_login_page' });
+      },
+      error: (err) => {
+        this.busy = false;
+        this.error = err?.error?.error?.message || 'That code did not work. Try again or resend.';
+      },
+    });
+  }
+
+  resendCode(notify = true) {
+    const email = this.email.trim().toLowerCase();
+    if (!email) return;
+    this.busy = true;
+    this.error = '';
+    this.api.resendBuyerVerifyEmail(email).subscribe({
+      next: (response) => {
+        this.busy = false;
+        this.verifyHint = response.data?.message || `We sent a new code to ${email}.`;
+        if (notify) this.notify.ok(this.verifyHint);
+      },
+      error: (err) => {
+        this.busy = false;
+        this.error = err?.error?.error?.message || 'Could not resend the code. Try again shortly.';
+      },
+    });
+  }
+
+  backFromVerify() {
+    this.mode = 'login';
+    this.verifyCode = '';
+    this.verifyHint = '';
+    this.error = '';
   }
 
   private finish(jwt: string, user: AuthUser) {
@@ -151,21 +237,21 @@ export class BuyerLoginComponent {
       next: (response) => {
         this.session.save(jwt, response.data);
         this.busy = false;
-        this.notify.ok(this.mode === 'register' ? 'Welcome — finish your campus profile.' : 'Signed in.');
-        void this.router.navigateByUrl(
-          this.session.needsProfile()
-            ? `/onboarding?next=${encodeURIComponent(this.nextUrl())}`
-            : this.nextUrl(),
+        this.notify.ok(
+          this.mode === 'verify' || this.mode === 'register'
+            ? 'Email confirmed — finish your campus profile.'
+            : 'Signed in.',
         );
+        void this.router.navigateByUrl(this.afterAuthUrl());
       },
       error: () => {
         this.busy = false;
-        this.notify.ok(this.mode === 'register' ? 'Welcome — finish your campus profile.' : 'Signed in.');
-        void this.router.navigateByUrl(
-          this.session.needsProfile()
-            ? `/onboarding?next=${encodeURIComponent(this.nextUrl())}`
-            : this.nextUrl(),
+        this.notify.ok(
+          this.mode === 'verify' || this.mode === 'register'
+            ? 'Email confirmed — finish your campus profile.'
+            : 'Signed in.',
         );
+        void this.router.navigateByUrl(this.afterAuthUrl());
       },
     });
   }
