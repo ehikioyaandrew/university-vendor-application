@@ -5,15 +5,17 @@
     </p>
 
     @if (!done) {
-      <div class="grid gap-1.5">
-        <h1 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tighter">Request your campus.</h1>
-        <p class="m-0 font-semibold text-oja-muted">
+      <div class="grid gap-3">
+        <h1 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tighter leading-[1.12]">
+          Request your campus.
+        </h1>
+        <p class="m-0 font-semibold leading-relaxed text-oja-muted">
           Oja opens school by school. One campus at a time — tell us where you study and we’ll email you when stalls go
           live there.
         </p>
       </div>
 
-      <section class="grid gap-3">
+      <section class="grid gap-4">
         <app-field label="School name">
           <input
             class="h-11 w-full rounded-xl border border-oja-ink/10 px-3 text-base font-semibold outline-none"
@@ -96,23 +98,25 @@
         </div>
       </section>
     } @else {
-      <div class="grid gap-3">
+      <div class="grid gap-4">
         <p
           class="m-0 w-fit rounded-full bg-[color:var(--ok-soft,#e8f6ee)] px-3 py-1.5 text-[12px] font-extrabold uppercase tracking-wider text-[color:var(--ok,#1b7a4a)]"
         >
           On the list
         </p>
-        <h1 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tighter">You’re on the waitlist.</h1>
-        <p class="m-0 font-semibold text-oja-muted">
+        <h1 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tighter leading-[1.12]">
+          You’re on the waitlist.
+        </h1>
+        <p class="m-0 font-semibold leading-relaxed text-oja-muted">
           We’ll email <strong class="text-oja-ink">{{ email }}</strong> when
           <strong class="text-oja-ink">{{ schoolName }}</strong> opens on Oja. Until then you shop one campus at a time —
           no browsing other schools.
         </p>
-        <div class="rounded-2xl border border-oja-ink/8 bg-[#f7f6f3] px-4 py-4">
+        <div class="rounded-2xl border border-oja-ink/8 bg-[#f7f6f3] px-4 py-5">
           <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">Requested</p>
-          <p class="mb-0 mt-1 text-[17px] font-extrabold tracking-tight text-oja-ink">{{ schoolName }}</p>
+          <p class="mb-0 mt-2 text-[17px] font-extrabold tracking-tight text-oja-ink">{{ schoolName }}</p>
           @if (cityOrState.trim()) {
-            <p class="mb-0 mt-1 text-sm font-bold text-oja-muted">{{ cityOrState }}</p>
+            <p class="mb-0 mt-2 text-sm font-bold leading-snug text-oja-muted">{{ cityOrState }}</p>
           }
         </div>
         <div class="oja-auth-actions">

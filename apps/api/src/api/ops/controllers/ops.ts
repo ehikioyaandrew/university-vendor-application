@@ -804,6 +804,68 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     ctx.body = { data: { ok: true } };
   },
 
+  /** Free OpenStreetMap Nominatim lookup — fill location + lat/lng from school name. */
+  async geocodeCampus(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const q = String(ctx.query?.q ?? ctx.request.body?.q ?? '').trim();
+    if (q.length < 3) return ctx.badRequest('School name is required to look up a place');
+
+    const url = new URL('https://nominatim.openstreetmap.org/search');
+    url.searchParams.set('q', `${q}, Nigeria`);
+    url.searchParams.set('format', 'json');
+    url.searchParams.set('addressdetails', '1');
+    url.searchParams.set('limit', '1');
+
+    let payload: Array<{
+      lat?: string;
+      lon?: string;
+      display_name?: string;
+      address?: Record<string, string>;
+    }> = [];
+    try {
+      const response = await fetch(url.toString(), {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'OjaCampusOps/1.0 (campus marketplace; pavlab)',
+        },
+      });
+      if (!response.ok) {
+        return ctx.badRequest('Location lookup failed — try again in a moment');
+      }
+      payload = (await response.json()) as typeof payload;
+    } catch (err) {
+      strapi.log.warn(`Nominatim geocode failed: ${String((err as Error)?.message || err)}`);
+      return ctx.badRequest('Location lookup failed — check the school name or try again');
+    }
+
+    const hit = payload[0];
+    if (!hit?.lat || !hit?.lon) {
+      return ctx.badRequest('No place found for that school name — type location manually');
+    }
+
+    const address = hit.address || {};
+    const location =
+      [address.city, address.town, address.village, address.county, address.state]
+        .filter(Boolean)
+        .filter((part, i, all) => all.indexOf(part) === i)
+        .slice(0, 3)
+        .join(', ') ||
+      String(hit.display_name || '')
+        .split(',')
+        .slice(0, 3)
+        .map((part) => part.trim())
+        .join(', ');
+
+    ctx.body = {
+      data: {
+        location,
+        latitude: Number(hit.lat),
+        longitude: Number(hit.lon),
+        label: hit.display_name || location,
+      },
+    };
+  },
+
   async campusRequests(ctx) {
     if (!(await requireOjaAdmin(strapi, ctx))) return;
     const rows = await strapi.documents('api::campus-request.campus-request').findMany({

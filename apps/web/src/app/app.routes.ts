@@ -26,6 +26,7 @@ import { AdminHomeComponent } from './pages/admin/home/admin-home.component';
 import { AdminNotificationsComponent } from './pages/admin/notifications/admin-notifications.component';
 import { AdminSettingsComponent } from './pages/admin/settings/admin-settings.component';
 import { AdminCatalogComponent } from './pages/admin/catalog/admin-catalog.component';
+import { AdminWaitlistComponent } from './pages/admin/waitlist/admin-waitlist.component';
 import { AdminHomepageComponent } from './pages/admin/homepage/admin-homepage.component';
 import { AdminMessagesComponent } from './pages/admin/messages/admin-messages.component';
 import { AdminFeesComponent } from './pages/admin/fees/admin-fees.component';
@@ -67,6 +68,7 @@ export const routes: Routes = [
       { path: 'peek/:id', component: AdminPeekComponent },
       { path: 'settings', component: AdminSettingsComponent },
       { path: 'catalog', component: AdminCatalogComponent },
+      { path: 'waitlist', component: AdminWaitlistComponent },
       { path: 'homepage', component: AdminHomepageComponent },
       { path: 'ai', component: AdminAiComponent },
     ],
