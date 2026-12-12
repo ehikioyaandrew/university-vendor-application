@@ -67,7 +67,7 @@ export class ApiService {
 
   universities(quiet = false) {
     return this.http.get<ListResponse<University>>(
-      `${this.base}/api/universities?pagination[pageSize]=200&sort=name:asc`,
+      `${this.base}/api/universities?pagination[pageSize]=200&sort=name:asc&populate[cover]=true`,
       this.publicOpts(quiet),
     );
   }
@@ -628,7 +628,13 @@ export class ApiService {
     );
   }
 
-  registerBuyer(input: { phone: string; password: string; name: string; email: string }) {
+  registerBuyer(input: {
+    phone: string;
+    password: string;
+    name: string;
+    email: string;
+    university?: string;
+  }) {
     return this.http.post<AuthResponse | BuyerVerifyPending>(`${this.base}/api/auth/buyer/register`, input);
   }
 

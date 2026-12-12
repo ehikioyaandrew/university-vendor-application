@@ -142,7 +142,8 @@ export class BuyerLoginComponent {
         this.error = 'Add a real email address.';
         return;
       }
-      this.api.registerBuyer({ phone, password, name, email }).subscribe({
+      const campus = this.session.campusId() || undefined;
+      this.api.registerBuyer({ phone, password, name, email, university: campus }).subscribe({
         next: (auth) => {
           if ('needsEmailVerification' in auth && auth.needsEmailVerification) {
             this.openVerify(auth.email, auth.message);

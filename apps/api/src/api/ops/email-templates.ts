@@ -10,8 +10,28 @@ function webBase() {
   return String(process.env.WEB_URL || 'https://staging.ojaoncampus.com').replace(/\/$/, '');
 }
 
+/** Absolute URL for Strapi/CDN media — empty when missing (email clients need https). */
+export function absoluteMediaUrl(file?: { url?: string | null } | string | null) {
+  const raw = typeof file === 'string' ? file : String(file?.url || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const base = String(process.env.AWS_CDN_URL || process.env.PUBLIC_URL || '').replace(/\/$/, '');
+  if (!base) return '';
+  return raw.startsWith('/') ? `${base}${raw}` : `${base}/${raw}`;
+}
+
+function heroRow(heroImageUrl?: string) {
+  const src = escapeHtml(String(heroImageUrl || '').trim());
+  if (!src) return '';
+  return `<tr>
+            <td style="padding:0;line-height:0;font-size:0;">
+              <img src="${src}" width="560" alt="" style="display:block;width:100%;max-width:560px;height:auto;border:0;" />
+            </td>
+          </tr>`;
+}
+
 /** Shared Oja layout — table HTML for inbox clients. */
-export function ojaEmailShell(input: { title: string; preheader?: string; bodyHtml: string }) {
+export function ojaEmailShell(input: { title: string; preheader?: string; bodyHtml: string; heroImageUrl?: string }) {
   const title = escapeHtml(input.title);
   const preheader = escapeHtml(input.preheader || '');
   const year = new Date().getFullYear();
@@ -34,6 +54,7 @@ export function ojaEmailShell(input: { title: string; preheader?: string; bodyHt
               <h1 style="margin:8px 0 0;font-size:26px;line-height:1.2;font-weight:700;color:#ffffff;">${title}</h1>
             </td>
           </tr>
+          ${heroRow(input.heroImageUrl)}
           <tr>
             <td style="padding:24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#2b2118;">
               ${input.bodyHtml}
@@ -42,7 +63,7 @@ export function ojaEmailShell(input: { title: string; preheader?: string; bodyHt
           <tr>
             <td style="padding:0 24px 22px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#8a7a6b;">
               Campus market mail from Oja · <a href="${escapeHtml(webBase())}" style="color:#e85d04;text-decoration:none;">ojaoncampus.com</a><br />
-              © ${year} OJA AI TECH SOLUTIONS LTD
+              © ${year} PAVLAB TECHNOLOGIES LTD
             </td>
           </tr>
         </table>
@@ -53,7 +74,7 @@ export function ojaEmailShell(input: { title: string; preheader?: string; bodyHt
 </html>`;
 }
 
-export function verifyEmailTemplate(input: { name?: string; code: string }) {
+export function verifyEmailTemplate(input: { name?: string; code: string; heroImageUrl?: string }) {
   const name = escapeHtml(input.name || 'there');
   const code = escapeHtml(input.code);
   const subject = 'Your Oja verification code';
@@ -61,6 +82,7 @@ export function verifyEmailTemplate(input: { name?: string; code: string }) {
   const html = ojaEmailShell({
     title: 'Confirm your email',
     preheader: `Code ${input.code} — expires in 10 minutes`,
+    heroImageUrl: input.heroImageUrl,
     bodyHtml: `
       <p style="margin:0 0 14px;">Hi ${name},</p>
       <p style="margin:0 0 18px;">Enter this code on Oja to finish creating your student account.</p>
@@ -73,7 +95,7 @@ export function verifyEmailTemplate(input: { name?: string; code: string }) {
   return { subject, text, html };
 }
 
-export function welcomeBuyerTemplate(input: { name?: string }) {
+export function welcomeBuyerTemplate(input: { name?: string; heroImageUrl?: string }) {
   const name = escapeHtml(input.name || 'there');
   const subject = 'Welcome to Oja';
   const market = `${webBase()}/market`;
@@ -81,6 +103,7 @@ export function welcomeBuyerTemplate(input: { name?: string }) {
   const html = ojaEmailShell({
     title: 'You are in',
     preheader: 'Finish your campus profile and start shopping',
+    heroImageUrl: input.heroImageUrl,
     bodyHtml: `
       <p style="margin:0 0 14px;">Hi ${name},</p>
       <p style="margin:0 0 18px;">Your email is confirmed. Finish your campus profile, then browse stalls that are open now.</p>
@@ -92,13 +115,14 @@ export function welcomeBuyerTemplate(input: { name?: string }) {
   return { subject, text, html };
 }
 
-export function sellerResetTemplate(input: { code: string }) {
+export function sellerResetTemplate(input: { code: string; heroImageUrl?: string }) {
   const code = escapeHtml(input.code);
   const subject = 'Oja stall reset code';
   const text = `Your Oja stall reset code is ${input.code}. It expires in 10 minutes. If you did not ask for this, ignore this email.`;
   const html = ojaEmailShell({
     title: 'Stall reset code',
     preheader: `Code ${input.code} — expires in 10 minutes`,
+    heroImageUrl: input.heroImageUrl,
     bodyHtml: `
       <p style="margin:0 0 18px;">Use this code with your new password on the seller door.</p>
       <p style="margin:0 0 18px;text-align:center;">
@@ -114,6 +138,7 @@ export function orderPaidBuyerTemplate(input: {
   body: string;
   orderCode?: string;
   pickupCode?: string;
+  heroImageUrl?: string;
 }) {
   const code = escapeHtml(input.orderCode || '');
   const pickup = escapeHtml(input.pickupCode || '');
@@ -124,6 +149,7 @@ export function orderPaidBuyerTemplate(input: {
   const html = ojaEmailShell({
     title: code ? `Order ${code} paid` : 'Order paid',
     preheader: pickup ? `Pickup code ${input.pickupCode}` : 'Payment received',
+    heroImageUrl: input.heroImageUrl,
     bodyHtml: `
       <p style="margin:0 0 14px;">${escapeHtml(input.body).replace(/\n/g, '<br>')}</p>
       ${
@@ -140,13 +166,19 @@ export function orderPaidBuyerTemplate(input: {
   return { subject, text, html };
 }
 
-export function orderPaidStallTemplate(input: { title: string; body: string; orderCode?: string }) {
+export function orderPaidStallTemplate(input: {
+  title: string;
+  body: string;
+  orderCode?: string;
+  heroImageUrl?: string;
+}) {
   const code = escapeHtml(input.orderCode || '');
   const subject = `Paid order ${input.orderCode || ''}`.trim();
   const text = `${input.title}\n${input.body}\nOpen Oja to prepare it.`;
   const html = ojaEmailShell({
     title: code ? `Paid · ${code}` : 'Paid order',
     preheader: 'Start preparing this order',
+    heroImageUrl: input.heroImageUrl,
     bodyHtml: `
       <p style="margin:0 0 10px;font-weight:800;">${escapeHtml(input.title)}</p>
       <p style="margin:0 0 18px;">${escapeHtml(input.body).replace(/\n/g, '<br>')}</p>
@@ -163,6 +195,7 @@ export function orderStatusBuyerTemplate(input: {
   copy: string;
   orderCode?: string;
   pickupCode?: string;
+  heroImageUrl?: string;
 }) {
   const code = escapeHtml(input.orderCode || '');
   const pickup = escapeHtml(input.pickupCode || '');
@@ -176,6 +209,7 @@ export function orderStatusBuyerTemplate(input: {
   const html = ojaEmailShell({
     title: code ? `Order ${code}` : 'Order update',
     preheader: input.copy,
+    heroImageUrl: input.heroImageUrl,
     bodyHtml: `
       <p style="margin:0 0 14px;">Your order ${code ? `<strong>${code}</strong> ` : ''}${escapeHtml(input.copy)}.</p>
       ${
@@ -191,13 +225,18 @@ export function orderStatusBuyerTemplate(input: {
   return { subject, text, html };
 }
 
-export function problemReportedStallTemplate(input: { body: string; orderCode?: string }) {
+export function problemReportedStallTemplate(input: {
+  body: string;
+  orderCode?: string;
+  heroImageUrl?: string;
+}) {
   const code = escapeHtml(input.orderCode || '');
   const subject = `Problem reported${input.orderCode ? ` on ${input.orderCode}` : ''}`;
   const text = `${input.body}\nOpen Oja orders to review it.`;
   const html = ojaEmailShell({
     title: code ? `Problem · ${code}` : 'Problem reported',
     preheader: 'A buyer reported a problem on an order',
+    heroImageUrl: input.heroImageUrl,
     bodyHtml: `
       <p style="margin:0 0 18px;">${escapeHtml(input.body).replace(/\n/g, '<br>')}</p>
       <p style="margin:0;">

@@ -2,7 +2,12 @@
 // @ts-nocheck
 import { sendInstantSms } from '../../api/ops/sms';
 import { deliverTransactionalEmail, readTimedCode, sixDigitCode, storeTimedCode } from '../../api/ops/mail';
-import { sellerResetTemplate, verifyEmailTemplate, welcomeBuyerTemplate } from '../../api/ops/email-templates';
+import {
+  absoluteMediaUrl,
+  sellerResetTemplate,
+  verifyEmailTemplate,
+  welcomeBuyerTemplate,
+} from '../../api/ops/email-templates';
 
 function publicAvatar(avatar) {
   if (!avatar) return null;
@@ -13,6 +18,39 @@ function publicAvatar(avatar) {
     alternativeText: avatar.alternativeText || null,
     name: avatar.name,
   };
+}
+
+function publicUniversity(university) {
+  if (!university) return null;
+  return {
+    documentId: university.documentId,
+    name: university.name,
+    slug: university.slug,
+    location: university.location ?? null,
+    latitude: university.latitude ?? null,
+    longitude: university.longitude ?? null,
+    cover: publicAvatar(university.cover),
+  };
+}
+
+async function universityHeroUrl(strapi, universityDocumentId?: string | null) {
+  const id = String(universityDocumentId || '').trim();
+  if (!id) return '';
+  const row = await strapi.documents('api::university.university').findOne({
+    documentId: id,
+    populate: { cover: true },
+  });
+  return absoluteMediaUrl(row?.cover);
+}
+
+async function sellerStallHeroUrl(strapi, ownerId: number) {
+  const shops = await strapi.documents('api::shop.shop').findMany({
+    filters: { owner: { id: ownerId } },
+    populate: { cover: true, university: { populate: ['cover'] } },
+    limit: 1,
+  });
+  const shop = shops?.[0];
+  return absoluteMediaUrl(shop?.cover) || absoluteMediaUrl(shop?.university?.cover) || '';
 }
 
 function isRealEmail(value: string) {
@@ -36,16 +74,7 @@ function publicUser(user, university = null) {
     confirmed: user.confirmed !== false,
     profileComplete: !!user.profileComplete,
     avatar: publicAvatar(user.avatar),
-    university: university
-      ? {
-          documentId: university.documentId,
-          name: university.name,
-          slug: university.slug,
-          location: university.location ?? null,
-          latitude: university.latitude ?? null,
-          longitude: university.longitude ?? null,
-        }
-      : null,
+    university: publicUniversity(university),
     role: user.role
       ? typeof user.role === 'object'
         ? { type: user.role.type, name: user.role.name }
@@ -54,15 +83,25 @@ function publicUser(user, university = null) {
   };
 }
 
-async function sendBuyerVerifyEmail(strapi, to: string, code: string, name?: string) {
-  const mail = verifyEmailTemplate({ code, name });
+async function sendBuyerVerifyEmail(
+  strapi,
+  to: string,
+  code: string,
+  name?: string,
+  heroImageUrl?: string,
+) {
+  const mail = verifyEmailTemplate({ code, name, heroImageUrl: heroImageUrl || undefined });
   await deliverTransactionalEmail(strapi, { to, ...mail });
 }
 
 async function loadUniversity(strapi, userId) {
   const row = await strapi.db.query('plugin::users-permissions.user').findOne({
     where: { id: userId },
-    populate: ['university', 'role', 'avatar'],
+    populate: {
+      role: true,
+      avatar: true,
+      university: { populate: ['cover'] },
+    },
   });
   return row;
 }
@@ -133,8 +172,8 @@ async function findSellerForReset(strapi, raw: string) {
   return findSellerByPhone(strapi, value);
 }
 
-async function sendSellerResetEmail(strapi, to: string, code: string) {
-  const mail = sellerResetTemplate({ code });
+async function sendSellerResetEmail(strapi, to: string, code: string, heroImageUrl?: string) {
+  const mail = sellerResetTemplate({ code, heroImageUrl: heroImageUrl || undefined });
   await deliverTransactionalEmail(strapi, { to, ...mail });
 }
 
@@ -150,6 +189,7 @@ export default (plugin) => {
       const name = String(body.name ?? '').trim();
       const email = String(body.email ?? '').trim().toLowerCase();
       const password = String(body.password ?? '');
+      const universityId = String(body.university || body.universityId || '').trim();
       if (digits.length < 10 || name.length < 2 || password.length < 6) {
         return ctx.badRequest('Name, phone, and a password of at least 6 characters are required');
       }
@@ -169,6 +209,15 @@ export default (plugin) => {
       const role = await strapi.db.query('plugin::users-permissions.role').findOne({ where: { type: 'customer' } });
       if (!role) return ctx.internalServerError('Buyer role is not ready');
 
+      let university = null;
+      if (universityId) {
+        university = await strapi.documents('api::university.university').findOne({
+          documentId: universityId,
+          populate: { cover: true },
+        });
+        if (!university) return ctx.badRequest('Pick a campus from the list');
+      }
+
       const code = sixDigitCode();
       const user = await strapi.plugin('users-permissions').service('user').add({
         username: `buyer${digits}`,
@@ -181,10 +230,12 @@ export default (plugin) => {
         provider: 'local',
         profileComplete: false,
         role: role.id,
+        ...(university ? { university: university.id } : {}),
       });
 
+      const heroImageUrl = absoluteMediaUrl(university?.cover);
       try {
-        await sendBuyerVerifyEmail(strapi, email, code, name);
+        await sendBuyerVerifyEmail(strapi, email, code, name, heroImageUrl);
       } catch (error) {
         strapi.log.warn(`Buyer verify email failed: ${error?.message || error}`);
         return ctx.badRequest('Account created, but we could not send the verification email. Try resend in a minute.');
@@ -194,15 +245,18 @@ export default (plugin) => {
         needsEmailVerification: true,
         email,
         message: 'We sent a 6-digit code to your email. Enter it to finish signup.',
-        user: publicUser({
-          ...user,
-          phone: digits,
-          displayName: name,
-          email,
-          confirmed: false,
-          profileComplete: false,
-          role,
-        }),
+        user: publicUser(
+          {
+            ...user,
+            phone: digits,
+            displayName: name,
+            email,
+            confirmed: false,
+            profileComplete: false,
+            role,
+          },
+          university,
+        ),
       };
     };
 
@@ -243,9 +297,15 @@ export default (plugin) => {
       });
       const refreshed = await loadUniversity(strapi, row.id);
       try {
+        const heroImageUrl =
+          absoluteMediaUrl(refreshed?.university?.cover) ||
+          (await universityHeroUrl(strapi, refreshed?.university?.documentId));
         await deliverTransactionalEmail(strapi, {
           to: email,
-          ...welcomeBuyerTemplate({ name: refreshed?.displayName || row.displayName }),
+          ...welcomeBuyerTemplate({
+            name: refreshed?.displayName || row.displayName,
+            heroImageUrl: heroImageUrl || undefined,
+          }),
         });
       } catch (error) {
         strapi.log.warn(`Welcome email skip: ${error?.message || error}`);
@@ -282,7 +342,11 @@ export default (plugin) => {
         data: { confirmationToken: storeTimedCode(code) },
       });
       try {
-        await sendBuyerVerifyEmail(strapi, email, code, row.displayName);
+        const withCampus = await loadUniversity(strapi, row.id);
+        const heroImageUrl =
+          absoluteMediaUrl(withCampus?.university?.cover) ||
+          (await universityHeroUrl(strapi, withCampus?.university?.documentId));
+        await sendBuyerVerifyEmail(strapi, email, code, row.displayName, heroImageUrl);
       } catch (error) {
         strapi.log.warn(`Buyer resend verify failed: ${error?.message || error}`);
         return ctx.badRequest('Could not send the verification email. Try again shortly.');
@@ -479,7 +543,8 @@ export default (plugin) => {
 
       if (isRealEmail(contactEmail)) {
         try {
-          await sendSellerResetEmail(strapi, contactEmail, code);
+          const heroImageUrl = await sellerStallHeroUrl(strapi, row.id);
+          await sendSellerResetEmail(strapi, contactEmail, code, heroImageUrl);
           emailSent = true;
         } catch (error) {
           strapi.log.warn(`Seller reset email failed: ${error?.message || error}`);
@@ -612,9 +677,25 @@ export default (plugin) => {
 
       const nextName = patch.displayName || current.displayName || '';
       const nextPhone = patch.phone || current.phone || '';
+      const nextEmail = String(current.email || '').trim();
       const nextUni = university || current.university;
       const nextAvatar = patch.avatar || current.avatar;
-      const complete = nextName.length >= 2 && nextPhone.length >= 10 && !!nextUni && !!nextAvatar;
+      if (nextName.length < 2) {
+        return ctx.badRequest('Display name is required');
+      }
+      if (!isRealEmail(nextEmail)) {
+        return ctx.badRequest('A real email address is required on your student account');
+      }
+      if (!nextAvatar) {
+        return ctx.badRequest('Profile photo is required so stalls can recognize you at pickup');
+      }
+      if (!nextUni) {
+        return ctx.badRequest('Pick your campus');
+      }
+      if (nextPhone.length < 10) {
+        return ctx.badRequest('Add a Nigerian phone so stalls can reach you at pickup');
+      }
+      const complete = true;
       patch.profileComplete = complete;
 
       await strapi.db.query('plugin::users-permissions.user').update({

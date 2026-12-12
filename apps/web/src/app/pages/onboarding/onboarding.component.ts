@@ -30,6 +30,7 @@ export class OnboardingComponent {
   campuses: University[] = [];
   universityId = '';
   name = '';
+  email = '';
   phone = '';
   avatar: MediaAsset | null = null;
   avatarId: number | null = null;
@@ -56,6 +57,7 @@ export class OnboardingComponent {
     }
     const user = this.session.user();
     this.name = user?.displayName || '';
+    this.email = user?.email || '';
     this.phone = user?.phone || '';
     this.avatar = user?.avatar || null;
     this.avatarId = user?.avatar?.id ?? null;
@@ -70,6 +72,7 @@ export class OnboardingComponent {
       next: (response) => {
         this.session.save(token, response.data);
         this.name = response.data.displayName || this.name;
+        this.email = response.data.email || this.email;
         this.phone = response.data.phone || this.phone;
         this.avatar = response.data.avatar || this.avatar;
         this.avatarId = response.data.avatar?.id ?? this.avatarId;
@@ -130,17 +133,22 @@ export class OnboardingComponent {
 
   continueFromDetails() {
     const name = this.name.trim();
+    const email = this.email.trim();
     const phone = this.phone.trim();
     if (name.length < 2) {
       this.notify.fail('Add the name stalls should see on your orders.');
       return;
     }
-    if (phone.replace(/\D/g, '').length < 10) {
-      this.notify.fail('Add a Nigerian phone so stalls can reach you at pickup.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      this.notify.fail('Your student email is required. Sign out and create the account with a real email.');
       return;
     }
     if (!this.avatarId) {
-      this.notify.fail('Add a profile photo so stall owners can recognize you at pickup.');
+      this.notify.fail('Add a profile photo — stalls use it to recognize you at pickup.');
+      return;
+    }
+    if (phone.replace(/\D/g, '').length < 10) {
+      this.notify.fail('Add a Nigerian phone so stalls can reach you at pickup.');
       return;
     }
     this.step = 3;
