@@ -275,7 +275,8 @@ export class ItemComponent {
       return;
     }
     this.busy = true;
-    this.api.registerBuyer({ phone, password, name, email: accountEmail }).subscribe({
+    const campus = this.session.campusId() || undefined;
+    this.api.registerBuyer({ phone, password, name, email: accountEmail, university: campus }).subscribe({
       next: (auth) => {
         if ('needsEmailVerification' in auth && auth.needsEmailVerification) {
           this.busy = false;

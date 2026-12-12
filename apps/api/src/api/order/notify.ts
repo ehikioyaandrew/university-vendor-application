@@ -6,11 +6,14 @@ import { sendWhatsAppTemplate, whatsappConfigured } from '../ops/whatsapp';
 import { brevoConfigured, sendBrevoSms } from '../ops/brevo';
 import { deliverTransactionalEmail } from '../ops/mail';
 import {
+  absoluteMediaUrl,
   orderPaidBuyerTemplate,
   orderPaidStallTemplate,
   orderStatusBuyerTemplate,
   problemReportedStallTemplate,
 } from '../ops/email-templates';
+
+type MailMedia = { url?: string | null } | null | undefined;
 
 export async function notifyShop(
   strapi: Core.Strapi,
@@ -79,14 +82,26 @@ async function loadOrderContacts(strapi: Core.Strapi, orderDocumentId?: string) 
   if (!orderDocumentId) return null;
   return (await strapi.documents('api::order.order').findOne({
     documentId: orderDocumentId,
-    populate: { customer: true, shop: { populate: { owner: true } } },
+    populate: {
+      customer: { populate: ['avatar'] },
+      shop: { populate: { owner: true, cover: true } },
+    },
   })) as {
     buyerEmail?: string;
     pickupCode?: string;
     code?: string;
     buyerName?: string;
-    customer?: { email?: string; contactEmail?: string; phone?: string };
-    shop?: { name?: string; owner?: { contactEmail?: string; email?: string; phone?: string } };
+    customer?: {
+      email?: string;
+      contactEmail?: string;
+      phone?: string;
+      avatar?: MailMedia;
+    };
+    shop?: {
+      name?: string;
+      cover?: MailMedia;
+      owner?: { contactEmail?: string; email?: string; phone?: string };
+    };
   } | null;
 }
 
@@ -111,12 +126,26 @@ async function maybeEmailPaidOrder(
     realEmail(order?.buyerEmail) || realEmail(order?.customer?.contactEmail) || realEmail(order?.customer?.email);
   const pickup = String(order?.pickupCode || '').trim();
   const code = String(input.orderCode || '').trim();
+  const stallHero = absoluteMediaUrl(order?.shop?.cover);
+  const studentHero = absoluteMediaUrl(order?.customer?.avatar);
   if (sellerTo) {
-    const mail = orderPaidStallTemplate({ title: input.title, body: input.body, orderCode: code });
+    // Stall “order placed” mail uses the student photo when available.
+    const mail = orderPaidStallTemplate({
+      title: input.title,
+      body: input.body,
+      orderCode: code,
+      heroImageUrl: studentHero || stallHero || undefined,
+    });
     await deliverTransactionalEmail(strapi, { to: sellerTo, ...mail });
   }
   if (buyerTo) {
-    const mail = orderPaidBuyerTemplate({ body: input.body, orderCode: code, pickupCode: pickup });
+    // Buyer payment mail is tied to the store cover.
+    const mail = orderPaidBuyerTemplate({
+      body: input.body,
+      orderCode: code,
+      pickupCode: pickup,
+      heroImageUrl: stallHero || undefined,
+    });
     await deliverTransactionalEmail(strapi, { to: buyerTo, ...mail });
   }
 }
@@ -174,7 +203,11 @@ async function notifySellerProblem(
   const order = await loadOrderContacts(strapi, input.orderDocumentId);
   const code = String(order?.code || '').trim();
   if (sellerTo) {
-    const mail = problemReportedStallTemplate({ body: input.body, orderCode: code });
+    const mail = problemReportedStallTemplate({
+      body: input.body,
+      orderCode: code,
+      heroImageUrl: absoluteMediaUrl(order?.customer?.avatar) || absoluteMediaUrl(order?.shop?.cover) || undefined,
+    });
     await deliverTransactionalEmail(strapi, { to: sellerTo, ...mail });
   }
   if (owner?.phone) {
@@ -214,6 +247,7 @@ export async function notifyOrderProgress(
       copy,
       orderCode: code,
       pickupCode: pickup,
+      heroImageUrl: absoluteMediaUrl(order.shop?.cover) || undefined,
     });
     await deliverTransactionalEmail(strapi, { to: buyerTo, ...mail }).catch((err) => {
       strapi.log.warn(`Order status email skip: ${(err as Error)?.message || err}`);

@@ -19,6 +19,12 @@
     "longitude": {
       "type": "decimal"
     },
+    "cover": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
     "shops": {
       "type": "relation",
       "relation": "oneToMany",

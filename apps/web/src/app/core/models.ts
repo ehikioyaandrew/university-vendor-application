@@ -8,6 +8,8 @@ export interface University {
   location?: string | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
+  /** Campus photo used in onboarding / auth emails when set. */
+  cover?: MediaAsset | null;
 }
 
 export interface Shop {
