@@ -777,7 +777,16 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       return ctx.badRequest('Longitude must be a number between -180 and 180');
     }
     const slug = slugify(String(body.slug || name));
-    const data = { name, slug, location, latitude, longitude };
+    // Admin-saved school inbox domain, e.g. elizadeuniversity.edu.ng (with or without @).
+    const emailDomain = String(body.emailDomain ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/^@+/, '')
+      .replace(/[^a-z0-9.-]/g, '');
+    if (!emailDomain || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(emailDomain)) {
+      return ctx.badRequest('School email domain is required (e.g. elizadeuniversity.edu.ng)');
+    }
+    const data = { name, slug, location, latitude, longitude, emailDomain };
     if (body.documentId) {
       const updated = await strapi.documents('api::university.university').update({
         documentId: body.documentId,

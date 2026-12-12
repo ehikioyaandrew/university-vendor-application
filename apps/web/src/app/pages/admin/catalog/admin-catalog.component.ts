@@ -46,6 +46,7 @@ export class AdminCatalogComponent {
   editorLocation = '';
   editorLatitude = '';
   editorLongitude = '';
+  editorEmailDomain = '';
 
   confirmOpen = false;
   confirmKind: CatalogKind = 'category';
@@ -88,6 +89,7 @@ export class AdminCatalogComponent {
     this.editorLocation = '';
     this.editorLatitude = '';
     this.editorLongitude = '';
+    this.editorEmailDomain = '';
     this.editorOpen = true;
   }
 
@@ -109,6 +111,7 @@ export class AdminCatalogComponent {
     this.editorLocation = row.location || '';
     this.editorLatitude = row.latitude == null || row.latitude === '' ? '' : String(row.latitude);
     this.editorLongitude = row.longitude == null || row.longitude === '' ? '' : String(row.longitude);
+    this.editorEmailDomain = row.emailDomain || '';
     this.editorOpen = true;
   }
 
@@ -119,13 +122,19 @@ export class AdminCatalogComponent {
     this.editorLocation = '';
     this.editorLatitude = '';
     this.editorLongitude = '';
+    this.editorEmailDomain = '';
   }
 
   get campusEditorReady() {
-    if (!this.editorName.trim() || !this.editorLocation.trim()) return false;
+    if (!this.editorName.trim() || !this.editorLocation.trim() || !this.editorEmailDomain.trim()) return false;
     const latitude = Number(this.editorLatitude);
     const longitude = Number(this.editorLongitude);
     return Number.isFinite(latitude) && Number.isFinite(longitude);
+  }
+
+  get emailDomainHint() {
+    const domain = this.editorEmailDomain.trim().replace(/^@+/, '') || 'campus.edu.ng';
+    return `@${domain}`;
   }
 
   saveEditor() {
@@ -158,7 +167,7 @@ export class AdminCatalogComponent {
 
     if (!this.campusEditorReady) {
       this.busy = false;
-      this.notify.fail('Add the exact campus location and coordinates.');
+      this.notify.fail('Add location, coordinates, and the school email domain.');
       return;
     }
 
@@ -168,6 +177,7 @@ export class AdminCatalogComponent {
         location: this.editorLocation.trim(),
         latitude: Number(this.editorLatitude),
         longitude: Number(this.editorLongitude),
+        emailDomain: this.editorEmailDomain.trim(),
         ...(this.editorId ? { documentId: this.editorId } : {}),
       })
       .subscribe({

@@ -29,6 +29,7 @@ function publicUniversity(university) {
     location: university.location ?? null,
     latitude: university.latitude ?? null,
     longitude: university.longitude ?? null,
+    emailDomain: university.emailDomain || null,
     cover: publicAvatar(university.cover),
   };
 }

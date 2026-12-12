@@ -421,6 +421,7 @@ export class ApiService {
       location: string;
       latitude: number;
       longitude: number;
+      emailDomain?: string;
     },
   ) {
     return this.http.post<{ data: University }>(

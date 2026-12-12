@@ -10,6 +10,8 @@ export interface University {
   longitude?: number | string | null;
   /** Campus photo used in onboarding / auth emails when set. */
   cover?: MediaAsset | null;
+  /** School inbox domain, e.g. elizadeuniversity.edu.ng (no @). */
+  emailDomain?: string | null;
 }
 
 export interface Shop {

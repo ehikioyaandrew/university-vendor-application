@@ -25,6 +25,10 @@
       "required": false,
       "allowedTypes": ["images"]
     },
+    "emailDomain": {
+      "type": "string",
+      "required": false
+    },
     "shops": {
       "type": "relation",
       "relation": "oneToMany",

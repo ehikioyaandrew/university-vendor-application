@@ -69,22 +69,16 @@
       <ng-template pTemplate="header">
         <tr>
           <th>Name</th>
+          <th>Email domain</th>
           <th>Location</th>
-          <th>Coords</th>
           <th class="acts-col">Actions</th>
         </tr>
       </ng-template>
       <ng-template pTemplate="body" let-row>
         <tr>
           <td class="name">{{ row.name }}</td>
+          <td class="slug">{{ row.emailDomain ? '@' + row.emailDomain : '—' }}</td>
           <td>{{ row.location || '—' }}</td>
-          <td class="slug">
-            @if (row.latitude != null && row.longitude != null) {
-              {{ row.latitude }}, {{ row.longitude }}
-            } @else {
-              —
-            }
-          </td>
           <td class="acts">
             <p-button label="Edit" [text]="true" (onClick)="openEditCampus(row)" />
             <p-button label="Delete" severity="danger" [text]="true" (onClick)="askRemoveCampus(row)" />
@@ -113,7 +107,7 @@
     @if (editorKind === 'category') {
       Shown as a filter chip on the campus market.
     } @else {
-      Sellers pick this when they open a stall. Exact location pins the campus on Oja.
+      Sellers pick this when they open a stall. Save the school email domain so students only type their username.
     }
   </p>
   <app-field [label]="editorKind === 'category' ? 'Category name' : 'Campus name'">
@@ -135,6 +129,17 @@
     </app-field>
   }
   @if (editorKind === 'campus') {
+    <app-field label="School email domain">
+      <input
+        pInputText
+        [(ngModel)]="editorEmailDomain"
+        placeholder="elizadeuniversity.edu.ng"
+        (keydown.enter)="saveEditor()"
+      />
+    </app-field>
+    <p class="dialog-lead" style="margin-top: -0.35rem">
+      Students type only their username; Oja appends {{ emailDomainHint }}.
+    </p>
     <app-field label="Exact location">
       <input
         pInputText
