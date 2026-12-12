@@ -657,6 +657,7 @@ export default (plugin) => {
       const phoneRaw = body.phone != null ? String(body.phone).replace(/\D/g, '') : null;
       const universityId = String(body.university || body.universityId || '').trim();
       const avatarId = body.avatar != null && body.avatar !== '' ? Number(body.avatar) : null;
+      const emailRaw = String(body.email ?? '').trim().toLowerCase();
 
       const patch = {};
       if (displayName.length >= 2) patch.displayName = displayName;
@@ -675,9 +676,29 @@ export default (plugin) => {
       const current = await loadUniversity(strapi, user.id);
       if (!current) return ctx.unauthorized();
 
+      const currentEmail = String(current.email || '').trim().toLowerCase();
+      // Legacy synthetic inboxes can be replaced once with a real address.
+      if (emailRaw && emailRaw !== currentEmail) {
+        if (!isRealEmail(currentEmail) && isRealEmail(emailRaw)) {
+          const taken = await strapi.db.query('plugin::users-permissions.user').findOne({
+            where: { email: emailRaw },
+          });
+          if (taken && taken.id !== user.id) {
+            return ctx.badRequest('That email already has an account');
+          }
+          patch.email = emailRaw;
+          patch.confirmed = true;
+          patch.confirmationToken = null;
+        } else if (isRealEmail(currentEmail)) {
+          return ctx.badRequest('Email is already set. Contact Oja support to change it.');
+        } else if (!isRealEmail(emailRaw)) {
+          return ctx.badRequest('Add a real email address');
+        }
+      }
+
       const nextName = patch.displayName || current.displayName || '';
       const nextPhone = patch.phone || current.phone || '';
-      const nextEmail = String(current.email || '').trim();
+      const nextEmail = String(patch.email || current.email || '').trim();
       const nextUni = university || current.university;
       const nextAvatar = patch.avatar || current.avatar;
       if (nextName.length < 2) {

@@ -15,6 +15,7 @@ import { interval } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { SalesRange, paidOnline } from '../../../core/models';
+import { SessionService } from '../../../core/session.service';
 import { shopIsOpen } from '../../../core/shop-open';
 import { PhotoComponent } from '../../../shell/photo/photo.component';
 import { FieldComponent } from '../../../ui/field/field.component';
@@ -46,6 +47,7 @@ export class DashHomeComponent {
   readonly stall = inject(StallStore);
   private readonly api = inject(ApiService);
   private readonly notify = inject(NotifyService);
+  private readonly session = inject(SessionService);
   readonly ranges: { id: SalesRange; label: string }[] = [
     { id: 'day', label: 'Today' },
     { id: 'week', label: 'This week' },
@@ -209,6 +211,26 @@ export class DashHomeComponent {
       };
     }
     return null;
+  }
+
+  get stallNameAlert(): { severity: 'warn'; text: string; link: string } | null {
+    const shop = this.stall.shop;
+    if (!shop || this.suspended) return null;
+    if (String(shop.name || '').trim().length >= 2) return null;
+    return {
+      severity: 'warn',
+      text: 'Your stall has no store name. Buyers and mail need a clear name — update it in Settings.',
+      link: '/dashboard/settings',
+    };
+  }
+
+  get contactEmailAlert(): { severity: 'warn'; text: string; link: string } | null {
+    if (!this.session.needsSellerContactEmail()) return null;
+    return {
+      severity: 'warn',
+      text: 'Add a real contact email so Oja can send paid-order and password-reset mail to this stall.',
+      link: '/dashboard/settings',
+    };
   }
 
   get publicUrl() {

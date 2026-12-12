@@ -49,6 +49,11 @@ export class OnboardingComponent {
     return assetUrl(this.avatar);
   }
 
+  /** Legacy synthetic emails can be replaced once during onboarding. */
+  get emailLocked() {
+    return this.session.hasRealEmail(this.email);
+  }
+
   constructor() {
     const token = this.session.token();
     if (!token || !this.session.isBuyer()) {
@@ -139,8 +144,8 @@ export class OnboardingComponent {
       this.notify.fail('Add the name stalls should see on your orders.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      this.notify.fail('Your student email is required. Sign out and create the account with a real email.');
+    if (!this.session.hasRealEmail(email)) {
+      this.notify.fail('Add a real email so stalls and Oja can reach you.');
       return;
     }
     if (!this.avatarId) {
@@ -164,6 +169,7 @@ export class OnboardingComponent {
         phone: this.phone.trim(),
         university: this.universityId,
         avatar: this.avatarId,
+        ...(!this.emailLocked ? { email: this.email.trim() } : {}),
       })
       .subscribe({
         next: (response) => {

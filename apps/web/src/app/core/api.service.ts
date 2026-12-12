@@ -674,7 +674,14 @@ export class ApiService {
 
   updateBuyerProfile(
     token: string,
-    input: { displayName?: string; name?: string; phone?: string; university?: string; avatar?: number },
+    input: {
+      displayName?: string;
+      name?: string;
+      phone?: string;
+      university?: string;
+      avatar?: number;
+      email?: string;
+    },
   ) {
     return this.http.put<{ data: AuthUser }>(
       `${this.base}/api/auth/buyer/profile`,

@@ -33,6 +33,18 @@
         }
       </div>
     }
+    @if (stallNameAlert; as nameAlert) {
+      <div class="alert-row">
+        <p-message [severity]="nameAlert.severity" [text]="nameAlert.text" />
+        <a class="alert-link" [routerLink]="nameAlert.link">Open Settings</a>
+      </div>
+    }
+    @if (contactEmailAlert; as mailAlert) {
+      <div class="alert-row">
+        <p-message [severity]="mailAlert.severity" [text]="mailAlert.text" />
+        <a class="alert-link" [routerLink]="mailAlert.link">Open Settings</a>
+      </div>
+    }
   </div>
 
   <header class="overview-head">

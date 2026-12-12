@@ -121,10 +121,14 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     }
 
     const body = ctx.request.body?.data ?? {};
+    const stallName = String(body.name || '').trim();
+    if (stallName.length < 2) {
+      return ctx.badRequest('Store name is required');
+    }
     const plan = normalizePaidPlan(body.subscriptionPlan);
     const shop = await strapi.documents('api::shop.shop').create({
       data: {
-        name: body.name,
+        name: stallName,
         spot: body.spot,
         university: body.university,
         owner: user.documentId,

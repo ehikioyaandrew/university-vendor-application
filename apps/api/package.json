@@ -6,6 +6,8 @@
   "scripts": {
     "build": "strapi build",
     "cleanup:homepage-media": "node scripts/cleanup-homepage-media.cjs",
+    "audit:broken-profiles": "node scripts/audit-broken-profiles.cjs",
+    "audit:broken-profiles:apply": "node scripts/audit-broken-profiles.cjs --apply",
     "console": "strapi console",
     "deploy": "strapi deploy",
     "dev": "strapi develop",

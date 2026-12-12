@@ -109,14 +109,22 @@
         <label class="grid gap-1.5 text-sm font-extrabold">
           Email
           <input
-            class="h-11 rounded-xl border border-oja-ink/10 bg-oja-ink/[0.03] px-3 text-base font-semibold text-oja-ink outline-none"
+            class="h-11 rounded-xl border border-oja-ink/10 px-3 text-base font-semibold text-oja-ink outline-none"
+            [style.background]="emailLocked ? 'rgba(18,20,26,0.03)' : ''"
             name="email"
             type="email"
-            [ngModel]="email"
-            readonly
+            [(ngModel)]="email"
+            [readonly]="emailLocked"
+            placeholder="you@school.edu"
             required
           />
-          <span class="text-xs font-semibold text-oja-muted">Verified on signup — used for order and campus mail.</span>
+          <span class="text-xs font-semibold text-oja-muted">
+            @if (emailLocked) {
+              Verified on signup — used for order and campus mail.
+            } @else {
+              Required. Add the email we should use for order and campus mail.
+            }
+          </span>
         </label>
         <label class="grid gap-1.5 text-sm font-extrabold">
           Phone for pickup

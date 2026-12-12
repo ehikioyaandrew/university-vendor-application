@@ -321,8 +321,8 @@ export class DashShopComponent implements DoCheck, OnDestroy {
     if (!token || !shop) return;
     const name = this.name.trim();
     const spot = this.spot.trim();
-    if (!name || !spot) {
-      this.notify.fail('Stall name and spot are required.');
+    if (name.length < 2 || !spot) {
+      this.notify.fail('Store name and spot are required.');
       return;
     }
     this.busyProfile = true;

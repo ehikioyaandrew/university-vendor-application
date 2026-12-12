@@ -56,13 +56,37 @@ export class SessionService {
     return user.confirmed === false;
   }
 
+  /** Real inbox — not the synthetic @oja.local placeholders. */
+  hasRealEmail(email?: string | null) {
+    const value = String(email || '')
+      .trim()
+      .toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return false;
+    return !(
+      value.endsWith('@oja.local') ||
+      value.endsWith('@buyers.oja.local') ||
+      value.endsWith('@sellers.oja.local')
+    );
+  }
+
   needsProfile() {
     const user = this.user();
     if (!user || !this.isBuyer()) return false;
     if (this.needsEmailVerification()) return false;
-    if (user.profileComplete === false) return true;
-    if (user.profileComplete === true) return false;
-    return !user.university?.documentId || !user.displayName || !user.phone || !user.avatar;
+    // Always re-check fields so legacy "complete" rows without photo/email still get nudged.
+    if (!this.hasRealEmail(user.email)) return true;
+    if (!user.avatar) return true;
+    if (!user.displayName || String(user.displayName).trim().length < 2) return true;
+    if (!user.phone || String(user.phone).replace(/\D/g, '').length < 10) return true;
+    if (!user.university?.documentId) return true;
+    return user.profileComplete === false;
+  }
+
+  /** Seller contact inbox for order / reset mail. */
+  needsSellerContactEmail() {
+    const user = this.user();
+    if (!user || this.isBuyer()) return false;
+    return !this.hasRealEmail(user.contactEmail);
   }
 
   campusId() {
