@@ -2,8 +2,8 @@
   <p class="eyebrow">Catalog</p>
   <h1>Categories & campuses</h1>
   <p class="muted">
-    One campus at a time on the market. Manage listed schools here, and review waitlist demand for schools we have not
-    opened yet.
+    One campus at a time on the market. Add a school name, then look it up on the free map to fill location and
+    coordinates. Demand for missing schools lives on Campus waitlist.
   </p>
 </div>
 
@@ -82,7 +82,7 @@
           <td class="name">{{ row.name }}</td>
           <td>{{ row.location || '—' }}</td>
           <td class="slug">
-            @if (row.latitude != null && row.longitude != null) {
+            @if (row.latitude != null && row.longitude != null && row.latitude !== '' && row.longitude !== '') {
               {{ row.latitude }}, {{ row.longitude }}
             } @else {
               —
@@ -103,62 +103,6 @@
   </p-card>
 </div>
 
-<p-card styleClass="board waitlist-board">
-  <ng-template pTemplate="header">
-    <div class="board-head">
-      <div>
-        <h2>Campus waitlist</h2>
-        <p>{{ openCampusRequests.length }} open · {{ campusRequests.length }} total requests</p>
-      </div>
-    </div>
-  </ng-template>
-
-  <p-table
-    [value]="campusRequests"
-    [paginator]="campusRequests.length > 8"
-    [rows]="8"
-    styleClass="p-datatable-sm"
-    responsiveLayout="scroll"
-  >
-    <ng-template pTemplate="header">
-      <tr>
-        <th>School</th>
-        <th>Email</th>
-        <th>Intent</th>
-        <th>Status</th>
-        <th class="acts-col">Actions</th>
-      </tr>
-    </ng-template>
-    <ng-template pTemplate="body" let-row>
-      <tr>
-        <td class="name">
-          {{ row.schoolName }}
-          @if (row.cityOrState) {
-            <span class="slug"> · {{ row.cityOrState }}</span>
-          }
-        </td>
-        <td class="slug">{{ row.email }}</td>
-        <td>{{ intentLabel(row.intent) }}</td>
-        <td>{{ row.status }}</td>
-        <td class="acts">
-          @if (row.status === 'open') {
-            <p-button label="Contacted" [text]="true" (onClick)="setRequestStatus(row, 'contacted')" />
-          }
-          @if (row.status === 'open' || row.status === 'contacted') {
-            <p-button label="Onboarded" [text]="true" (onClick)="setRequestStatus(row, 'onboarded')" />
-            <p-button label="Dismiss" severity="danger" [text]="true" (onClick)="setRequestStatus(row, 'dismissed')" />
-          }
-        </td>
-      </tr>
-    </ng-template>
-    <ng-template pTemplate="emptymessage">
-      <tr>
-        <td colspan="5" class="empty">No campus requests yet. Students and sellers use Request my campus when missing.</td>
-      </tr>
-    </ng-template>
-  </p-table>
-</p-card>
-
 <p-dialog
   [header]="editorTitle"
   [(visible)]="editorOpen"
@@ -172,14 +116,14 @@
     @if (editorKind === 'category') {
       Shown as a filter chip on the campus market.
     } @else {
-      Sellers pick this when they open a stall. Exact location pins the campus on Oja.
+      Type the school name, then Look up on map — we fill town/state and coordinates from OpenStreetMap (free).
     }
   </p>
   <app-field [label]="editorKind === 'category' ? 'Category name' : 'Campus name'">
     <input
       pInputText
       [(ngModel)]="editorName"
-      [placeholder]="editorKind === 'category' ? 'Food, Fashion…' : 'UNILAG, UI…'"
+      [placeholder]="editorKind === 'category' ? 'Food, Fashion…' : 'Elizade University'"
       (keydown.enter)="saveEditor()"
     />
   </app-field>
@@ -194,11 +138,21 @@
     </app-field>
   }
   @if (editorKind === 'campus') {
+    <div class="lookup-row">
+      <p-button
+        label="Look up on map"
+        icon="pi pi-map-marker"
+        [loading]="lookingUp"
+        [disabled]="!editorName.trim() || lookingUp"
+        (onClick)="lookupCampusPlace()"
+      />
+      <span class="lookup-hint">Fills location + coords from the school name.</span>
+    </div>
     <app-field label="Exact location">
       <input
         pInputText
         [(ngModel)]="editorLocation"
-        placeholder="Ilishan-Remo, Ogun State"
+        placeholder="Ilara-Mokin, Ondo State"
         (keydown.enter)="saveEditor()"
       />
     </app-field>
@@ -208,7 +162,7 @@
           pInputText
           [(ngModel)]="editorLatitude"
           inputmode="decimal"
-          placeholder="6.8890"
+          placeholder="7.3500"
           (keydown.enter)="saveEditor()"
         />
       </app-field>
@@ -217,7 +171,7 @@
           pInputText
           [(ngModel)]="editorLongitude"
           inputmode="decimal"
-          placeholder="3.7103"
+          placeholder="5.0830"
           (keydown.enter)="saveEditor()"
         />
       </app-field>

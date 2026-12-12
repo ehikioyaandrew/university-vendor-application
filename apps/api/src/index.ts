@@ -16,6 +16,7 @@ const publicActions = [
   'api::category.category.find',
   'api::category.category.findOne',
   'api::homepage-slide.homepage-slide.publicList',
+  'api::campus-request.campus-request.submit',
   // Meta Cloud API callbacks (auth: false on routes; allow list for safety)
   'api::ops.ops.whatsappWebhook',
   'api::ops.ops.whatsappWebhookVerify',
@@ -139,6 +140,9 @@ const ojaAdminActions = [
   'api::ops.ops.universities',
   'api::ops.ops.saveUniversity',
   'api::ops.ops.deleteUniversity',
+  'api::ops.ops.geocodeCampus',
+  'api::ops.ops.campusRequests',
+  'api::ops.ops.setCampusRequestStatus',
   'api::ops.ops.homepageSlides',
   'api::ops.ops.saveHomepageSlide',
   'api::ops.ops.deleteHomepageSlide',

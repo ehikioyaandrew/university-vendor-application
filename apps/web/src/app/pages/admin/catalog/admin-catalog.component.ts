@@ -7,7 +7,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
-import { CampusRequest, Category, University } from '../../../core/models';
+import { Category, University } from '../../../core/models';
 import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
 import { FieldComponent } from '../../../ui/field/field.component';
@@ -36,8 +36,8 @@ export class AdminCatalogComponent {
 
   categories: Category[] = [];
   universities: University[] = [];
-  campusRequests: CampusRequest[] = [];
   busy = false;
+  lookingUp = false;
 
   editorOpen = false;
   editorKind: CatalogKind = 'category';
@@ -78,37 +78,6 @@ export class AdminCatalogComponent {
     this.api.adminUniversities(token).subscribe({
       next: (response) => (this.universities = response.data ?? []),
       error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load campuses.'),
-    });
-    this.api.adminCampusRequests(token).subscribe({
-      next: (response) => (this.campusRequests = response.data ?? []),
-      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load campus waitlist.'),
-    });
-  }
-
-  get openCampusRequests() {
-    return this.campusRequests.filter((row) => row.status === 'open' || row.status === 'contacted');
-  }
-
-  intentLabel(intent: CampusRequest['intent']) {
-    if (intent === 'sell') return 'Sell';
-    if (intent === 'both') return 'Buy & sell';
-    return 'Buy';
-  }
-
-  setRequestStatus(row: CampusRequest, status: CampusRequest['status']) {
-    const token = this.session.token();
-    if (!token) return;
-    this.busy = true;
-    this.api.adminSetCampusRequestStatus(token, row.documentId, status).subscribe({
-      next: () => {
-        this.busy = false;
-        this.notify.ok(`Marked ${row.schoolName} as ${status}.`);
-        this.reload();
-      },
-      error: (err) => {
-        this.busy = false;
-        this.notify.fail(err?.error?.error?.message || 'Could not update waitlist status.');
-      },
     });
   }
 
@@ -160,6 +129,30 @@ export class AdminCatalogComponent {
     return Number.isFinite(latitude) && Number.isFinite(longitude);
   }
 
+  lookupCampusPlace() {
+    const token = this.session.token();
+    const name = this.editorName.trim();
+    if (!token || name.length < 3) {
+      this.notify.fail('Type the school name first, then look it up.');
+      return;
+    }
+    this.lookingUp = true;
+    this.api.adminGeocodeCampus(token, name).subscribe({
+      next: (response) => {
+        this.lookingUp = false;
+        const hit = response.data;
+        this.editorLocation = hit.location || this.editorLocation;
+        this.editorLatitude = String(hit.latitude);
+        this.editorLongitude = String(hit.longitude);
+        this.notify.ok(hit.label ? `Found: ${hit.label}` : 'Location filled from the map.');
+      },
+      error: (err) => {
+        this.lookingUp = false;
+        this.notify.fail(err?.error?.error?.message || 'Could not look up that school.');
+      },
+    });
+  }
+
   saveEditor() {
     const token = this.session.token();
     const name = this.editorName.trim();
@@ -190,7 +183,7 @@ export class AdminCatalogComponent {
 
     if (!this.campusEditorReady) {
       this.busy = false;
-      this.notify.fail('Add the exact campus location and coordinates.');
+      this.notify.fail('Look up the school on the map, or add location and coordinates.');
       return;
     }
 

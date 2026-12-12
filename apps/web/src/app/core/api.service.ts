@@ -435,6 +435,13 @@ export class ApiService {
     return this.http.delete(`${this.base}/api/admin/universities/${id}`, { headers: this.auth(token) });
   }
 
+  adminGeocodeCampus(token: string, q: string) {
+    const params = new URLSearchParams({ q });
+    return this.http.get<{
+      data: { location: string; latitude: number; longitude: number; label?: string };
+    }>(`${this.base}/api/admin/universities/geocode?${params}`, { headers: this.auth(token) });
+  }
+
   submitCampusRequest(input: {
     schoolName: string;
     cityOrState?: string;

@@ -200,6 +200,12 @@ export default {
     },
     {
       method: 'GET',
+      path: '/admin/universities/geocode',
+      handler: 'ops.geocodeCampus',
+      config: { auth: {} },
+    },
+    {
+      method: 'GET',
       path: '/admin/campus-requests',
       handler: 'ops.campusRequests',
       config: { auth: {} },
