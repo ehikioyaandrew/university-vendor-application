@@ -38,6 +38,7 @@ import {
   AuthUser,
   BuyerVerifyPending,
   Cart,
+  CampusRequest,
   Category,
   SocialStatus,
   StallWallet,
@@ -432,6 +433,30 @@ export class ApiService {
 
   adminDeleteUniversity(token: string, id: string) {
     return this.http.delete(`${this.base}/api/admin/universities/${id}`, { headers: this.auth(token) });
+  }
+
+  submitCampusRequest(input: {
+    schoolName: string;
+    cityOrState?: string;
+    email: string;
+    intent: 'buy' | 'sell' | 'both';
+    note?: string;
+  }) {
+    return this.http.post<{ data: CampusRequest }>(`${this.base}/api/campus-requests`, { data: input });
+  }
+
+  adminCampusRequests(token: string) {
+    return this.http.get<ListResponse<CampusRequest>>(`${this.base}/api/admin/campus-requests`, {
+      headers: this.auth(token),
+    });
+  }
+
+  adminSetCampusRequestStatus(token: string, id: string, status: CampusRequest['status']) {
+    return this.http.put<{ data: CampusRequest }>(
+      `${this.base}/api/admin/campus-requests/${id}/status`,
+      { data: { status } },
+      { headers: this.auth(token) },
+    );
   }
 
   homepageSlides(quiet = false) {

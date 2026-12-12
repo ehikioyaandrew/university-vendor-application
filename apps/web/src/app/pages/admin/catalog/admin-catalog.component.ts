@@ -7,7 +7,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
-import { Category, University } from '../../../core/models';
+import { CampusRequest, Category, University } from '../../../core/models';
 import { RealtimeService } from '../../../core/realtime.service';
 import { SessionService } from '../../../core/session.service';
 import { FieldComponent } from '../../../ui/field/field.component';
@@ -36,6 +36,7 @@ export class AdminCatalogComponent {
 
   categories: Category[] = [];
   universities: University[] = [];
+  campusRequests: CampusRequest[] = [];
   busy = false;
 
   editorOpen = false;
@@ -77,6 +78,37 @@ export class AdminCatalogComponent {
     this.api.adminUniversities(token).subscribe({
       next: (response) => (this.universities = response.data ?? []),
       error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load campuses.'),
+    });
+    this.api.adminCampusRequests(token).subscribe({
+      next: (response) => (this.campusRequests = response.data ?? []),
+      error: (err) => this.notify.fail(err?.error?.error?.message || 'Could not load campus waitlist.'),
+    });
+  }
+
+  get openCampusRequests() {
+    return this.campusRequests.filter((row) => row.status === 'open' || row.status === 'contacted');
+  }
+
+  intentLabel(intent: CampusRequest['intent']) {
+    if (intent === 'sell') return 'Sell';
+    if (intent === 'both') return 'Buy & sell';
+    return 'Buy';
+  }
+
+  setRequestStatus(row: CampusRequest, status: CampusRequest['status']) {
+    const token = this.session.token();
+    if (!token) return;
+    this.busy = true;
+    this.api.adminSetCampusRequestStatus(token, row.documentId, status).subscribe({
+      next: () => {
+        this.busy = false;
+        this.notify.ok(`Marked ${row.schoolName} as ${status}.`);
+        this.reload();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.notify.fail(err?.error?.error?.message || 'Could not update waitlist status.');
+      },
     });
   }
 

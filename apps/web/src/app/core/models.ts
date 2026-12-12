@@ -12,6 +12,17 @@ export interface University {
   cover?: MediaAsset | null;
 }
 
+export interface CampusRequest {
+  documentId: string;
+  schoolName: string;
+  cityOrState?: string | null;
+  email: string;
+  intent: 'buy' | 'sell' | 'both';
+  status: 'open' | 'contacted' | 'onboarded' | 'dismissed';
+  note?: string | null;
+  createdAt?: string;
+}
+
 export interface Shop {
   documentId: string;
   name: string;

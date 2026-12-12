@@ -200,6 +200,18 @@ export default {
     },
     {
       method: 'GET',
+      path: '/admin/campus-requests',
+      handler: 'ops.campusRequests',
+      config: { auth: {} },
+    },
+    {
+      method: 'PUT',
+      path: '/admin/campus-requests/:id/status',
+      handler: 'ops.setCampusRequestStatus',
+      config: { auth: {} },
+    },
+    {
+      method: 'GET',
       path: '/admin/homepage-slides',
       handler: 'ops.homepageSlides',
       config: { auth: {} },
