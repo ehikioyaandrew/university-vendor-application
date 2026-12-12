@@ -1,0 +1,124 @@
+<app-auth-stage>
+  <div class="oja-auth-card">
+    <p class="m-0 justify-self-start rounded-full bg-oja-soft px-3 py-1.5 text-[13px] font-extrabold text-oja-ink">
+      Waitlist
+    </p>
+
+    @if (!done) {
+      <div class="grid gap-1.5">
+        <h1 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tighter">Request your campus.</h1>
+        <p class="m-0 font-semibold text-oja-muted">
+          Oja opens school by school. One campus at a time — tell us where you study and we’ll email you when stalls go
+          live there.
+        </p>
+      </div>
+
+      <section class="grid gap-3">
+        <app-field label="School name">
+          <input
+            class="h-11 w-full rounded-xl border border-oja-ink/10 px-3 text-base font-semibold outline-none"
+            name="schoolName"
+            [(ngModel)]="schoolName"
+            placeholder="e.g. Federal University of Technology, Akure"
+            required
+          />
+        </app-field>
+        <app-field label="City / state">
+          <input
+            class="h-11 w-full rounded-xl border border-oja-ink/10 px-3 text-base font-semibold outline-none"
+            name="cityOrState"
+            [(ngModel)]="cityOrState"
+            placeholder="Akure, Ondo"
+          />
+        </app-field>
+        <app-field label="Email for updates">
+          <input
+            class="h-11 w-full rounded-xl border border-oja-ink/10 px-3 text-base font-semibold outline-none"
+            name="email"
+            type="email"
+            [(ngModel)]="email"
+            placeholder="you@gmail.com"
+            required
+          />
+        </app-field>
+
+        <div class="grid gap-2">
+          <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">I want to</p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="h-9 cursor-pointer rounded-full border px-3.5 text-[13px] font-extrabold transition"
+              [class]="
+                intent === 'buy'
+                  ? 'border-transparent bg-oja-ink text-white'
+                  : 'border-[color:var(--line)] bg-[color:var(--surface-solid)] text-oja-ink'
+              "
+              (click)="setIntent('buy')"
+            >
+              Buy on campus
+            </button>
+            <button
+              type="button"
+              class="h-9 cursor-pointer rounded-full border px-3.5 text-[13px] font-extrabold transition"
+              [class]="
+                intent === 'sell'
+                  ? 'border-transparent bg-oja-ink text-white'
+                  : 'border-[color:var(--line)] bg-[color:var(--surface-solid)] text-oja-ink'
+              "
+              (click)="setIntent('sell')"
+            >
+              Sell from a stall
+            </button>
+            <button
+              type="button"
+              class="h-9 cursor-pointer rounded-full border px-3.5 text-[13px] font-extrabold transition"
+              [class]="
+                intent === 'both'
+                  ? 'border-transparent bg-oja-ink text-white'
+                  : 'border-[color:var(--line)] bg-[color:var(--surface-solid)] text-oja-ink'
+              "
+              (click)="setIntent('both')"
+            >
+              Both
+            </button>
+          </div>
+        </div>
+
+        <div class="oja-auth-actions">
+          <p-button
+            label="Join the waitlist"
+            [fluid]="true"
+            [loading]="busy"
+            styleClass="oja-auth-primary"
+            (onClick)="submit()"
+          />
+          <a routerLink="/onboarding" class="oja-auth-back">Back to campus list</a>
+        </div>
+      </section>
+    } @else {
+      <div class="grid gap-3">
+        <p
+          class="m-0 w-fit rounded-full bg-[color:var(--ok-soft,#e8f6ee)] px-3 py-1.5 text-[12px] font-extrabold uppercase tracking-wider text-[color:var(--ok,#1b7a4a)]"
+        >
+          On the list
+        </p>
+        <h1 class="m-0 font-display text-[clamp(28px,4vw,40px)] tracking-tighter">You’re on the waitlist.</h1>
+        <p class="m-0 font-semibold text-oja-muted">
+          We’ll email <strong class="text-oja-ink">{{ email }}</strong> when
+          <strong class="text-oja-ink">{{ schoolName }}</strong> opens on Oja. Until then you shop one campus at a time —
+          no browsing other schools.
+        </p>
+        <div class="rounded-2xl border border-oja-ink/8 bg-[#f7f6f3] px-4 py-4">
+          <p class="m-0 text-[11px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">Requested</p>
+          <p class="mb-0 mt-1 text-[17px] font-extrabold tracking-tight text-oja-ink">{{ schoolName }}</p>
+          @if (cityOrState.trim()) {
+            <p class="mb-0 mt-1 text-sm font-bold text-oja-muted">{{ cityOrState }}</p>
+          }
+        </div>
+        <div class="oja-auth-actions">
+          <p-button label="Back to home" [fluid]="true" styleClass="oja-auth-primary" (onClick)="goHome()" />
+        </div>
+      </div>
+    }
+  </div>
+</app-auth-stage>

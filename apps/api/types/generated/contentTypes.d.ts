@@ -642,6 +642,46 @@ export interface ApiCartItemCartItem extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiCampusRequestCampusRequest
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'campus_requests';
+  info: {
+    displayName: 'Campus Request';
+    pluralName: 'campus-requests';
+    singularName: 'campus-request';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    cityOrState: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    email: Schema.Attribute.Email & Schema.Attribute.Required;
+    intent: Schema.Attribute.Enumeration<['buy', 'sell', 'both']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'buy'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campus-request.campus-request'
+    > &
+      Schema.Attribute.Private;
+    note: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    schoolName: Schema.Attribute.String & Schema.Attribute.Required;
+    status: Schema.Attribute.Enumeration<
+      ['open', 'contacted', 'onboarded', 'dismissed']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'open'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiCategoryCategory extends Struct.CollectionTypeSchema {
   collectionName: 'categories';
   info: {
@@ -1347,6 +1387,7 @@ export interface ApiUniversityUniversity extends Struct.CollectionTypeSchema {
       'api::university.university'
     > &
       Schema.Attribute.Private;
+    cover: Schema.Attribute.Media<'images'>;
     location: Schema.Attribute.String;
     longitude: Schema.Attribute.Decimal;
     name: Schema.Attribute.String &
@@ -1942,6 +1983,7 @@ declare module '@strapi/strapi' {
       'api::address.address': ApiAddressAddress;
       'api::ai-job.ai-job': ApiAiJobAiJob;
       'api::audit-log.audit-log': ApiAuditLogAuditLog;
+      'api::campus-request.campus-request': ApiCampusRequestCampusRequest;
       'api::cart-item.cart-item': ApiCartItemCartItem;
       'api::category.category': ApiCategoryCategory;
       'api::homepage-slide.homepage-slide': ApiHomepageSlideHomepageSlide;

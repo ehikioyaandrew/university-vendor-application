@@ -36,6 +36,17 @@ h1 {
   margin-top: 18px;
 }
 
+.waitlist-board {
+  display: block;
+  margin-top: 16px;
+}
+
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 :host ::ng-deep .board {
   border: 0;
   border-radius: 24px;

@@ -804,6 +804,29 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     ctx.body = { data: { ok: true } };
   },
 
+  async campusRequests(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const rows = await strapi.documents('api::campus-request.campus-request').findMany({
+      sort: { createdAt: 'desc' },
+      limit: 200,
+    });
+    ctx.body = { data: rows };
+  },
+
+  async setCampusRequestStatus(ctx) {
+    if (!(await requireOjaAdmin(strapi, ctx))) return;
+    const status = String(ctx.request.body?.data?.status ?? ctx.request.body?.status ?? '').trim();
+    const allowed = ['open', 'contacted', 'onboarded', 'dismissed'] as const;
+    if (!allowed.includes(status as (typeof allowed)[number])) {
+      return ctx.badRequest('Status must be open, contacted, onboarded, or dismissed');
+    }
+    const updated = await strapi.documents('api::campus-request.campus-request').update({
+      documentId: ctx.params.id,
+      data: { status: status as (typeof allowed)[number] },
+    });
+    ctx.body = { data: updated };
+  },
+
   async saveShopBank(ctx) {
     if (!(await requireOjaAdmin(strapi, ctx))) return;
     const body = ctx.request.body?.data ?? {};

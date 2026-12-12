@@ -72,7 +72,21 @@ export class MarketComponent {
       this.query = (params.get('q') ?? '').trim();
       this.searchDraft = this.query;
       this.categoryId = params.get('category') ?? '';
-      this.universityId = params.get('campus') ?? '';
+      const profileCampus = this.session.user()?.university?.documentId || '';
+      const remembered = this.session.campusId() || '';
+      const fromQuery = params.get('campus') ?? '';
+      this.universityId = profileCampus || fromQuery || remembered;
+      if (profileCampus && fromQuery !== profileCampus) {
+        this.patchQuery({ campus: profileCampus });
+        return;
+      }
+      if (!profileCampus && this.universityId && fromQuery !== this.universityId) {
+        this.patchQuery({ campus: this.universityId });
+        return;
+      }
+      if (!profileCampus && this.universityId) {
+        this.session.rememberCampus(this.universityId);
+      }
       const sort = params.get('sort') as SortId | null;
       if (sort && this.sortOptions.some((row) => row.value === sort)) this.sort = sort;
       const key = `${this.universityId}|${this.categoryId}|${this.query}`;
@@ -142,7 +156,16 @@ export class MarketComponent {
   }
 
   get campusLabel() {
-    return this.universities.find((row) => row.documentId === this.universityId)?.name ?? 'Every campus';
+    return this.universities.find((row) => row.documentId === this.universityId)?.name ?? 'Pick a campus';
+  }
+
+  /** Logged-in student with a profile campus cannot switch schools. */
+  get campusLocked() {
+    return !!this.session.user()?.university?.documentId;
+  }
+
+  get lockedCampusId() {
+    return this.session.user()?.university?.documentId || '';
   }
 
   setCategory(id: string) {
@@ -150,6 +173,8 @@ export class MarketComponent {
   }
 
   setCampus(id: string) {
+    if (this.campusLocked) return;
+    if (id) this.session.rememberCampus(id);
     this.patchQuery({ campus: id || null });
   }
 
@@ -164,7 +189,10 @@ export class MarketComponent {
 
   clearFilters() {
     this.searchDraft = '';
-    this.router.navigate(['/market'], { queryParams: {} });
+    const campus = this.lockedCampusId || this.universityId || null;
+    this.router.navigate(['/market'], {
+      queryParams: campus ? { campus } : {},
+    });
   }
 
   isSaved(product: Product) {
@@ -211,9 +239,16 @@ export class MarketComponent {
   }
 
   private reloadCatalog(quiet = false) {
+    if (!this.universityId) {
+      this.products = [];
+      this.shops = [];
+      this.incoming = [];
+      this.loading = false;
+      return;
+    }
     if (!quiet) this.loading = true;
     const filters = {
-      universityId: this.universityId || undefined,
+      universityId: this.universityId,
       categoryId: this.categoryId || undefined,
       q: this.query || undefined,
     };
@@ -227,13 +262,13 @@ export class MarketComponent {
         this.loading = false;
       },
     });
-    this.api.shops({ universityId: this.universityId || undefined }, quiet).subscribe({
+    this.api.shops({ universityId: this.universityId }, quiet).subscribe({
       next: (response) => (this.shops = response.data ?? []),
       error: () => {
         if (!quiet) this.shops = [];
       },
     });
-    this.api.incomingShops({ universityId: this.universityId || undefined }, quiet).subscribe({
+    this.api.incomingShops({ universityId: this.universityId }, quiet).subscribe({
       next: (response) => (this.incoming = response.data ?? []),
       error: () => {
         if (!quiet) this.incoming = [];

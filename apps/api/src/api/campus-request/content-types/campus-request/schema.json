@@ -1,0 +1,28 @@
+{
+  "kind": "collectionType",
+  "collectionName": "campus_requests",
+  "info": {
+    "singularName": "campus-request",
+    "pluralName": "campus-requests",
+    "displayName": "Campus Request"
+  },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "schoolName": { "type": "string", "required": true },
+    "cityOrState": { "type": "string" },
+    "email": { "type": "email", "required": true },
+    "intent": {
+      "type": "enumeration",
+      "enum": ["buy", "sell", "both"],
+      "default": "buy",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["open", "contacted", "onboarded", "dismissed"],
+      "default": "open",
+      "required": true
+    },
+    "note": { "type": "text" }
+  }
+}

@@ -38,33 +38,40 @@
 
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-[10px] font-extrabold uppercase tracking-[0.12em] text-oja-muted">Campus</span>
-          <button
-            type="button"
-            class="h-8 cursor-pointer rounded-full border px-3 text-[13px] font-extrabold transition"
-            [class]="
-              !universityId
-                ? 'border-transparent bg-oja text-white'
-                : 'border-[color:var(--line)] bg-[color:var(--surface-solid)] text-oja-ink hover:border-oja/35'
-            "
-            (click)="setCampus('')"
-          >
-            Every campus
-          </button>
-          @for (campus of universities; track campus.documentId) {
-            <button
-              type="button"
-              class="h-8 max-w-[12rem] cursor-pointer truncate rounded-full border px-3 text-[13px] font-extrabold transition"
-              [class]="
-                universityId === campus.documentId
-                  ? 'border-transparent bg-oja text-white'
-                  : 'border-[color:var(--line)] bg-[color:var(--surface-solid)] text-oja-ink hover:border-oja/35'
-              "
-              (click)="setCampus(campus.documentId)"
+          @if (campusLocked) {
+            <span
+              class="h-8 inline-flex max-w-[16rem] items-center truncate rounded-full border-0 bg-oja px-3 text-[13px] font-extrabold text-white"
             >
-              {{ campus.name }}
-            </button>
+              {{ campusLabel }}
+            </span>
+            <span
+              class="rounded-full bg-[color:var(--ok-soft,#e8f6ee)] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[color:var(--ok,#1b7a4a)]"
+            >
+              Your campus only
+            </span>
+          } @else {
+            @for (campus of universities; track campus.documentId) {
+              <button
+                type="button"
+                class="h-8 max-w-[12rem] cursor-pointer truncate rounded-full border px-3 text-[13px] font-extrabold transition"
+                [class]="
+                  universityId === campus.documentId
+                    ? 'border-transparent bg-oja text-white'
+                    : 'border-[color:var(--line)] bg-[color:var(--surface-solid)] text-oja-ink hover:border-oja/35'
+                "
+                (click)="setCampus(campus.documentId)"
+              >
+                {{ campus.name }}
+              </button>
+            }
+            <a
+              routerLink="/request-campus"
+              class="h-8 inline-flex items-center rounded-full border border-dashed border-oja/40 px-3 text-[13px] font-extrabold text-oja-deep"
+            >
+              Request my campus
+            </a>
           }
-          @if (query || categoryId || universityId) {
+          @if (query || categoryId) {
             <button
               type="button"
               class="ml-auto cursor-pointer border-0 bg-transparent px-1 py-1 text-[13px] font-extrabold text-oja-deep underline-offset-2 hover:underline"
@@ -74,6 +81,11 @@
             </button>
           }
         </div>
+        @if (!universityId && !campusLocked) {
+          <p class="m-0 rounded-xl border border-oja-ink/8 bg-[#f7f6f3] px-3.5 py-3 text-sm font-semibold text-oja-muted">
+            Pick your campus to see stalls. Oja shows one school at a time — no cross-campus browse for now.
+          </p>
+        }
       </section>
 
       @if (liveStalls.length) {

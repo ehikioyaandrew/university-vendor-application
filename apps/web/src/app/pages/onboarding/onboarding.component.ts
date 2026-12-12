@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { ApiService } from '../../core/api.service';
@@ -14,7 +14,7 @@ import { FieldComponent } from '../../ui/field/field.component';
 
 @Component({
   selector: 'app-onboarding',
-  imports: [AuthStageComponent, FormsModule, ButtonModule, SelectModule, FieldComponent],
+  imports: [AuthStageComponent, FormsModule, ButtonModule, SelectModule, FieldComponent, RouterLink],
   templateUrl: './onboarding.component.html',
 })
 export class OnboardingComponent {
