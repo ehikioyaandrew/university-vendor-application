@@ -104,6 +104,10 @@ export interface AdminSettings {
   buyerFeePercent: number;
   buyerFeeCapNaira: number;
   buyerFeeMinNetNaira?: number;
+  deliveryFeeNaira?: number;
+  ojaDeliveryCutPercent?: number;
+  vendorMinWithdrawNaira?: number;
+  runnerMinWithdrawNaira?: number;
   monthlyPlanNaira: number;
   semesterPlanNaira?: number;
   yearlyPlanNaira: number;
@@ -404,6 +408,8 @@ export interface StallWallet {
   pendingPayouts: number;
   credits: number;
   settledSales?: number;
+  minWithdrawNaira?: number;
+  canWithdraw?: boolean;
   bankReady: boolean;
   bankName?: string | null;
   accountName?: string | null;
@@ -442,7 +448,16 @@ export interface Order {
   amount: number;
   quantity?: number;
   status: 'owed' | 'paid' | 'collected' | 'cancelled';
-  fulfillmentStatus?: 'placed' | 'accepted' | 'preparing' | 'ready' | 'collected' | 'cancelled' | null;
+  fulfillmentStatus?:
+    | 'placed'
+    | 'accepted'
+    | 'preparing'
+    | 'ready'
+    | 'out_for_delivery'
+    | 'delivered'
+    | 'collected'
+    | 'cancelled'
+    | null;
   /** 'squad' is old rows only — treat like 'paystack' (paid online). */
   paymentMethod?: 'cash' | 'transfer' | 'paystack' | 'squad' | null;
   paymentRef?: string | null;
@@ -465,6 +480,13 @@ export interface Order {
   address?: Address | null;
   pickupCode?: string | null;
   hasPickupCode?: boolean;
+  dropoffCode?: string | null;
+  hasDropoffCode?: boolean;
+  deliveryFee?: number | null;
+  runner?: { id?: number; displayName?: string | null; username?: string | null } | null;
+  runnerClaimedAt?: string | null;
+  handedToRunnerAt?: string | null;
+  deliveredAt?: string | null;
   issueStatus?: 'none' | 'open' | 'resolved' | 'refunded' | null;
   issueReason?: string | null;
   issueNote?: string | null;
@@ -576,9 +598,32 @@ export interface AuthUser {
   provider?: string | null;
   confirmed?: boolean;
   profileComplete?: boolean;
+  deliveryRunnerOptIn?: boolean;
   avatar?: MediaAsset | null;
   university?: Pick<University, 'documentId' | 'name' | 'slug' | 'location' | 'latitude' | 'longitude'> | null;
   role?: { type?: string; name?: string } | string;
+}
+
+export interface RunnerWallet {
+  balance: number;
+  available: number;
+  held: number;
+  pendingPayouts: number;
+  credits: number;
+  minWithdrawNaira?: number;
+  canWithdraw?: boolean;
+  entries: Array<{
+    documentId: string;
+    direction: string;
+    reason: string;
+    amount: number;
+    status: string;
+    ref?: string | null;
+    note?: string | null;
+    createdAt?: string;
+    orderCode?: string | null;
+    settlement?: string;
+  }>;
 }
 
 export interface BuyerVerifyPending {

@@ -49,6 +49,7 @@ import {
   Order,
   Product,
   Review,
+  RunnerWallet,
   SalesBook,
   SalesRange,
   Shop,
@@ -322,6 +323,10 @@ export class ApiService {
       buyerFeePercent?: number;
       buyerFeeCapNaira?: number;
       buyerFeeMinNetNaira?: number;
+      deliveryFeeNaira?: number;
+      ojaDeliveryCutPercent?: number;
+      vendorMinWithdrawNaira?: number;
+      runnerMinWithdrawNaira?: number;
       monthlyPlanNaira?: number;
       semesterPlanNaira?: number;
       yearlyPlanNaira?: number;
@@ -706,11 +711,71 @@ export class ApiService {
 
   updateBuyerProfile(
     token: string,
-    input: { displayName?: string; name?: string; phone?: string; university?: string; avatar?: number },
+    input: {
+      displayName?: string;
+      name?: string;
+      phone?: string;
+      university?: string;
+      avatar?: number;
+      deliveryRunnerOptIn?: boolean;
+    },
   ) {
     return this.http.put<{ data: AuthUser }>(
       `${this.base}/api/auth/buyer/profile`,
       { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  deliveryJobs(token: string) {
+    return this.http.get<ListResponse<Order>>(`${this.base}/api/delivery/jobs`, {
+      headers: this.auth(token),
+    });
+  }
+
+  deliveryMine(token: string) {
+    return this.http.get<ListResponse<Order>>(`${this.base}/api/delivery/mine`, {
+      headers: this.auth(token),
+    });
+  }
+
+  deliveryWallet(token: string) {
+    return this.http.get<{ data: RunnerWallet }>(`${this.base}/api/delivery/wallet`, {
+      headers: this.auth(token),
+    });
+  }
+
+  deliveryWithdraw(
+    token: string,
+    input: { bankName: string; accountName: string; accountNumber: string; amount?: number },
+  ) {
+    return this.http.post<{ data: RunnerWallet }>(
+      `${this.base}/api/delivery/wallet/withdraw`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
+  }
+
+  claimDelivery(token: string, orderId: string) {
+    return this.http.post<{ data: Order }>(
+      `${this.base}/api/orders/${orderId}/runner/claim`,
+      {},
+      { headers: this.auth(token) },
+    );
+  }
+
+  handoffToRunner(token: string, orderId: string, pickupCode: string) {
+    return this.http.post<{ data: Order }>(
+      `${this.base}/api/orders/${orderId}/runner/handoff`,
+      { data: { pickupCode } },
+      { headers: this.auth(token) },
+    );
+  }
+
+  confirmDropoff(token: string, orderId: string, dropoffCode: string) {
+    return this.http.post<{ data: Order }>(
+      `${this.base}/api/orders/${orderId}/dropoff/confirm`,
+      { data: { dropoffCode } },
       { headers: this.auth(token) },
     );
   }
@@ -1117,6 +1182,12 @@ export class ApiService {
     },
   ) {
     return this.http.post<{ data: Order }>(`${this.base}/api/orders`, { data: input }, { headers: this.auth(token) });
+  }
+
+  getOrder(token: string, documentId: string) {
+    return this.http.get<{ data: Order }>(`${this.base}/api/orders/${documentId}`, {
+      headers: this.auth(token),
+    });
   }
 
   settleOrder(

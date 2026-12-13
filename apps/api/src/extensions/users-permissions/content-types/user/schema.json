@@ -69,6 +69,10 @@
       "type": "relation",
       "relation": "manyToOne",
       "target": "api::university.university"
+    },
+    "deliveryRunnerOptIn": {
+      "type": "boolean",
+      "default": false
     }
   }
 }

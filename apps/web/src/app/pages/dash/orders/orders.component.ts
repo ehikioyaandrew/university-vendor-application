@@ -237,6 +237,29 @@ export class DashOrdersComponent {
     });
   }
 
+  handToRunner(order: Order) {
+    const token = this.stall.token;
+    if (!token) return;
+    const pickupCode = this.pickupCode.trim();
+    if (pickupCode.replace(/\D/g, '').length < 4) {
+      this.notify.fail('Enter the pickup code the runner shows.');
+      return;
+    }
+    this.busy = true;
+    this.api.handoffToRunner(token, order.documentId, pickupCode).subscribe({
+      next: () => {
+        this.busy = false;
+        this.pickupCode = '';
+        this.notify.ok('Handed to runner — buyer will confirm drop-off.');
+        this.stall.refreshLive();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.notify.fail(err?.error?.error?.message || 'Could not hand off to runner.');
+      },
+    });
+  }
+
   resolveIssue(order: Order) {
     const token = this.stall.token;
     if (!token) return;
@@ -264,7 +287,9 @@ export class DashOrdersComponent {
     if (value === 'placed') return 'Placed';
     if (value === 'accepted') return 'Accepted';
     if (value === 'preparing') return 'Preparing';
-    if (value === 'ready') return 'Ready';
+    if (value === 'ready') return order.fulfillment === 'delivery' ? 'Ready for runner' : 'Ready';
+    if (value === 'out_for_delivery') return 'With runner';
+    if (value === 'delivered') return 'Delivered';
     if (value === 'collected') return 'Collected';
     if (value === 'cancelled') return 'Cancelled';
     return value;

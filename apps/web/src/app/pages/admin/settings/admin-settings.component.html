@@ -100,6 +100,37 @@
       stall order; multi-shop carts pay once on Paystack.
     </p>
 
+    <hr class="section-rule" />
+    <h2 class="section-title">Campus delivery</h2>
+    <p class="fee-note">
+      Flat fee per campus run. Oja takes a cut of that fee only — food totals stay with the stall. Runner earns the rest after the buyer confirms drop-off.
+    </p>
+    <app-field label="Delivery fee (₦)">
+      <p-inputnumber name="deliveryFee" [(ngModel)]="settings.deliveryFeeNaira" [min]="0" [fluid]="true" />
+    </app-field>
+    <app-field label="Oja cut of delivery fee">
+      <p-inputnumber
+        name="deliveryCut"
+        [(ngModel)]="settings.ojaDeliveryCutPercent"
+        [min]="0"
+        [max]="50"
+        [fluid]="true"
+        suffix="%"
+      />
+    </app-field>
+    <p class="fee-note">
+      Default <strong>₦400</strong> fee · <strong>20%</strong> Oja (₦80) · runner keeps <strong>₦320</strong>.
+    </p>
+    <app-field label="Stall min withdraw (₦)">
+      <p-inputnumber name="vendorMin" [(ngModel)]="settings.vendorMinWithdrawNaira" [min]="0" [fluid]="true" />
+    </app-field>
+    <app-field label="Runner min withdraw (₦)">
+      <p-inputnumber name="runnerMin" [(ngModel)]="settings.runnerMinWithdrawNaira" [min]="0" [fluid]="true" />
+    </app-field>
+    <p class="fee-note">
+      Default floors: stalls <strong>₦3,000</strong>, runners <strong>₦2,500</strong> — stops tiny balance spam.
+    </p>
+
     <app-field label="Semester stall plan (₦)">
       <p-inputnumber
         name="semesterPlan"

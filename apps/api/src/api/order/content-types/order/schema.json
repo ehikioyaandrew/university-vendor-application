@@ -18,7 +18,16 @@
     },
     "fulfillmentStatus": {
       "type": "enumeration",
-      "enum": ["placed", "accepted", "preparing", "ready", "collected", "cancelled"],
+      "enum": [
+        "placed",
+        "accepted",
+        "preparing",
+        "ready",
+        "out_for_delivery",
+        "delivered",
+        "collected",
+        "cancelled"
+      ],
       "default": "placed"
     },
     "shop": {
@@ -57,6 +66,16 @@
     "platformFee": { "type": "integer", "min": 0 },
     "paystackSplit": { "type": "boolean", "default": false },
     "pickupCode": { "type": "string" },
+    "dropoffCode": { "type": "string" },
+    "deliveryFee": { "type": "integer", "min": 0 },
+    "runner": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "runnerClaimedAt": { "type": "datetime" },
+    "handedToRunnerAt": { "type": "datetime" },
+    "deliveredAt": { "type": "datetime" },
     "issueStatus": {
       "type": "enumeration",
       "enum": ["none", "open", "resolved", "refunded"],

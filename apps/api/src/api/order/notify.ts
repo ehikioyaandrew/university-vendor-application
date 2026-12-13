@@ -223,6 +223,8 @@ const STATUS_COPY: Record<string, string> = {
   accepted: 'was accepted by the stall',
   preparing: 'is being prepared',
   ready: 'is ready for pickup',
+  out_for_delivery: 'is with a campus runner — heading to you',
+  delivered: 'was delivered',
   collected: 'was collected',
   cancelled: 'was cancelled',
   resolved: 'problem was marked resolved',

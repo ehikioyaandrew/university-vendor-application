@@ -136,12 +136,14 @@ export function emitToMarket(event: string, payload: unknown) {
 export function emitOrderPulse(input: {
   shopId?: string | null;
   buyerId?: number | string | null;
+  runnerId?: number | string | null;
   event: 'order:created' | 'order:updated' | 'order:paid';
   order?: unknown;
 }) {
   const body = { order: input.order, at: Date.now() };
   emitToShop(input.shopId, input.event, body);
   emitToUser(input.buyerId, input.event, body);
+  emitToUser(input.runnerId, input.event, body);
   if (input.shopId) emitToShop(input.shopId, 'stall:refresh', { reason: input.event, at: Date.now() });
   // Control room money / peek tables stay live.
   emitAdminPulse(input.event);

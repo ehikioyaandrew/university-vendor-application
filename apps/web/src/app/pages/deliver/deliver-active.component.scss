@@ -1,0 +1,148 @@
+:host {
+  display: block;
+}
+
+.page-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.page-shell__main {
+  flex: 1 0 auto;
+  padding-bottom: 4.75rem;
+}
+
+.run-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+.brand {
+  color: var(--orange);
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.pill {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--orange-soft);
+  color: var(--orange-deep);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.stage {
+  display: inline-flex;
+  margin: 0 0 0.5rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: #e8f6ee;
+  color: #1b7a4a;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+h1 {
+  margin: 0 0 0.45rem;
+  font-family: var(--display);
+  font-size: clamp(1.75rem, 5vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.lede {
+  margin: 0 0 1.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  max-width: 36ch;
+}
+
+.code-card {
+  margin-bottom: 0.85rem;
+  padding: 1.1rem 1.15rem;
+  border-radius: 18px;
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
+}
+
+.code-card.dim {
+  opacity: 0.72;
+}
+
+.code-card__label {
+  margin: 0 0 0.35rem;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.code-card__hint {
+  margin: 0 0 0.55rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.code {
+  display: block;
+  font-family: var(--display);
+  font-size: 2.5rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+
+.code-card__foot {
+  margin: 0.65rem 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.buyer {
+  margin: 1rem 0 1.25rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: 16px;
+  background: #e8f6ee;
+  color: #1b7a4a;
+}
+
+.buyer strong {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.buyer span {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.back {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+
+.empty {
+  color: var(--muted);
+  font-weight: 600;
+}

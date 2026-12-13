@@ -51,11 +51,17 @@
         <h2>Release money waiting on bank</h2>
         <p class="muted">
           ₦{{ wallet.available | number }} is still waiting on bank. Ask Oja to send it to your saved account. Sales already settled to your bank stay out of this.
+          Minimum release is ₦{{ (wallet.minWithdrawNaira || 3000) | number }}.
         </p>
+        @if (wallet.available < (wallet.minWithdrawNaira || 3000)) {
+          <p class="muted">
+            Keep selling — you need ₦{{ (wallet.minWithdrawNaira || 3000) | number }} before you can release.
+          </p>
+        }
         <p-button
           label="Release waiting money"
           [loading]="busy"
-          [disabled]="busy || !wallet.bankReady || wallet.pendingPayouts > 0"
+          [disabled]="busy || !wallet.canWithdraw"
           (onClick)="releaseHeld()"
         />
       </section>
