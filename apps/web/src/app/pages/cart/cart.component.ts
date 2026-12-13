@@ -54,8 +54,15 @@ export class CartComponent {
     return 'Pay with Paystack';
   }
 
+  /** One student-facing fee (Oja keep + Paystack gateway), not two confusing lines. */
+  get campusFee() {
+    const combined = Number(this.cart.checkoutFee || 0);
+    if (combined > 0) return combined;
+    return Math.max(0, Number(this.cart.ojaFee || 0) + Number(this.cart.paystackFee || 0));
+  }
+
   get cardPayHint() {
-    return 'Campus fee ~4%: Oja 2.5% + Paystack ~1.5%. Pay places one order per stall; stalls keep the listed total. Or pay cash when you collect.';
+    return 'One campus fee covers card checkout — stalls keep listed prices. Pay creates one order per stall. Or pay cash when you collect.';
   }
 
   thumb(row: CartLine): string | null {

@@ -859,6 +859,14 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
         number
       > &
       Schema.Attribute.DefaultTo<400>;
+    deliveryMinCartNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<1500>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::ops.ops'> &
       Schema.Attribute.Private;
