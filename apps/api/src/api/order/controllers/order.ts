@@ -18,10 +18,22 @@ import {
   validPaystackSignature,
   verifyPaystackPayment,
 } from '../../ops/paystack';
-import { creditPaystackSale } from '../../wallet-entry/ledger';
+import { creditDeliveryFee, creditPaystackSale, runnerWalletSummary } from '../../wallet-entry/ledger';
 
-const FULFILLMENT = ['placed', 'accepted', 'preparing', 'ready', 'collected', 'cancelled'] as const;
+const FULFILLMENT = [
+  'placed',
+  'accepted',
+  'preparing',
+  'ready',
+  'out_for_delivery',
+  'delivered',
+  'collected',
+  'cancelled',
+] as const;
 type FulfillmentStatus = (typeof FULFILLMENT)[number];
+
+/** Campus delivery fee held until the buyer confirms drop-off (₦). */
+const DEFAULT_DELIVERY_FEE = 400;
 
 async function markOrderGatewayPaid(
   strapi: Core.Strapi,
@@ -134,8 +146,64 @@ async function markAllOrdersPaidByRef(strapi: Core.Strapi, ref: string) {
 
 function withoutPickupCode(order: any) {
   if (!order || typeof order !== 'object') return order;
-  const { pickupCode: _hidden, ...rest } = order;
-  return { ...rest, hasPickupCode: !!order.pickupCode };
+  const { pickupCode: _hidden, dropoffCode: _drop, ...rest } = order;
+  return {
+    ...rest,
+    hasPickupCode: !!order.pickupCode,
+    hasDropoffCode: !!order.dropoffCode,
+  };
+}
+
+/** Codes by role: stall sees pickup, buyer sees dropoff, runner sees both. */
+function orderForViewer(
+  order: any,
+  viewer: { kind: 'buyer' | 'seller' | 'runner' | 'other' },
+) {
+  if (!order || typeof order !== 'object') return order;
+  const isDelivery = order.fulfillment === 'delivery';
+  if (viewer.kind === 'runner') {
+    return {
+      ...order,
+      hasPickupCode: !!order.pickupCode,
+      hasDropoffCode: !!order.dropoffCode,
+    };
+  }
+  if (viewer.kind === 'buyer') {
+    if (!isDelivery) return order;
+    const { pickupCode: _hidden, ...rest } = order;
+    return {
+      ...rest,
+      hasPickupCode: !!order.pickupCode,
+      hasDropoffCode: !!order.dropoffCode,
+      dropoffCode: order.dropoffCode || null,
+    };
+  }
+  if (viewer.kind === 'seller') {
+    const { dropoffCode: _drop, ...rest } = withoutPickupCode(order);
+    return {
+      ...rest,
+      pickupCode: order.pickupCode || undefined,
+      hasPickupCode: !!order.pickupCode,
+      hasDropoffCode: !!order.dropoffCode,
+    };
+  }
+  return withoutPickupCode(order);
+}
+
+async function userCampusDocumentId(strapi: Core.Strapi, userId: number) {
+  const row = await strapi.db.query('plugin::users-permissions.user').findOne({
+    where: { id: userId },
+    populate: ['university'],
+  });
+  return row?.university?.documentId || null;
+}
+
+function deliveryCreatePatch(fulfillment: string) {
+  if (fulfillment !== 'delivery') return {};
+  return {
+    dropoffCode: newPickupCode(),
+    deliveryFee: DEFAULT_DELIVERY_FEE,
+  };
 }
 
 async function requireOjaAdmin(strapi: Core.Strapi, ctx: any) {
@@ -251,8 +319,9 @@ const orderPopulate = {
   receipt: true,
   buyerAvatar: true,
   product: { populate: { image: true, gallery: true } },
-  shop: true,
+  shop: { populate: { university: true } },
   customer: { populate: { avatar: true } },
+  runner: true,
   address: true,
   items: { populate: { product: { populate: { image: true, gallery: true } } } },
 } as any;
@@ -466,6 +535,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           customer: user.documentId || user.id,
           pickupCode: newPickupCode(),
           issueStatus: 'none',
+          ...deliveryCreatePatch(fulfillment),
           ...(pay === 'paystack' && payEmail ? { buyerEmail: payEmail } : {}),
           ...(avatarId ? { buyerAvatar: avatarId } : {}),
           ...(body.address ? { address: body.address } : {}),
@@ -727,6 +797,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
             customer: user.documentId || user.id,
             pickupCode: newPickupCode(),
             issueStatus: 'none',
+            ...deliveryCreatePatch(fulfillment),
             ...(pay === 'paystack' && payEmail ? { buyerEmail: payEmail } : {}),
             ...(avatarId ? { buyerAvatar: avatarId } : {}),
             ...(body.address ? { address: body.address } : {}),
@@ -1134,7 +1205,9 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       sort: 'createdAt:desc',
       limit: 500,
     });
-    ctx.body = { data: orders };
+    ctx.body = {
+      data: (orders as any[]).map((row) => orderForViewer(row, { kind: 'buyer' })),
+    };
   },
 
   async find(ctx) {
@@ -1229,6 +1302,11 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     }
 
     const markingCollected = data.status === 'collected' || data.fulfillmentStatus === 'collected';
+    if (markingCollected && (saved as { fulfillment?: string }).fulfillment === 'delivery') {
+      return ctx.badRequest(
+        'Campus delivery: enter the pickup code to hand off to the runner, then the buyer confirms drop-off',
+      );
+    }
     if (markingCollected && saved.pickupCode) {
       const given = String(body.pickupCode || '').replace(/\D/g, '');
       if (given !== String(saved.pickupCode)) {
@@ -1323,10 +1401,19 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     })) as any;
     const ownsShop = Boolean(shop && order?.shop?.documentId === shop.documentId);
     const ownsOrder = order?.customer?.id === user.id;
-    if (!order || (!ownsShop && !ownsOrder)) {
+    const isRunner = order?.runner?.id === user.id;
+    if (!order || (!ownsShop && !ownsOrder && !isRunner)) {
       return ctx.notFound();
     }
-    ctx.body = { data: ownsOrder ? order : withoutPickupCode(order) };
+    if (isRunner) {
+      ctx.body = { data: orderForViewer(order, { kind: 'runner' }) };
+      return;
+    }
+    if (ownsOrder) {
+      ctx.body = { data: orderForViewer(order, { kind: 'buyer' }) };
+      return;
+    }
+    ctx.body = { data: withoutPickupCode(order) };
   },
 
   /** Start Paystack for one order (buyer, or the seller taking an online payment for their own order). */
@@ -1519,5 +1606,231 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       }
     }
     ctx.body = { ok: true };
+  },
+
+  /** Open campus delivery jobs — same university as the runner only. */
+  async deliveryJobs(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const campusId = await userCampusDocumentId(strapi, user.id);
+    if (!campusId) {
+      return ctx.badRequest('Pick your campus before going online to deliver');
+    }
+
+    const rows = await strapi.documents('api::order.order').findMany({
+      filters: {
+        fulfillment: 'delivery',
+        fulfillmentStatus: 'ready',
+        status: { $in: ['paid', 'owed'] },
+        runner: { id: { $null: true } },
+        shop: { university: { documentId: campusId } },
+      },
+      populate: orderPopulate,
+      sort: 'updatedAt:desc',
+      limit: 40,
+    });
+
+    ctx.body = {
+      data: (rows as any[]).map((row) => withoutPickupCode(row)),
+      meta: { campusId, feeDefault: DEFAULT_DELIVERY_FEE },
+    };
+  },
+
+  /** Active + recent runs claimed by this student runner. */
+  async deliveryMine(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const rows = await strapi.documents('api::order.order').findMany({
+      filters: { runner: { id: user.id } },
+      populate: orderPopulate,
+      sort: 'updatedAt:desc',
+      limit: 40,
+    });
+    ctx.body = {
+      data: (rows as any[]).map((row) => orderForViewer(row, { kind: 'runner' })),
+    };
+  },
+
+  async deliveryWallet(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    ctx.body = { data: await runnerWalletSummary(strapi, user.id) };
+  },
+
+  async claimDelivery(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const campusId = await userCampusDocumentId(strapi, user.id);
+    if (!campusId) {
+      return ctx.badRequest('Pick your campus before claiming a run');
+    }
+
+    const order = (await strapi.documents('api::order.order').findOne({
+      documentId: ctx.params.id,
+      populate: orderPopulate,
+    })) as any;
+    if (!order || order.fulfillment !== 'delivery') return ctx.notFound('Delivery job not found');
+    if (order.runner?.id) return ctx.badRequest('Another runner already claimed this job');
+    if (order.fulfillmentStatus !== 'ready') {
+      return ctx.badRequest('This order is not ready for a runner yet');
+    }
+    if (order.status === 'cancelled') return ctx.badRequest('This order was cancelled');
+    if (order.customer?.id === user.id) {
+      return ctx.badRequest('You cannot deliver your own order');
+    }
+    const shopCampus = order.shop?.university?.documentId;
+    if (!shopCampus || shopCampus !== campusId) {
+      return ctx.forbidden('Runs stay on your campus only');
+    }
+
+    await strapi.db.query('plugin::users-permissions.user').update({
+      where: { id: user.id },
+      data: { deliveryRunnerOptIn: true },
+    });
+
+    const updated = await strapi.documents('api::order.order').update({
+      documentId: order.documentId,
+      data: {
+        runner: user.id,
+        runnerClaimedAt: new Date().toISOString(),
+        ...(order.deliveryFee == null ? { deliveryFee: DEFAULT_DELIVERY_FEE } : {}),
+        ...(!order.dropoffCode ? { dropoffCode: newPickupCode() } : {}),
+      },
+      populate: orderPopulate,
+    });
+
+    const shopId = order.shop?.documentId;
+    const buyerId = order.customer?.id;
+    emitOrderPulse({
+      shopId,
+      buyerId,
+      runnerId: user.id,
+      event: 'order:updated',
+      order: orderForViewer(updated, { kind: 'runner' }),
+    });
+    ctx.body = { data: orderForViewer(updated, { kind: 'runner' }) };
+  },
+
+  /** Stall confirms the runner pickup code → out for delivery. */
+  async handoffToRunner(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.forbidden('Stall only');
+
+    const order = (await strapi.documents('api::order.order').findOne({
+      documentId: ctx.params.id,
+      populate: orderPopulate,
+    })) as any;
+    if (!order || order.shop?.documentId !== shop.documentId) return ctx.notFound();
+    if (order.fulfillment !== 'delivery') {
+      return ctx.badRequest('This order is pickup, not campus delivery');
+    }
+    if (!order.runner?.id) return ctx.badRequest('No runner has claimed this job yet');
+    if (order.fulfillmentStatus === 'out_for_delivery' || order.fulfillmentStatus === 'delivered') {
+      return ctx.badRequest('Already handed to the runner');
+    }
+    if (order.fulfillmentStatus !== 'ready') {
+      return ctx.badRequest('Mark the order ready before handing to a runner');
+    }
+
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const given = String(body.pickupCode || '').replace(/\D/g, '');
+    if (!order.pickupCode || given !== String(order.pickupCode)) {
+      return ctx.badRequest('Enter the pickup code the runner shows');
+    }
+
+    const updated = await strapi.documents('api::order.order').update({
+      documentId: order.documentId,
+      data: {
+        fulfillmentStatus: 'out_for_delivery',
+        handedToRunnerAt: new Date().toISOString(),
+      },
+      populate: orderPopulate,
+    });
+
+    await notifyOrderProgress(strapi, {
+      orderDocumentId: order.documentId,
+      status: 'out_for_delivery',
+    }).catch((err) => {
+      strapi.log.warn(`Order status notice skip: ${(err as Error)?.message || err}`);
+    });
+
+    emitOrderPulse({
+      shopId: shop.documentId,
+      buyerId: order.customer?.id,
+      runnerId: order.runner.id,
+      event: 'order:updated',
+      order: withoutPickupCode(updated),
+    });
+    ctx.body = { data: withoutPickupCode(updated) };
+  },
+
+  /** Buyer confirms the drop-off code → delivered + runner fee credited. */
+  async confirmDropoff(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+
+    const order = (await strapi.documents('api::order.order').findOne({
+      documentId: ctx.params.id,
+      populate: orderPopulate,
+    })) as any;
+    if (!order) return ctx.notFound();
+    if (order.customer?.id !== user.id) return ctx.forbidden('Only the buyer can confirm drop-off');
+    if (order.fulfillment !== 'delivery') {
+      return ctx.badRequest('This order is not a campus delivery');
+    }
+    if (order.fulfillmentStatus === 'delivered' || order.status === 'collected') {
+      ctx.body = { data: orderForViewer(order, { kind: 'buyer' }) };
+      return;
+    }
+    if (order.fulfillmentStatus !== 'out_for_delivery') {
+      return ctx.badRequest('Wait until the runner has picked up at the stall');
+    }
+
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const given = String(body.dropoffCode || '').replace(/\D/g, '');
+    if (!order.dropoffCode || given !== String(order.dropoffCode)) {
+      return ctx.badRequest('Enter the drop-off code the runner shows');
+    }
+
+    const updated = await strapi.documents('api::order.order').update({
+      documentId: order.documentId,
+      data: {
+        fulfillmentStatus: 'delivered',
+        status: 'collected',
+        deliveredAt: new Date().toISOString(),
+        ...(!order.paidAt && order.paymentMethod
+          ? { paidAt: new Date().toISOString() }
+          : {}),
+      },
+      populate: orderPopulate,
+    });
+
+    const fee = Math.max(0, Math.round(Number(order.deliveryFee ?? DEFAULT_DELIVERY_FEE)));
+    if (order.runner?.id && fee > 0) {
+      await creditDeliveryFee(strapi, {
+        runnerUserId: order.runner.id,
+        orderDocumentId: order.documentId,
+        amount: fee,
+        orderCode: order.code,
+      });
+    }
+
+    await notifyOrderProgress(strapi, {
+      orderDocumentId: order.documentId,
+      status: 'delivered',
+    }).catch((err) => {
+      strapi.log.warn(`Order status notice skip: ${(err as Error)?.message || err}`);
+    });
+
+    emitOrderPulse({
+      shopId: order.shop?.documentId,
+      buyerId: user.id,
+      runnerId: order.runner?.id,
+      event: 'order:updated',
+      order: orderForViewer(updated, { kind: 'buyer' }),
+    });
+    ctx.body = { data: orderForViewer(updated, { kind: 'buyer' }) };
   },
 }));

@@ -1011,7 +1011,16 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
     fulfillment: Schema.Attribute.Enumeration<['pickup', 'delivery']> &
       Schema.Attribute.DefaultTo<'pickup'>;
     fulfillmentStatus: Schema.Attribute.Enumeration<
-      ['placed', 'accepted', 'preparing', 'ready', 'collected', 'cancelled']
+      [
+        'placed',
+        'accepted',
+        'preparing',
+        'ready',
+        'out_for_delivery',
+        'delivered',
+        'collected',
+        'cancelled',
+      ]
     > &
       Schema.Attribute.DefaultTo<'placed'>;
     items: Schema.Attribute.Relation<'oneToMany', 'api::order-item.order-item'>;
@@ -1027,6 +1036,21 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
     paymentRef: Schema.Attribute.String;
     paystackSplit: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     pickupCode: Schema.Attribute.String;
+    dropoffCode: Schema.Attribute.String;
+    deliveryFee: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    runner: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    runnerClaimedAt: Schema.Attribute.DateTime;
+    handedToRunnerAt: Schema.Attribute.DateTime;
+    deliveredAt: Schema.Attribute.DateTime;
     issueStatus: Schema.Attribute.Enumeration<
       ['none', 'open', 'resolved', 'refunded']
     > &
@@ -1443,10 +1467,15 @@ export interface ApiWalletEntryWalletEntry extends Struct.CollectionTypeSchema {
         'payout',
         'adjustment',
         'ai_pack',
+        'delivery_fee',
       ]
     > &
       Schema.Attribute.Required;
     ref: Schema.Attribute.String;
+    runner: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
     settlement: Schema.Attribute.Enumeration<['held', 'auto']> &
       Schema.Attribute.DefaultTo<'held'>;
     shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
@@ -1926,6 +1955,8 @@ export interface PluginUsersPermissionsUser
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    deliveryRunnerOptIn: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     displayName: Schema.Attribute.String;
     email: Schema.Attribute.Email &
       Schema.Attribute.Required &

@@ -238,7 +238,14 @@
             <p-button label="Preparing" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="preparing(order)" />
           }
           @if (order.fulfillmentStatus === 'preparing' || order.fulfillmentStatus === 'accepted') {
-            <p-button label="Ready for pickup" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="ready(order)" />
+            <p-button
+              [label]="order.fulfillment === 'delivery' ? 'Ready for runner' : 'Ready for pickup'"
+              severity="secondary"
+              [outlined]="true"
+              [loading]="busy"
+              [disabled]="busy"
+              (onClick)="ready(order)"
+            />
           }
           @if (order.issueStatus === 'open') {
             <div class="pay-box">
@@ -246,7 +253,22 @@
               <p-button label="Mark problem resolved" severity="secondary" [outlined]="true" [loading]="busy" (onClick)="resolveIssue(order)" />
             </div>
           }
-          @if (order.status === 'paid' || order.fulfillmentStatus === 'ready') {
+          @if (order.fulfillment === 'delivery' && order.fulfillmentStatus === 'ready' && order.runner) {
+            <div class="pay-box">
+              <p>Runner claimed this job — enter the pickup code they show.</p>
+              <app-field label="Pickup code from the runner">
+                <input pInputText name="pickupCode" [(ngModel)]="pickupCode" inputmode="numeric" placeholder="6-digit code" />
+              </app-field>
+              <p-button label="Hand to runner" severity="secondary" [outlined]="true" [loading]="busy" [disabled]="busy" (onClick)="handToRunner(order)" />
+            </div>
+          }
+          @if (order.fulfillment === 'delivery' && order.fulfillmentStatus === 'ready' && !order.runner) {
+            <p class="detail-note">Waiting for a campus runner to claim this delivery.</p>
+          }
+          @if (order.fulfillment === 'delivery' && order.fulfillmentStatus === 'out_for_delivery') {
+            <p class="detail-note">With runner — waiting for the buyer to confirm drop-off.</p>
+          }
+          @if (order.fulfillment !== 'delivery' && (order.status === 'paid' || order.fulfillmentStatus === 'ready')) {
             @if (order.hasPickupCode) {
               <app-field label="Pickup code from the buyer">
                 <input pInputText name="pickupCode" [(ngModel)]="pickupCode" inputmode="numeric" placeholder="6-digit code" />

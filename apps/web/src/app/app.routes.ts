@@ -12,6 +12,8 @@ import { StoreComponent } from './pages/store/store.component';
 import { CartComponent } from './pages/cart/cart.component';
 import { BuyerOrdersComponent } from './pages/buyer-orders/buyer-orders.component';
 import { AccountComponent } from './pages/account/account.component';
+import { DeliverHomeComponent } from './pages/deliver/deliver-home.component';
+import { DeliverActiveComponent } from './pages/deliver/deliver-active.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { DashHomeComponent } from './pages/dash/home/home.component';
 import { DashItemsComponent } from './pages/dash/items/items.component';
@@ -51,6 +53,8 @@ export const routes: Routes = [
   { path: 'cart', component: CartComponent },
   { path: 'orders', component: BuyerOrdersComponent },
   { path: 'account', component: AccountComponent },
+  { path: 'deliver', component: DeliverHomeComponent },
+  { path: 'deliver/:id', component: DeliverActiveComponent },
   { path: 'me', redirectTo: 'account', pathMatch: 'full' },
   { path: 'student-desk', redirectTo: 'account', pathMatch: 'full' },
   { path: 'ops/login', component: AdminLoginComponent },

@@ -301,8 +301,8 @@
                     } @else {
                       <div class="order-panel order-panel--soft">
                         @if (order.status !== 'cancelled') {
-                          <h3>Pickup</h3>
-                          <ol class="pickup-track" aria-label="Pickup progress">
+                          <h3>{{ order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup' }}</h3>
+                          <ol class="pickup-track" aria-label="Order progress">
                             @for (step of progressSteps(order); track step.id) {
                               <li [class.on]="step.state === 'on'" [class.done]="step.state === 'done'">
                                 <i aria-hidden="true"></i>
@@ -313,8 +313,29 @@
                           @if (pickupHint(order); as hint) {
                             <p class="detail-note">{{ hint }}</p>
                           }
-                          @if (order.pickupCode && order.status !== 'collected') {
+                          @if (order.fulfillment !== 'delivery' && order.pickupCode && order.status !== 'collected') {
                             <p class="detail-note">Pickup code <strong>{{ order.pickupCode }}</strong> — show this at the stall.</p>
+                          }
+                          @if (order.fulfillment === 'delivery' && order.fulfillmentStatus === 'out_for_delivery') {
+                            <div class="issue-box">
+                              <p class="rate-title">Confirm drop-off</p>
+                              <p class="issue-help">Enter the code the runner shows when they arrive.</p>
+                              <input
+                                class="dropoff-input"
+                                name="dropoff{{ order.documentId }}"
+                                inputmode="numeric"
+                                placeholder="6-digit code"
+                                [ngModel]="dropoffCode[order.documentId] || ''"
+                                (ngModelChange)="dropoffCode[order.documentId] = $event"
+                              />
+                              <p-button
+                                label="Confirm I received it"
+                                size="small"
+                                styleClass="order-rate"
+                                [loading]="busyId === order.documentId"
+                                (onClick)="confirmDropoff(order)"
+                              />
+                            </div>
                           }
                           @if (order.issueStatus && order.issueStatus !== 'none') {
                             <p class="detail-note">Problem {{ order.issueStatus }}{{ order.issueReason ? ' · ' + issueLabel(order.issueReason) : '' }}</p>

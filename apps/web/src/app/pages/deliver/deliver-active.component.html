@@ -1,0 +1,49 @@
+<div class="page-shell">
+  <app-header />
+
+  <main class="page-shell__main">
+    <div class="run mx-auto w-[min(420px,calc(100%-2rem))] pb-12 pt-3">
+      <header class="run-top">
+        <a routerLink="/deliver" class="brand">OJA</a>
+        <span class="pill">{{ done ? 'DONE' : pickedUp ? 'EN ROUTE' : 'IN PROGRESS' }}</span>
+      </header>
+
+      @if (loading) {
+        <p class="empty">Loading run…</p>
+      } @else if (order) {
+        <p class="stage">ACTIVE RUN</p>
+        <h1>{{ order.shop?.name || 'Stall' }}</h1>
+        <p class="lede">
+          {{ routeLine() }}. Fee ₦{{ fee | number }} stays held until the buyer confirms drop-off.
+        </p>
+
+        <article class="code-card" [class.dim]="pickedUp">
+          <p class="code-card__label">1 · PICKUP AT STALL</p>
+          <p class="code-card__hint">Show this code to the stall</p>
+          <strong class="code">{{ order.pickupCode || '····' }}</strong>
+          <p class="code-card__foot">
+            {{ pickedUp ? 'Stall confirmed handoff — head to the buyer.' : 'Stall confirms handoff — then you head to the buyer.' }}
+          </p>
+        </article>
+
+        <article class="code-card" [class.dim]="!pickedUp || done">
+          <p class="code-card__label">2 · DROP AT BUYER</p>
+          <p class="code-card__hint">Buyer enters this code</p>
+          <strong class="code">{{ order.dropoffCode || '····' }}</strong>
+          <p class="code-card__foot">
+            {{ done ? 'Buyer confirmed — fee released to your runner wallet.' : 'When they confirm, Oja releases ₦' + fee + ' to your runner wallet.' }}
+          </p>
+        </article>
+
+        <aside class="buyer">
+          <strong>{{ buyerLine() }}</strong>
+          <span>Call only if you can’t find the block — keep the food sealed.</span>
+        </aside>
+
+        <a routerLink="/deliver" class="back">{{ done ? 'Back to runner desk' : 'Back to open jobs' }}</a>
+      }
+    </div>
+  </main>
+
+  <app-site-footer />
+</div>

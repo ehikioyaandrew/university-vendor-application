@@ -10,7 +10,7 @@
           <span>· {{ name }}</span>
         </h1>
         <p class="account-lead">
-          Cart, open orders, and recent stalls in one place. Paystack pay and Ready status live on My orders.
+          One account, two jobs. Shop the campus market, or go online as a runner when you want delivery runs.
         </p>
 
         <div class="profile-strip">
@@ -44,6 +44,24 @@
           </div>
         </div>
       </header>
+
+      <section class="mode-cards" aria-label="Shop or Deliver">
+        <a routerLink="/market" class="mode-card">
+          <span class="mode-card__tag">SHOP</span>
+          <h2>Browse stalls &amp; order</h2>
+          <p>Pay with Paystack. Pickup at the stall — or request campus delivery.</p>
+          <span class="mode-card__cta ghost">Open market</span>
+        </a>
+        <a routerLink="/deliver" class="mode-card mode-card--deliver">
+          <span class="mode-card__tag accent">DELIVER</span>
+          <h2>Runner desk</h2>
+          <p>
+            Claim open jobs on
+            {{ campus || 'your campus' }} only. Fees land in your runner wallet after drop-off code.
+          </p>
+          <span class="mode-card__cta">Go online to deliver</span>
+        </a>
+      </section>
 
       <section class="desk-jumps" aria-label="Shortcuts">
         <a routerLink="/cart" class="desk-jump">

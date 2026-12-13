@@ -60,6 +60,7 @@ export class BuyerOrdersComponent {
   rateComment: Record<string, string> = {};
   issueReason: Record<string, string> = {};
   issueNote: Record<string, string> = {};
+  dropoffCode: Record<string, string> = {};
   readonly issueReasons = [
     { value: 'missing', label: 'Missing item' },
     { value: 'wrong', label: 'Wrong item' },
@@ -159,7 +160,15 @@ export class BuyerOrdersComponent {
         const stall = incoming.shop?.name || 'Stall';
         const code = incoming.code || incoming.documentId.slice(0, 8);
         if (incoming.fulfillmentStatus === 'ready') {
-          this.notify.ok(`${stall} marked ${code} Ready — go collect.`);
+          this.notify.ok(
+            incoming.fulfillment === 'delivery'
+              ? `${stall} marked ${code} Ready — a campus runner can claim it.`
+              : `${stall} marked ${code} Ready — go collect.`,
+          );
+        } else if (incoming.fulfillmentStatus === 'out_for_delivery') {
+          this.notify.ok(`${code} is with a runner — confirm drop-off with the code they show.`);
+        } else if (incoming.fulfillmentStatus === 'delivered') {
+          this.notify.ok(`${code} delivered. Enjoy.`);
         } else if (incoming.status === 'paid' || payload?.reason === 'order:paid') {
           this.notify.ok(`${code} is paid.`);
         } else if (incoming.status === 'collected' || incoming.fulfillmentStatus === 'collected') {
@@ -462,6 +471,14 @@ export class BuyerOrdersComponent {
   pickupHint(order: Order) {
     const ful = order.fulfillmentStatus || 'placed';
     if (order.status === 'cancelled' || ful === 'cancelled') return '';
+    if (order.fulfillment === 'delivery') {
+      if (ful === 'ready' && !order.runner) return 'Ready — waiting for a campus runner to claim your delivery.';
+      if (ful === 'ready' && order.runner) return 'Runner claimed — waiting for stall handoff.';
+      if (ful === 'out_for_delivery') return 'Runner is on the way — enter the drop-off code they show.';
+      if (ful === 'delivered' || order.status === 'collected') return '';
+      if (order.status === 'paid') return 'Paid — stall is preparing your campus delivery.';
+      return '';
+    }
     if (ful === 'ready') return 'Ready for pickup — collect at the stall spot.';
     if (ful === 'collected' || order.status === 'collected') return '';
     if (order.status === 'paid') return 'Paid — stall is preparing. We’ll mark Ready when you can collect.';
@@ -481,32 +498,63 @@ export class BuyerOrdersComponent {
     if (value === 'placed') return 'Placed';
     if (value === 'accepted') return 'Accepted';
     if (value === 'preparing') return 'Preparing';
-    if (value === 'ready') return 'Ready for pickup';
+    if (value === 'ready') return order.fulfillment === 'delivery' ? 'Ready for runner' : 'Ready for pickup';
+    if (value === 'out_for_delivery') return 'Out for delivery';
+    if (value === 'delivered') return 'Delivered';
     if (value === 'collected') return 'Collected';
     if (value === 'cancelled') return 'Cancelled';
     return value;
   }
 
   progressSteps(order: Order) {
-    const steps = ['placed', 'accepted', 'preparing', 'ready', 'collected'] as const;
-    const current = order.fulfillmentStatus || 'placed';
+    const steps: string[] =
+      order.fulfillment === 'delivery'
+        ? ['placed', 'accepted', 'preparing', 'ready', 'out_for_delivery', 'delivered']
+        : ['placed', 'accepted', 'preparing', 'ready', 'collected'];
+    let current = order.fulfillmentStatus || 'placed';
+    if (current === 'collected' && order.fulfillment === 'delivery') current = 'delivered';
     if (current === 'cancelled' || order.status === 'cancelled') {
-      return steps.map((id) => ({ id, label: this.stepLabel(id), state: 'idle' as const }));
+      return steps.map((id) => ({ id, label: this.stepLabel(id, order), state: 'idle' as const }));
     }
-    const index = Math.max(0, steps.indexOf(current as (typeof steps)[number]));
+    const index = Math.max(0, steps.indexOf(current));
     return steps.map((id, i) => ({
       id,
-      label: this.stepLabel(id),
+      label: this.stepLabel(id, order),
       state: (i < index ? 'done' : i === index ? 'on' : 'idle') as 'done' | 'on' | 'idle',
     }));
   }
 
-  private stepLabel(id: string) {
+  private stepLabel(id: string, order?: Order) {
     if (id === 'placed') return 'Placed';
     if (id === 'accepted') return 'Accepted';
     if (id === 'preparing') return 'Preparing';
-    if (id === 'ready') return 'Ready';
+    if (id === 'ready') return order?.fulfillment === 'delivery' ? 'Ready' : 'Ready';
+    if (id === 'out_for_delivery') return 'With runner';
+    if (id === 'delivered') return 'Delivered';
     return 'Collected';
+  }
+
+  confirmDropoff(order: Order) {
+    const token = this.session.token();
+    if (!token) return;
+    const code = String(this.dropoffCode[order.documentId] || '').replace(/\D/g, '');
+    if (code.length < 4) {
+      this.notify.fail('Enter the drop-off code the runner shows.');
+      return;
+    }
+    this.busyId = order.documentId;
+    this.api.confirmDropoff(token, order.documentId, code).subscribe({
+      next: () => {
+        this.busyId = '';
+        this.dropoffCode[order.documentId] = '';
+        this.notify.ok('Drop-off confirmed — thanks.');
+        this.reload();
+      },
+      error: (err) => {
+        this.busyId = '';
+        this.notify.fail(err?.error?.error?.message || 'Could not confirm drop-off.');
+      },
+    });
   }
 
   setStars(orderId: string, stars: number) {

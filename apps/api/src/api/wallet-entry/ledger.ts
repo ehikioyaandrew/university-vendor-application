@@ -2,7 +2,14 @@ import type { Core } from '@strapi/strapi';
 import { amountForPlan, normalizePaidPlan, type PaidPlan } from '../shop/subscription';
 
 /** 'squad_sale' is history only — new gateway credits write 'paystack_sale'. */
-export type WalletReason = 'paystack_sale' | 'squad_sale' | 'plan_charge' | 'payout' | 'adjustment' | 'ai_pack';
+export type WalletReason =
+  | 'paystack_sale'
+  | 'squad_sale'
+  | 'plan_charge'
+  | 'payout'
+  | 'adjustment'
+  | 'ai_pack'
+  | 'delivery_fee';
 
 type ShopRow = {
   documentId: string;
@@ -238,6 +245,99 @@ export async function requestHeldRelease(strapi: Core.Strapi, shop: ShopRow) {
       shop: shop.documentId,
     },
   });
+}
+
+/** Credit a campus runner after the buyer confirms the drop-off code. Idempotent by order ref. */
+export async function creditDeliveryFee(
+  strapi: Core.Strapi,
+  input: {
+    runnerUserId: number;
+    orderDocumentId: string;
+    amount: number;
+    orderCode?: string | null;
+  },
+) {
+  const fee = money(input.amount);
+  if (fee <= 0 || !input.runnerUserId) return null;
+
+  const existing = await strapi.documents('api::wallet-entry.wallet-entry').findMany({
+    filters: {
+      reason: 'delivery_fee',
+      ref: input.orderDocumentId,
+      status: 'posted',
+      runner: { id: input.runnerUserId },
+    },
+    limit: 1,
+  });
+  if (existing[0]) return existing[0];
+
+  return strapi.documents('api::wallet-entry.wallet-entry').create({
+    data: {
+      direction: 'credit',
+      reason: 'delivery_fee',
+      amount: fee,
+      status: 'posted',
+      settlement: 'held',
+      ref: input.orderDocumentId,
+      note: `Campus delivery fee${input.orderCode ? ` · ${input.orderCode}` : ''}`,
+      runner: input.runnerUserId,
+      order: input.orderDocumentId,
+    },
+  });
+}
+
+export async function runnerWalletTotals(strapi: Core.Strapi, runnerUserId: number) {
+  const rows = await strapi.documents('api::wallet-entry.wallet-entry').findMany({
+    filters: { runner: { id: runnerUserId } },
+    limit: 5000,
+  });
+  let credits = 0;
+  let debitsPosted = 0;
+  let pendingPayouts = 0;
+  let held = 0;
+  for (const row of rows as any[]) {
+    const amount = money(row.amount);
+    if (row.status === 'cancelled') continue;
+    if (row.direction === 'credit' && row.status === 'posted') {
+      credits += amount;
+      if (row.settlement !== 'auto') held += amount;
+    }
+    if (row.direction === 'debit' && row.status === 'posted') debitsPosted += amount;
+    if (row.direction === 'debit' && row.reason === 'payout' && row.status === 'pending') {
+      pendingPayouts += amount;
+    }
+  }
+  const balance = Math.max(0, credits - debitsPosted - pendingPayouts);
+  return { credits, debitsPosted, pendingPayouts, held, balance, available: balance, entryCount: rows.length };
+}
+
+export async function runnerWalletSummary(strapi: Core.Strapi, runnerUserId: number) {
+  const totals = await runnerWalletTotals(strapi, runnerUserId);
+  const entries = await strapi.documents('api::wallet-entry.wallet-entry').findMany({
+    filters: { runner: { id: runnerUserId } },
+    sort: 'createdAt:desc',
+    limit: 30,
+    populate: { order: true },
+  });
+  return {
+    balance: totals.balance,
+    available: totals.available,
+    held: totals.held,
+    pendingPayouts: totals.pendingPayouts,
+    credits: totals.credits,
+    entries: (entries as any[]).map((row) => ({
+      documentId: row.documentId,
+      direction: row.direction,
+      reason: row.reason,
+      amount: money(row.amount),
+      status: row.status,
+      ref: row.ref || null,
+      note: row.note || null,
+      createdAt: row.createdAt,
+      orderCode: row.order?.code || null,
+      settlement: row.settlement === 'auto' ? 'auto' : 'held',
+    })),
+  };
 }
 
 export async function settlePayout(

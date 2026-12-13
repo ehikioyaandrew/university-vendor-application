@@ -73,6 +73,7 @@ function publicUser(user, university = null) {
     provider: user.provider || 'local',
     confirmed: user.confirmed !== false,
     profileComplete: !!user.profileComplete,
+    deliveryRunnerOptIn: !!user.deliveryRunnerOptIn,
     avatar: publicAvatar(user.avatar),
     university: publicUniversity(university),
     role: user.role
@@ -658,10 +659,13 @@ export default (plugin) => {
       const universityId = String(body.university || body.universityId || '').trim();
       const avatarId = body.avatar != null && body.avatar !== '' ? Number(body.avatar) : null;
 
-      const patch = {};
+      const patch: Record<string, unknown> = {};
       if (displayName.length >= 2) patch.displayName = displayName;
       if (phoneRaw && phoneRaw.length >= 10) patch.phone = phoneRaw;
       if (Number.isFinite(avatarId) && avatarId > 0) patch.avatar = avatarId;
+      if (typeof body.deliveryRunnerOptIn === 'boolean') {
+        patch.deliveryRunnerOptIn = body.deliveryRunnerOptIn;
+      }
 
       let university = null;
       if (universityId) {

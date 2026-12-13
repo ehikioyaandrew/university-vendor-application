@@ -1,0 +1,90 @@
+<div class="page-shell">
+  <app-header />
+
+  <main class="page-shell__main">
+    <div class="runner mx-auto w-[min(420px,calc(100%-2rem))] pb-12 pt-3">
+      <header class="runner-top">
+        <div>
+          <p class="brand">OJA</p>
+          <p class="campus">{{ campus }} · Deliver mode</p>
+        </div>
+        <span class="pill" [class.off]="!online">{{ online ? 'ONLINE' : 'OFFLINE' }}</span>
+      </header>
+
+      <div class="mode" role="tablist" aria-label="Shop or Deliver">
+        <a routerLink="/market" class="mode__tab">Shop</a>
+        <span class="mode__tab on" aria-current="page">Deliver</span>
+      </div>
+
+      <section class="hero" aria-label="Runner desk">
+        <h1>Runner desk</h1>
+        <p>Claim open jobs on {{ campus }} only. Fees land in your runner wallet after the drop-off code.</p>
+      </section>
+
+      <div class="stats">
+        <article>
+          <p>TODAY</p>
+          <strong>₦{{ todayFees | number }}</strong>
+          <span>{{ todayDrops }} drop{{ todayDrops === 1 ? '' : 's' }} done</span>
+        </article>
+        <article class="held">
+          <p>HELD</p>
+          <strong>₦{{ heldFee | number }}</strong>
+          <span>{{ activeRun ? '1 active run' : 'No active run' }}</span>
+        </article>
+      </div>
+
+      @if (activeRun) {
+        <button type="button" class="active-banner" (click)="openActive()">
+          <span>Active run · {{ activeRun.shop?.name || 'Stall' }}</span>
+          <strong>Open codes →</strong>
+        </button>
+      }
+
+      <section class="jobs" aria-label="Open on campus">
+        <div class="jobs__head">
+          <h2>Open on campus</h2>
+          <button type="button" class="ghost" (click)="reload()">Refresh</button>
+        </div>
+
+        @if (loading) {
+          <p class="empty">Loading open runs…</p>
+        } @else if (!jobs.length) {
+          <p class="empty">No open delivery jobs right now. Stay online — stalls mark Ready when food is packed.</p>
+        } @else {
+          <ul>
+            @for (job of jobs; track job.documentId) {
+              <li>
+                <div class="job-top">
+                  <h3>{{ job.shop?.name || 'Stall' }}</h3>
+                  <span class="fee">₦{{ fee(job) | number }}</span>
+                </div>
+                <p>{{ routeLine(job) }}</p>
+                <button
+                  type="button"
+                  class="claim"
+                  [disabled]="!!busyId"
+                  (click)="claim(job)"
+                >
+                  {{ busyId === job.documentId ? 'Claiming…' : 'Claim this run' }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      @if (wallet) {
+        <aside class="wallet">
+          <p>Runner wallet</p>
+          <strong>₦{{ wallet.available | number }} available</strong>
+          <span>Separate from shopping. Withdraw when you hit the minimum.</span>
+        </aside>
+      }
+
+      <a routerLink="/market" class="shop-link">Go shop the market</a>
+    </div>
+  </main>
+
+  <app-site-footer />
+</div>

@@ -15,7 +15,15 @@
     },
     "reason": {
       "type": "enumeration",
-      "enum": ["paystack_sale", "squad_sale", "plan_charge", "payout", "adjustment", "ai_pack"],
+      "enum": [
+        "paystack_sale",
+        "squad_sale",
+        "plan_charge",
+        "payout",
+        "adjustment",
+        "ai_pack",
+        "delivery_fee"
+      ],
       "required": true
     },
     "amount": { "type": "integer", "required": true, "min": 1 },
@@ -36,6 +44,11 @@
       "type": "relation",
       "relation": "manyToOne",
       "target": "api::shop.shop"
+    },
+    "runner": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
     },
     "order": {
       "type": "relation",
