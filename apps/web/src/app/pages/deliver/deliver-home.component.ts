@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
@@ -11,7 +12,7 @@ import { SiteFooterComponent } from '../../shell/site-footer/site-footer.compone
 
 @Component({
   selector: 'app-deliver-home',
-  imports: [HeaderComponent, SiteFooterComponent, RouterLink, DecimalPipe],
+  imports: [HeaderComponent, SiteFooterComponent, RouterLink, DecimalPipe, FormsModule],
   templateUrl: './deliver-home.component.html',
   styleUrl: './deliver-home.component.scss',
 })
@@ -28,6 +29,10 @@ export class DeliverHomeComponent {
   loading = true;
   busyId = '';
   online = true;
+  withdrawBusy = false;
+  bankName = '';
+  accountName = '';
+  accountNumber = '';
 
   get campus() {
     return this.session.user()?.university?.name || 'Your campus';
@@ -132,6 +137,30 @@ export class DeliverHomeComponent {
 
   fee(order: Order) {
     return Math.max(0, Number(order.deliveryFee || 400));
+  }
+
+  withdraw() {
+    const token = this.session.token();
+    if (!token || this.withdrawBusy) return;
+    const bankName = this.bankName.trim();
+    const accountName = this.accountName.trim();
+    const accountNumber = this.accountNumber.replace(/\D/g, '');
+    if (!bankName || !accountName || accountNumber.length < 10) {
+      this.notify.fail('Add bank name, account name, and a valid account number.');
+      return;
+    }
+    this.withdrawBusy = true;
+    this.api.deliveryWithdraw(token, { bankName, accountName, accountNumber }).subscribe({
+      next: (res) => {
+        this.withdrawBusy = false;
+        this.wallet = res.data;
+        this.notify.ok('Payout requested — Oja will send it to your bank.');
+      },
+      error: (err) => {
+        this.withdrawBusy = false;
+        this.notify.fail(err?.error?.error?.message || 'Could not request payout.');
+      },
+    });
   }
 
   routeLine(order: Order) {

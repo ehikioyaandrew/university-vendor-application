@@ -1,4 +1,9 @@
 import type { Core } from '@strapi/strapi';
+import {
+  getOps,
+  runnerMinWithdrawNaira,
+  vendorMinWithdrawNaira,
+} from '../ops/settings';
 import { amountForPlan, normalizePaidPlan, type PaidPlan } from '../shop/subscription';
 
 /** 'squad_sale' is history only — new gateway credits write 'paystack_sale'. */
@@ -87,6 +92,8 @@ export async function walletSummary(strapi: Core.Strapi, shop: ShopRow) {
   const available = Math.max(0, totals.balance - reservedForPlan);
   const entries = await listEntries(strapi, shop.documentId, 30);
   const bankReady = !!(shop.bankName && shop.accountName && shop.accountNumber);
+  const ops = await getOps(strapi);
+  const minWithdraw = vendorMinWithdrawNaira(ops);
   return {
     balance: totals.balance,
     available,
@@ -96,6 +103,8 @@ export async function walletSummary(strapi: Core.Strapi, shop: ShopRow) {
     pendingPayouts: totals.pendingPayouts,
     credits: totals.credits,
     settledSales: totals.settledSales,
+    minWithdrawNaira: minWithdraw,
+    canWithdraw: available >= minWithdraw && bankReady && totals.pendingPayouts === 0,
     bankReady,
     bankName: shop.bankName || null,
     accountName: shop.accountName || null,
@@ -167,7 +176,11 @@ export async function requestPayout(
   note?: string,
 ) {
   const amount = money(amountRaw);
-  if (amount < 1000) throw new Error('Minimum withdraw is ₦1,000');
+  const ops = await getOps(strapi);
+  const minWithdraw = vendorMinWithdrawNaira(ops);
+  if (amount < minWithdraw) {
+    throw new Error(`Minimum withdraw is ₦${minWithdraw.toLocaleString('en-NG')}`);
+  }
   if (!shop.bankName || !shop.accountName || !shop.accountNumber) {
     throw new Error('Add bank details in Settings before requesting a payout');
   }
@@ -232,6 +245,12 @@ export async function requestHeldRelease(strapi: Core.Strapi, shop: ShopRow) {
   }
   const amount = money(summary.available);
   if (amount < 1) throw new Error('No money is waiting on bank');
+  const minWithdraw = summary.minWithdrawNaira;
+  if (amount < minWithdraw) {
+    throw new Error(
+      `Minimum release is ₦${minWithdraw.toLocaleString('en-NG')} — you have ₦${amount.toLocaleString('en-NG')} waiting`,
+    );
+  }
 
   return strapi.documents('api::wallet-entry.wallet-entry').create({
     data: {
@@ -247,7 +266,8 @@ export async function requestHeldRelease(strapi: Core.Strapi, shop: ShopRow) {
   });
 }
 
-/** Credit a campus runner after the buyer confirms the drop-off code. Idempotent by order ref. */
+/** Credit a campus runner after the buyer confirms the drop-off code. Idempotent by order ref.
+ * `amount` is the runner share (after Oja’s cut of the delivery fee). */
 export async function creditDeliveryFee(
   strapi: Core.Strapi,
   input: {
@@ -255,10 +275,12 @@ export async function creditDeliveryFee(
     orderDocumentId: string;
     amount: number;
     orderCode?: string | null;
+    deliveryFee?: number | null;
+    ojaCutPercent?: number | null;
   },
 ) {
-  const fee = money(input.amount);
-  if (fee <= 0 || !input.runnerUserId) return null;
+  const runnerShare = money(input.amount);
+  if (runnerShare <= 0 || !input.runnerUserId) return null;
 
   const existing = await strapi.documents('api::wallet-entry.wallet-entry').findMany({
     filters: {
@@ -271,15 +293,19 @@ export async function creditDeliveryFee(
   });
   if (existing[0]) return existing[0];
 
+  const fee = money(input.deliveryFee ?? runnerShare);
+  const cut = Math.max(0, Math.round(Number(input.ojaCutPercent ?? 0)));
+  const ojaKeep = Math.max(0, fee - runnerShare);
+
   return strapi.documents('api::wallet-entry.wallet-entry').create({
     data: {
       direction: 'credit',
       reason: 'delivery_fee',
-      amount: fee,
+      amount: runnerShare,
       status: 'posted',
       settlement: 'held',
       ref: input.orderDocumentId,
-      note: `Campus delivery fee${input.orderCode ? ` · ${input.orderCode}` : ''}`,
+      note: `Campus delivery${input.orderCode ? ` · ${input.orderCode}` : ''} · fee ₦${fee.toLocaleString('en-NG')} · runner ₦${runnerShare.toLocaleString('en-NG')}${cut ? ` · Oja ${cut}% (₦${ojaKeep.toLocaleString('en-NG')})` : ''}`,
       runner: input.runnerUserId,
       order: input.orderDocumentId,
     },
@@ -319,12 +345,16 @@ export async function runnerWalletSummary(strapi: Core.Strapi, runnerUserId: num
     limit: 30,
     populate: { order: true },
   });
+  const ops = await getOps(strapi);
+  const minWithdraw = runnerMinWithdrawNaira(ops);
   return {
     balance: totals.balance,
     available: totals.available,
     held: totals.held,
     pendingPayouts: totals.pendingPayouts,
     credits: totals.credits,
+    minWithdrawNaira: minWithdraw,
+    canWithdraw: totals.available >= minWithdraw && totals.pendingPayouts === 0,
     entries: (entries as any[]).map((row) => ({
       documentId: row.documentId,
       direction: row.direction,
@@ -338,6 +368,52 @@ export async function runnerWalletSummary(strapi: Core.Strapi, runnerUserId: num
       settlement: row.settlement === 'auto' ? 'auto' : 'held',
     })),
   };
+}
+
+/** Runner cash-out — pending until Oja pays. Requires bank details in the request. */
+export async function requestRunnerPayout(
+  strapi: Core.Strapi,
+  input: {
+    runnerUserId: number;
+    amountRaw?: number;
+    bankName: string;
+    accountName: string;
+    accountNumber: string;
+  },
+) {
+  const bankName = String(input.bankName || '').trim();
+  const accountName = String(input.accountName || '').trim();
+  const accountNumber = String(input.accountNumber || '').replace(/\D/g, '');
+  if (!bankName || !accountName || accountNumber.length < 10) {
+    throw new Error('Add bank name, account name, and account number before withdrawing');
+  }
+
+  const summary = await runnerWalletSummary(strapi, input.runnerUserId);
+  if (summary.pendingPayouts > 0) {
+    throw new Error('A payout is already waiting on Oja');
+  }
+  const amount = money(input.amountRaw ?? summary.available);
+  if (amount < summary.minWithdrawNaira) {
+    throw new Error(
+      `Minimum withdraw is ₦${summary.minWithdrawNaira.toLocaleString('en-NG')} — you have ₦${summary.available.toLocaleString('en-NG')}`,
+    );
+  }
+  if (amount > summary.available) {
+    throw new Error(`Only ₦${summary.available.toLocaleString('en-NG')} available to withdraw`);
+  }
+
+  return strapi.documents('api::wallet-entry.wallet-entry').create({
+    data: {
+      direction: 'debit',
+      reason: 'payout',
+      amount,
+      status: 'pending',
+      settlement: 'held',
+      ref: `runner-payout-${Date.now().toString(36)}`,
+      note: `Runner payout → ${bankName} · ${accountName} · ${accountNumber}`,
+      runner: input.runnerUserId,
+    },
+  });
 }
 
 export async function settlePayout(

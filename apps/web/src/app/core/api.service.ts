@@ -323,6 +323,10 @@ export class ApiService {
       buyerFeePercent?: number;
       buyerFeeCapNaira?: number;
       buyerFeeMinNetNaira?: number;
+      deliveryFeeNaira?: number;
+      ojaDeliveryCutPercent?: number;
+      vendorMinWithdrawNaira?: number;
+      runnerMinWithdrawNaira?: number;
       monthlyPlanNaira?: number;
       semesterPlanNaira?: number;
       yearlyPlanNaira?: number;
@@ -739,6 +743,17 @@ export class ApiService {
     return this.http.get<{ data: RunnerWallet }>(`${this.base}/api/delivery/wallet`, {
       headers: this.auth(token),
     });
+  }
+
+  deliveryWithdraw(
+    token: string,
+    input: { bankName: string; accountName: string; accountNumber: string; amount?: number },
+  ) {
+    return this.http.post<{ data: RunnerWallet }>(
+      `${this.base}/api/delivery/wallet/withdraw`,
+      { data: input },
+      { headers: this.auth(token) },
+    );
   }
 
   claimDelivery(token: string, orderId: string) {

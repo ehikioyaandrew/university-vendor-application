@@ -20,6 +20,12 @@ export default {
     },
     {
       method: 'POST',
+      path: '/delivery/wallet/withdraw',
+      handler: 'order.deliveryWithdraw',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
       path: '/orders/:id/runner/claim',
       handler: 'order.claimDelivery',
       config: { auth: {} },

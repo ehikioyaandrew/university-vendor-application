@@ -42,6 +42,7 @@ const customerActions = [
   'api::order.order.deliveryJobs',
   'api::order.order.deliveryMine',
   'api::order.order.deliveryWallet',
+  'api::order.order.deliveryWithdraw',
   'api::order.order.claimDelivery',
   'api::order.order.confirmDropoff',
   'api::review.review.create',
@@ -102,6 +103,7 @@ const sellerActions = [
   'api::order.order.deliveryJobs',
   'api::order.order.deliveryMine',
   'api::order.order.deliveryWallet',
+  'api::order.order.deliveryWithdraw',
   'api::order.order.claimDelivery',
   'api::order.order.confirmDropoff',
   // Sellers can also buy / leave feedback with the same account.

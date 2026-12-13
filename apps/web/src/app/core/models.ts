@@ -104,6 +104,10 @@ export interface AdminSettings {
   buyerFeePercent: number;
   buyerFeeCapNaira: number;
   buyerFeeMinNetNaira?: number;
+  deliveryFeeNaira?: number;
+  ojaDeliveryCutPercent?: number;
+  vendorMinWithdrawNaira?: number;
+  runnerMinWithdrawNaira?: number;
   monthlyPlanNaira: number;
   semesterPlanNaira?: number;
   yearlyPlanNaira: number;
@@ -404,6 +408,8 @@ export interface StallWallet {
   pendingPayouts: number;
   credits: number;
   settledSales?: number;
+  minWithdrawNaira?: number;
+  canWithdraw?: boolean;
   bankReady: boolean;
   bankName?: string | null;
   accountName?: string | null;
@@ -604,6 +610,8 @@ export interface RunnerWallet {
   held: number;
   pendingPayouts: number;
   credits: number;
+  minWithdrawNaira?: number;
+  canWithdraw?: boolean;
   entries: Array<{
     documentId: string;
     direction: string;

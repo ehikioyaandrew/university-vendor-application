@@ -451,6 +451,18 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (Number.isInteger(Number(body.buyerFeeMinNetNaira))) {
       data.buyerFeeMinNetNaira = Math.max(0, Math.round(Number(body.buyerFeeMinNetNaira)));
     }
+    if (Number.isInteger(Number(body.deliveryFeeNaira))) {
+      data.deliveryFeeNaira = Math.max(0, Math.round(Number(body.deliveryFeeNaira)));
+    }
+    if (Number.isInteger(Number(body.ojaDeliveryCutPercent))) {
+      data.ojaDeliveryCutPercent = Math.min(50, Math.max(0, Math.round(Number(body.ojaDeliveryCutPercent))));
+    }
+    if (Number.isInteger(Number(body.vendorMinWithdrawNaira))) {
+      data.vendorMinWithdrawNaira = Math.max(0, Math.round(Number(body.vendorMinWithdrawNaira)));
+    }
+    if (Number.isInteger(Number(body.runnerMinWithdrawNaira))) {
+      data.runnerMinWithdrawNaira = Math.max(0, Math.round(Number(body.runnerMinWithdrawNaira)));
+    }
     if (Number.isInteger(Number(body.semesterPlanNaira ?? body.monthlyPlanNaira))) {
       const semester = Math.max(0, Math.round(Number(body.semesterPlanNaira ?? body.monthlyPlanNaira)));
       data.semesterPlanNaira = semester;

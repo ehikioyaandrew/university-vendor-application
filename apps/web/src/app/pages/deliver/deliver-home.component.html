@@ -78,7 +78,26 @@
         <aside class="wallet">
           <p>Runner wallet</p>
           <strong>₦{{ wallet.available | number }} available</strong>
-          <span>Separate from shopping. Withdraw when you hit the minimum.</span>
+          <span>
+            Separate from shopping. Min withdraw ₦{{ (wallet.minWithdrawNaira || 2500) | number }}.
+            @if (wallet.pendingPayouts > 0) {
+              A payout is waiting on Oja.
+            }
+          </span>
+          @if (wallet.canWithdraw) {
+            <div class="withdraw">
+              <input [(ngModel)]="bankName" name="bankName" placeholder="Bank name" />
+              <input [(ngModel)]="accountName" name="accountName" placeholder="Account name" />
+              <input [(ngModel)]="accountNumber" name="accountNumber" inputmode="numeric" placeholder="Account number" />
+              <button type="button" class="claim" [disabled]="withdrawBusy" (click)="withdraw()">
+                {{ withdrawBusy ? 'Requesting…' : 'Withdraw available' }}
+              </button>
+            </div>
+          } @else if (wallet.available > 0 && wallet.available < (wallet.minWithdrawNaira || 2500)) {
+            <span class="need-more">
+              Keep running — need ₦{{ (wallet.minWithdrawNaira || 2500) | number }} to cash out.
+            </span>
+          }
         </aside>
       }
 

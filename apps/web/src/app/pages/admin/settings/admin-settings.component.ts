@@ -92,6 +92,10 @@ export class AdminSettingsComponent {
         buyerFeePercent: this.settings.buyerFeePercent,
         buyerFeeCapNaira: this.settings.buyerFeeCapNaira,
         buyerFeeMinNetNaira: this.settings.buyerFeeMinNetNaira ?? 20,
+        deliveryFeeNaira: this.settings.deliveryFeeNaira ?? 400,
+        ojaDeliveryCutPercent: this.settings.ojaDeliveryCutPercent ?? 20,
+        vendorMinWithdrawNaira: this.settings.vendorMinWithdrawNaira ?? 3000,
+        runnerMinWithdrawNaira: this.settings.runnerMinWithdrawNaira ?? 2500,
         semesterPlanNaira:
           this.settings.semesterPlanNaira ?? this.settings.monthlyPlanNaira,
         monthlyPlanNaira:

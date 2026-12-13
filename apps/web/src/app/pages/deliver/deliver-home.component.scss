@@ -299,6 +299,28 @@
   font-weight: 600;
 }
 
+.wallet .withdraw {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+.wallet .withdraw input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-solid);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.wallet .need-more {
+  margin-top: 0.5rem;
+  color: var(--orange-deep);
+}
+
 .shop-link {
   display: grid;
   place-items: center;

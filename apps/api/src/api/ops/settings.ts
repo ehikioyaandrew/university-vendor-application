@@ -15,6 +15,50 @@ export const BUYER_FEE_DEFAULTS = {
   buyerFeeMinNetNaira: 20,
 } as const;
 
+/** Campus delivery fee + Oja cut + payout floors (tunable in Ops). */
+export const DELIVERY_DEFAULTS = {
+  /** Flat buyer delivery fee per campus run. */
+  deliveryFeeNaira: 400,
+  /** Oja share of the delivery fee; runner gets the rest. */
+  ojaDeliveryCutPercent: 20,
+  /** Stall wallet: don’t spam tiny releases. */
+  vendorMinWithdrawNaira: 3000,
+  /** Runner wallet: don’t spam tiny payouts. */
+  runnerMinWithdrawNaira: 2500,
+} as const;
+
+export function deliveryFeeNaira(ops: { deliveryFeeNaira?: number | null } | null) {
+  return Math.max(0, Math.round(Number(ops?.deliveryFeeNaira ?? DELIVERY_DEFAULTS.deliveryFeeNaira)));
+}
+
+export function ojaDeliveryCutPercent(ops: { ojaDeliveryCutPercent?: number | null } | null) {
+  return Math.max(
+    0,
+    Math.min(50, Math.round(Number(ops?.ojaDeliveryCutPercent ?? DELIVERY_DEFAULTS.ojaDeliveryCutPercent))),
+  );
+}
+
+/** Runner take after Oja’s cut of the delivery fee. */
+export function runnerDeliveryShare(feeNaira: number, cutPercent: number) {
+  const fee = Math.max(0, Math.round(Number(feeNaira) || 0));
+  const cut = Math.max(0, Math.min(50, Math.round(Number(cutPercent) || 0)));
+  return Math.max(0, Math.round((fee * (100 - cut)) / 100));
+}
+
+export function vendorMinWithdrawNaira(ops: { vendorMinWithdrawNaira?: number | null } | null) {
+  return Math.max(
+    0,
+    Math.round(Number(ops?.vendorMinWithdrawNaira ?? DELIVERY_DEFAULTS.vendorMinWithdrawNaira)),
+  );
+}
+
+export function runnerMinWithdrawNaira(ops: { runnerMinWithdrawNaira?: number | null } | null) {
+  return Math.max(
+    0,
+    Math.round(Number(ops?.runnerMinWithdrawNaira ?? DELIVERY_DEFAULTS.runnerMinWithdrawNaira)),
+  );
+}
+
 export async function ensureOps(strapi: Core.Strapi) {
   const existing = await getOps(strapi);
   if (!existing) {
@@ -24,6 +68,7 @@ export async function ensureOps(strapi: Core.Strapi) {
         paystackMode: 'test',
         ojaFeePercent: 2.5,
         ...BUYER_FEE_DEFAULTS,
+        ...DELIVERY_DEFAULTS,
         monthlyPlanNaira: 5000,
         semesterPlanNaira: 5000,
         yearlyPlanNaira: 9000,
@@ -67,6 +112,10 @@ export function publicSettings(ops: {
   buyerFeePercent?: number | null;
   buyerFeeCapNaira?: number | null;
   buyerFeeMinNetNaira?: number | null;
+  deliveryFeeNaira?: number | null;
+  ojaDeliveryCutPercent?: number | null;
+  vendorMinWithdrawNaira?: number | null;
+  runnerMinWithdrawNaira?: number | null;
   monthlyPlanNaira?: number | null;
   semesterPlanNaira?: number | null;
   yearlyPlanNaira?: number | null;
@@ -109,6 +158,10 @@ export function publicSettings(ops: {
       0,
       Math.round(Number(ops?.buyerFeeMinNetNaira ?? BUYER_FEE_DEFAULTS.buyerFeeMinNetNaira)),
     ),
+    deliveryFeeNaira: deliveryFeeNaira(ops),
+    ojaDeliveryCutPercent: ojaDeliveryCutPercent(ops),
+    vendorMinWithdrawNaira: vendorMinWithdrawNaira(ops),
+    runnerMinWithdrawNaira: runnerMinWithdrawNaira(ops),
     monthlyPlanNaira: Math.max(
       0,
       Math.round(Number((ops as any)?.semesterPlanNaira ?? ops?.monthlyPlanNaira ?? 5000)),

@@ -851,6 +851,14 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    deliveryFeeNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<400>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::ops.ops'> &
       Schema.Attribute.Private;
@@ -863,6 +871,15 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
       > &
       Schema.Attribute.DefaultTo<5000>;
     note: Schema.Attribute.String;
+    ojaDeliveryCutPercent: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 50;
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<20>;
     ojaFeePercent: Schema.Attribute.Decimal &
       Schema.Attribute.SetMinMax<
         {
@@ -874,6 +891,22 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
       Schema.Attribute.DefaultTo<2.5>;
     paystackEnabled: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
+    runnerMinWithdrawNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<2500>;
+    vendorMinWithdrawNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<3000>;
     paystackMode: Schema.Attribute.Enumeration<['test', 'live']> &
       Schema.Attribute.DefaultTo<'test'>;
     paystackPublicKey: Schema.Attribute.String;

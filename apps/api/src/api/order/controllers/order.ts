@@ -8,7 +8,12 @@ import { refundPaystackPayment } from '../../ops/paystack';
 import { shopIsOpen } from '../../shop/open';
 import { activateShopSubscription, normalizePaidPlan } from '../../shop/subscription';
 import { markShopLive } from '../../shop/approve';
-import { getOps } from '../../ops/settings';
+import {
+  deliveryFeeNaira,
+  getOps,
+  ojaDeliveryCutPercent,
+  runnerDeliveryShare,
+} from '../../ops/settings';
 import {
   computeBuyerCheckoutFee,
   grossUpForPaystack,
@@ -18,7 +23,12 @@ import {
   validPaystackSignature,
   verifyPaystackPayment,
 } from '../../ops/paystack';
-import { creditDeliveryFee, creditPaystackSale, runnerWalletSummary } from '../../wallet-entry/ledger';
+import {
+  creditDeliveryFee,
+  creditPaystackSale,
+  requestRunnerPayout,
+  runnerWalletSummary,
+} from '../../wallet-entry/ledger';
 
 const FULFILLMENT = [
   'placed',
@@ -31,9 +41,6 @@ const FULFILLMENT = [
   'cancelled',
 ] as const;
 type FulfillmentStatus = (typeof FULFILLMENT)[number];
-
-/** Campus delivery fee held until the buyer confirms drop-off (₦). */
-const DEFAULT_DELIVERY_FEE = 400;
 
 async function markOrderGatewayPaid(
   strapi: Core.Strapi,
@@ -198,11 +205,12 @@ async function userCampusDocumentId(strapi: Core.Strapi, userId: number) {
   return row?.university?.documentId || null;
 }
 
-function deliveryCreatePatch(fulfillment: string) {
+async function deliveryCreatePatch(strapi: Core.Strapi, fulfillment: string) {
   if (fulfillment !== 'delivery') return {};
+  const ops = await getOps(strapi);
   return {
     dropoffCode: newPickupCode(),
-    deliveryFee: DEFAULT_DELIVERY_FEE,
+    deliveryFee: deliveryFeeNaira(ops),
   };
 }
 
@@ -520,6 +528,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
 
       // Each place/checkout is its own order — never fold into an older owed row.
       const avatarId = await buyerAvatarId(strapi, user.id);
+      const deliveryPatch = await deliveryCreatePatch(strapi, fulfillment);
       const order = await strapi.documents('api::order.order').create({
         data: {
           code: orderCode(),
@@ -535,7 +544,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           customer: user.documentId || user.id,
           pickupCode: newPickupCode(),
           issueStatus: 'none',
-          ...deliveryCreatePatch(fulfillment),
+          ...deliveryPatch,
           ...(pay === 'paystack' && payEmail ? { buyerEmail: payEmail } : {}),
           ...(avatarId ? { buyerAvatar: avatarId } : {}),
           ...(body.address ? { address: body.address } : {}),
@@ -782,6 +791,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
 
         // Always a fresh order per stall for this checkout — never merge with older owed rows.
         const avatarId = await buyerAvatarId(strapi, user.id);
+        const deliveryPatch = await deliveryCreatePatch(strapi, fulfillment);
         const order = await strapi.documents('api::order.order').create({
           data: {
             code: orderCode(),
@@ -797,7 +807,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
             customer: user.documentId || user.id,
             pickupCode: newPickupCode(),
             issueStatus: 'none',
-            ...deliveryCreatePatch(fulfillment),
+            ...deliveryPatch,
             ...(pay === 'paystack' && payEmail ? { buyerEmail: payEmail } : {}),
             ...(avatarId ? { buyerAvatar: avatarId } : {}),
             ...(body.address ? { address: body.address } : {}),
@@ -1630,9 +1640,17 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       limit: 40,
     });
 
+    const ops = await getOps(strapi);
+    const feeDefault = deliveryFeeNaira(ops);
+    const cut = ojaDeliveryCutPercent(ops);
     ctx.body = {
       data: (rows as any[]).map((row) => withoutPickupCode(row)),
-      meta: { campusId, feeDefault: DEFAULT_DELIVERY_FEE },
+      meta: {
+        campusId,
+        feeDefault,
+        ojaDeliveryCutPercent: cut,
+        runnerShareDefault: runnerDeliveryShare(feeDefault, cut),
+      },
     };
   },
 
@@ -1655,6 +1673,27 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     const user = ctx.state.user;
     if (!user) return ctx.unauthorized();
     ctx.body = { data: await runnerWalletSummary(strapi, user.id) };
+  },
+
+  async deliveryWithdraw(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    try {
+      const entry = await requestRunnerPayout(strapi, {
+        runnerUserId: user.id,
+        amountRaw: body.amount,
+        bankName: String(body.bankName || ''),
+        accountName: String(body.accountName || ''),
+        accountNumber: String(body.accountNumber || ''),
+      });
+      ctx.body = {
+        data: await runnerWalletSummary(strapi, user.id),
+        meta: { requested: entry },
+      };
+    } catch (err) {
+      return ctx.badRequest((err as Error)?.message || 'Could not request runner payout');
+    }
   },
 
   async claimDelivery(ctx) {
@@ -1688,12 +1727,13 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       data: { deliveryRunnerOptIn: true },
     });
 
+    const ops = await getOps(strapi);
     const updated = await strapi.documents('api::order.order').update({
       documentId: order.documentId,
       data: {
         runner: user.id,
         runnerClaimedAt: new Date().toISOString(),
-        ...(order.deliveryFee == null ? { deliveryFee: DEFAULT_DELIVERY_FEE } : {}),
+        ...(order.deliveryFee == null ? { deliveryFee: deliveryFeeNaira(ops) } : {}),
         ...(!order.dropoffCode ? { dropoffCode: newPickupCode() } : {}),
       },
       populate: orderPopulate,
@@ -1807,13 +1847,18 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       populate: orderPopulate,
     });
 
-    const fee = Math.max(0, Math.round(Number(order.deliveryFee ?? DEFAULT_DELIVERY_FEE)));
-    if (order.runner?.id && fee > 0) {
+    const ops = await getOps(strapi);
+    const fee = Math.max(0, Math.round(Number(order.deliveryFee ?? deliveryFeeNaira(ops))));
+    const cut = ojaDeliveryCutPercent(ops);
+    const runnerShare = runnerDeliveryShare(fee, cut);
+    if (order.runner?.id && runnerShare > 0) {
       await creditDeliveryFee(strapi, {
         runnerUserId: order.runner.id,
         orderDocumentId: order.documentId,
-        amount: fee,
+        amount: runnerShare,
         orderCode: order.code,
+        deliveryFee: fee,
+        ojaCutPercent: cut,
       });
     }
 
