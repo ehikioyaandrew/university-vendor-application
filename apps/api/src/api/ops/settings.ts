@@ -19,6 +19,8 @@ export const BUYER_FEE_DEFAULTS = {
 export const DELIVERY_DEFAULTS = {
   /** Flat buyer delivery fee per campus run. */
   deliveryFeeNaira: 400,
+  /** Stall item total must reach this before delivery is offered (else pickup only). */
+  deliveryMinCartNaira: 1500,
   /** Oja share of the delivery fee; runner gets the rest. */
   ojaDeliveryCutPercent: 20,
   /** Stall wallet: don’t spam tiny releases. */
@@ -29,6 +31,13 @@ export const DELIVERY_DEFAULTS = {
 
 export function deliveryFeeNaira(ops: { deliveryFeeNaira?: number | null } | null) {
   return Math.max(0, Math.round(Number(ops?.deliveryFeeNaira ?? DELIVERY_DEFAULTS.deliveryFeeNaira)));
+}
+
+export function deliveryMinCartNaira(ops: { deliveryMinCartNaira?: number | null } | null) {
+  return Math.max(
+    0,
+    Math.round(Number(ops?.deliveryMinCartNaira ?? DELIVERY_DEFAULTS.deliveryMinCartNaira)),
+  );
 }
 
 export function ojaDeliveryCutPercent(ops: { ojaDeliveryCutPercent?: number | null } | null) {
@@ -113,6 +122,7 @@ export function publicSettings(ops: {
   buyerFeeCapNaira?: number | null;
   buyerFeeMinNetNaira?: number | null;
   deliveryFeeNaira?: number | null;
+  deliveryMinCartNaira?: number | null;
   ojaDeliveryCutPercent?: number | null;
   vendorMinWithdrawNaira?: number | null;
   runnerMinWithdrawNaira?: number | null;
@@ -159,6 +169,7 @@ export function publicSettings(ops: {
       Math.round(Number(ops?.buyerFeeMinNetNaira ?? BUYER_FEE_DEFAULTS.buyerFeeMinNetNaira)),
     ),
     deliveryFeeNaira: deliveryFeeNaira(ops),
+    deliveryMinCartNaira: deliveryMinCartNaira(ops),
     ojaDeliveryCutPercent: ojaDeliveryCutPercent(ops),
     vendorMinWithdrawNaira: vendorMinWithdrawNaira(ops),
     runnerMinWithdrawNaira: runnerMinWithdrawNaira(ops),

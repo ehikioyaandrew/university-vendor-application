@@ -108,6 +108,9 @@
     <app-field label="Delivery fee (₦)">
       <p-inputnumber name="deliveryFee" [(ngModel)]="settings.deliveryFeeNaira" [min]="0" [fluid]="true" />
     </app-field>
+    <app-field label="Min stall total for delivery (₦)">
+      <p-inputnumber name="deliveryMin" [(ngModel)]="settings.deliveryMinCartNaira" [min]="0" [fluid]="true" />
+    </app-field>
     <app-field label="Oja cut of delivery fee">
       <p-inputnumber
         name="deliveryCut"
@@ -119,7 +122,8 @@
       />
     </app-field>
     <p class="fee-note">
-      Default <strong>₦400</strong> fee · <strong>20%</strong> Oja (₦80) · runner keeps <strong>₦320</strong>.
+      Default <strong>₦400</strong> fee · min cart <strong>₦1,500</strong> (below that → pickup only) ·
+      <strong>20%</strong> Oja (₦80) · runner keeps <strong>₦320</strong>.
     </p>
     <app-field label="Stall min withdraw (₦)">
       <p-inputnumber name="vendorMin" [(ngModel)]="settings.vendorMinWithdrawNaira" [min]="0" [fluid]="true" />

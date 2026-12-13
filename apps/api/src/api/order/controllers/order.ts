@@ -10,6 +10,7 @@ import { activateShopSubscription, normalizePaidPlan } from '../../shop/subscrip
 import { markShopLive } from '../../shop/approve';
 import {
   deliveryFeeNaira,
+  deliveryMinCartNaira,
   getOps,
   ojaDeliveryCutPercent,
   runnerDeliveryShare,
@@ -212,6 +213,21 @@ async function deliveryCreatePatch(strapi: Core.Strapi, fulfillment: string) {
     dropoffCode: newPickupCode(),
     deliveryFee: deliveryFeeNaira(ops),
   };
+}
+
+async function assertDeliveryMinCart(
+  strapi: Core.Strapi,
+  fulfillment: string,
+  stallTotalNaira: number,
+) {
+  if (fulfillment !== 'delivery') return null;
+  const ops = await getOps(strapi);
+  const min = deliveryMinCartNaira(ops);
+  const total = Math.max(0, Math.round(Number(stallTotalNaira) || 0));
+  if (min > 0 && total < min) {
+    return `Campus delivery needs a stall total of at least ₦${min.toLocaleString('en-NG')} (this order is ₦${total.toLocaleString('en-NG')}). Add more items, or choose pickup.`;
+  }
+  return null;
 }
 
 async function requireOjaAdmin(strapi: Core.Strapi, ctx: any) {
@@ -527,6 +543,8 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       });
 
       // Each place/checkout is its own order — never fold into an older owed row.
+      const deliveryBlocked = await assertDeliveryMinCart(strapi, fulfillment, amount);
+      if (deliveryBlocked) return ctx.badRequest(deliveryBlocked);
       const avatarId = await buyerAvatarId(strapi, user.id);
       const deliveryPatch = await deliveryCreatePatch(strapi, fulfillment);
       const order = await strapi.documents('api::order.order').create({
@@ -790,6 +808,8 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         });
 
         // Always a fresh order per stall for this checkout — never merge with older owed rows.
+        const deliveryBlocked = await assertDeliveryMinCart(strapi, fulfillment, addAmount);
+        if (deliveryBlocked) return ctx.badRequest(deliveryBlocked);
         const avatarId = await buyerAvatarId(strapi, user.id);
         const deliveryPatch = await deliveryCreatePatch(strapi, fulfillment);
         const order = await strapi.documents('api::order.order').create({

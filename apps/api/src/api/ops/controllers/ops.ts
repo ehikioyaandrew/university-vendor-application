@@ -454,6 +454,9 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
     if (Number.isInteger(Number(body.deliveryFeeNaira))) {
       data.deliveryFeeNaira = Math.max(0, Math.round(Number(body.deliveryFeeNaira)));
     }
+    if (Number.isInteger(Number(body.deliveryMinCartNaira))) {
+      data.deliveryMinCartNaira = Math.max(0, Math.round(Number(body.deliveryMinCartNaira)));
+    }
     if (Number.isInteger(Number(body.ojaDeliveryCutPercent))) {
       data.ojaDeliveryCutPercent = Math.min(50, Math.max(0, Math.round(Number(body.ojaDeliveryCutPercent))));
     }

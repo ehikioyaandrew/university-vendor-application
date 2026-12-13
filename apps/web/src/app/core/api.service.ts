@@ -324,6 +324,7 @@ export class ApiService {
       buyerFeeCapNaira?: number;
       buyerFeeMinNetNaira?: number;
       deliveryFeeNaira?: number;
+      deliveryMinCartNaira?: number;
       ojaDeliveryCutPercent?: number;
       vendorMinWithdrawNaira?: number;
       runnerMinWithdrawNaira?: number;

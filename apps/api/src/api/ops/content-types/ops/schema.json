@@ -33,6 +33,7 @@
     "buyerFeeCapNaira": { "type": "integer", "default": 500, "min": 0 },
     "buyerFeeMinNetNaira": { "type": "integer", "default": 20, "min": 0 },
     "deliveryFeeNaira": { "type": "integer", "default": 400, "min": 0 },
+    "deliveryMinCartNaira": { "type": "integer", "default": 1500, "min": 0 },
     "ojaDeliveryCutPercent": { "type": "integer", "default": 20, "min": 0, "max": 50 },
     "vendorMinWithdrawNaira": { "type": "integer", "default": 3000, "min": 0 },
     "runnerMinWithdrawNaira": { "type": "integer", "default": 2500, "min": 0 },
