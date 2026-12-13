@@ -1032,7 +1032,7 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
         gatewayFeePercent: PAYSTACK_FEE_PERCENT,
         gatewayFeeCap: PAYSTACK_FEE_CAP_NAIRA,
         note: buyerOn
-          ? `Paystack checkout: students pay items + Oja ${feePercent}% + Paystack’s ~${PAYSTACK_FEE_PERCENT}% (cap ₦${PAYSTACK_FEE_CAP_NAIRA}), so Oja keeps the full ${feePercent}%. Sellers keep the item total.`
+          ? `Students pay one campus fee at checkout (covers Paystack). This ledger is only Oja’s keep (${feePercent}%) — gateway cost here is ₦0 because the student already paid Paystack. Sellers keep the item total.`
           : `Sellers see one ${feePercent}% cut. Paystack’s ~${PAYSTACK_FEE_PERCENT}% (cap ₦${PAYSTACK_FEE_CAP_NAIRA}) is estimated as Oja’s cost inside that fee.`,
         rows,
       },
