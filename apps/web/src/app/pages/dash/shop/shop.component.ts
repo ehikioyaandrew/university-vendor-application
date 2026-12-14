@@ -98,6 +98,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   bankCode = '';
   accountName = '';
   accountNumber = '';
+  bvn = '';
   photo: File | null = null;
   previewUrl = '';
   reviews: Review[] = [];
@@ -108,6 +109,7 @@ export class DashShopComponent implements DoCheck, OnDestroy {
 
   busyProfile = false;
   busyBank = false;
+  busyKyc = false;
   busyCover = false;
   busyOpen = false;
   busySub = false;
@@ -176,6 +178,10 @@ export class DashShopComponent implements DoCheck, OnDestroy {
   get bankReady() {
     const shop = this.stall.shop;
     return !!(shop?.bankName && shop?.accountNumber);
+  }
+
+  get kycVerified() {
+    return this.stall.shop?.kycStatus === 'verified';
   }
 
   get selectedBankName() {
@@ -402,7 +408,8 @@ export class DashShopComponent implements DoCheck, OnDestroy {
       .subscribe({
         next: () => {
           this.busyBank = false;
-          this.notify.ok('Settlement account saved.');
+          this.bvn = '';
+          this.notify.ok('Settlement account saved. Verify BVN to unlock Paystack settlement.');
           this.seededFor = '';
           this.stall.load();
         },
@@ -411,6 +418,34 @@ export class DashShopComponent implements DoCheck, OnDestroy {
           this.notify.fail(err?.error?.error?.message || 'Could not save settlement account.');
         },
       });
+  }
+
+  verifyKyc() {
+    const token = this.stall.token;
+    if (!token) return;
+    const bvn = this.bvn.replace(/\D/g, '');
+    if (!/^\d{11}$/.test(bvn)) {
+      this.notify.fail('Enter your 11-digit BVN.');
+      return;
+    }
+    this.busyKyc = true;
+    this.api.verifyShopKyc(token, bvn).subscribe({
+      next: (res) => {
+        this.busyKyc = false;
+        this.bvn = '';
+        this.notify.ok(
+          res.meta?.alreadyVerified ? 'KYC already verified.' : 'KYC verified. Settlement can settle to your bank.',
+        );
+        this.seededFor = '';
+        this.stall.load();
+      },
+      error: (err) => {
+        this.busyKyc = false;
+        this.notify.fail(err?.error?.error?.message || 'Could not verify KYC.');
+        this.seededFor = '';
+        this.stall.load();
+      },
+    });
   }
 
   startPay() {

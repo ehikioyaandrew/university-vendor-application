@@ -36,6 +36,15 @@
     "accountNumber": { "type": "string" },
     "squadSubMerchantId": { "type": "string" },
     "paystackSubaccountCode": { "type": "string" },
+    "kycStatus": {
+      "type": "enumeration",
+      "enum": ["none", "verified", "failed"],
+      "default": "none"
+    },
+    "kycVerifiedAt": { "type": "datetime" },
+    "kycBvnLast4": { "type": "string", "maxLength": 4 },
+    "kycAccountMatched": { "type": "boolean", "default": false },
+    "kycProvider": { "type": "string" },
     "keepPlanReserve": { "type": "boolean", "default": false },
     "firstTermFree": { "type": "boolean", "default": false },
     "cover": {

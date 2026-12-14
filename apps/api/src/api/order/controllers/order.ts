@@ -24,6 +24,7 @@ import {
   validPaystackSignature,
   verifyPaystackPayment,
 } from '../../ops/paystack';
+import { currencyForCampus } from '../../ops/market';
 import {
   creditDeliveryFee,
   creditPaystackSale,
@@ -441,6 +442,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
           code: orderCode(),
           buyerName,
           amount,
+          currency: currencyForCampus((shop as any)?.university),
           quantity,
           status: paymentMethod ? 'paid' : 'owed',
           fulfillmentStatus: paymentMethod ? 'collected' : 'placed',
@@ -551,11 +553,16 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       if (deliveryBlocked) return ctx.badRequest(deliveryBlocked);
       const avatarId = await buyerAvatarId(strapi, user.id);
       const deliveryPatch = await deliveryCreatePatch(strapi, fulfillment);
+      const placeShop = await strapi.documents('api::shop.shop').findOne({
+        documentId: shopId,
+        populate: { university: true },
+      });
       const order = await strapi.documents('api::order.order').create({
         data: {
           code: orderCode(),
           buyerName: user.displayName || user.username,
           amount,
+          currency: currencyForCampus((placeShop as any)?.university),
           quantity,
           status: 'owed',
           fulfillmentStatus: 'placed',
@@ -816,11 +823,16 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         if (deliveryBlocked) return ctx.badRequest(deliveryBlocked);
         const avatarId = await buyerAvatarId(strapi, user.id);
         const deliveryPatch = await deliveryCreatePatch(strapi, fulfillment);
+        const cartShop = await strapi.documents('api::shop.shop').findOne({
+          documentId: shopId,
+          populate: { university: true },
+        });
         const order = await strapi.documents('api::order.order').create({
           data: {
             code: orderCode(),
             buyerName: user.displayName || user.username,
             amount: addAmount,
+            currency: currencyForCampus((cartShop as any)?.university),
             quantity: addQuantity,
             status: 'owed',
             fulfillmentStatus: 'placed',
@@ -970,12 +982,16 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
                 }
               : null;
 
+          const checkoutCurrency =
+            currencyForCampus((created[0] as any)?.shop?.university) ||
+            String((created[0] as any)?.currency || 'NGN');
           let started;
           let splitApplied = false;
           try {
             started = await initiatePaystackPayment(strapi, {
               email: payEmail,
               amountNaira: chargeTotal,
+              currency: checkoutCurrency,
               transactionRef: ref,
               callbackUrl,
               subaccountCode,
@@ -1006,6 +1022,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
             started = await initiatePaystackPayment(strapi, {
               email: payEmail,
               amountNaira: chargeTotal,
+              currency: checkoutCurrency,
               transactionRef: ref,
               callbackUrl,
               metadata: {
@@ -1490,12 +1507,14 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       } catch (err: any) {
         strapi.log.warn(`Settlement account missing for order ${order.documentId}: ${err?.message || err}`);
       }
+      const payCurrency = currencyForCampus((order.shop as any)?.university) || String(order.currency || 'NGN');
       let started;
       let splitApplied = !!subaccountCode;
       try {
         started = await initiatePaystackPayment(strapi, {
           email,
           amountNaira: plan.chargeNaira,
+          currency: payCurrency,
           transactionRef: ref,
           callbackUrl,
           subaccountCode,
@@ -1517,6 +1536,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         started = await initiatePaystackPayment(strapi, {
           email,
           amountNaira: plan.chargeNaira,
+          currency: payCurrency,
           transactionRef: ref,
           callbackUrl,
           metadata: {

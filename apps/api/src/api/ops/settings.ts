@@ -73,8 +73,10 @@ export async function ensureOps(strapi: Core.Strapi) {
   if (!existing) {
     const created = await strapi.documents('api::ops.ops').create({
       data: {
+        paymentProvider: 'paystack',
         paystackEnabled: false,
         paystackMode: 'test',
+        vendorKycRequired: true,
         ojaFeePercent: 2.5,
         ...BUYER_FEE_DEFAULTS,
         ...DELIVERY_DEFAULTS,
@@ -110,11 +112,13 @@ export async function ensureOps(strapi: Core.Strapi) {
 }
 
 export function publicSettings(ops: {
+  paymentProvider?: string | null;
   paystackEnabled?: boolean | null;
   paystackMode?: string | null;
   paystackPublicKey?: string | null;
   paystackSecretKey?: string | null;
   paystackWebhookHint?: string | null;
+  vendorKycRequired?: boolean | null;
   ojaFeePercent?: number | null;
   buyerFeeEnabled?: boolean | null;
   buyerFeeFlatNaira?: number | null;
@@ -143,11 +147,13 @@ export function publicSettings(ops: {
   whatsappTemplateLanguage?: string | null;
 } | null) {
   return {
+    paymentProvider: ops?.paymentProvider || 'paystack',
     paystackEnabled: !!ops?.paystackEnabled,
     paystackMode: ops?.paystackMode || 'test',
     paystackPublicKey: ops?.paystackPublicKey || '',
     paystackWebhookHint: ops?.paystackWebhookHint || '/api/payments/paystack/webhook',
     hasPaystackSecretKey: !!ops?.paystackSecretKey,
+    vendorKycRequired: ops?.vendorKycRequired !== false,
     /** Paystack is the only online checkout; cash at pickup otherwise. */
     preferredCheckout: ops?.paystackEnabled ? 'paystack' : 'cash',
     ojaFeePercent: Number(ops?.ojaFeePercent ?? 2.5),

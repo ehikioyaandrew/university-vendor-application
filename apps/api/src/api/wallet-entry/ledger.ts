@@ -26,6 +26,7 @@ type ShopRow = {
   bankName?: string | null;
   accountName?: string | null;
   accountNumber?: string | null;
+  kycStatus?: string | null;
 };
 
 function money(n: unknown) {
@@ -94,6 +95,7 @@ export async function walletSummary(strapi: Core.Strapi, shop: ShopRow) {
   const bankReady = !!(shop.bankName && shop.accountName && shop.accountNumber);
   const ops = await getOps(strapi);
   const minWithdraw = vendorMinWithdrawNaira(ops);
+  const kycVerified = shop.kycStatus === 'verified' || ops?.vendorKycRequired === false;
   return {
     balance: totals.balance,
     available,
@@ -104,8 +106,10 @@ export async function walletSummary(strapi: Core.Strapi, shop: ShopRow) {
     credits: totals.credits,
     settledSales: totals.settledSales,
     minWithdrawNaira: minWithdraw,
-    canWithdraw: available >= minWithdraw && bankReady && totals.pendingPayouts === 0,
+    canWithdraw: available >= minWithdraw && bankReady && kycVerified && totals.pendingPayouts === 0,
     bankReady,
+    kycVerified,
+    kycStatus: shop.kycStatus || 'none',
     bankName: shop.bankName || null,
     accountName: shop.accountName || null,
     accountNumber: shop.accountNumber || null,
@@ -238,6 +242,10 @@ export async function chargePlanFromWallet(
 export async function requestHeldRelease(strapi: Core.Strapi, shop: ShopRow) {
   if (!shop.bankName || !shop.accountName || !shop.accountNumber) {
     throw new Error('Add bank details in Settings before releasing money waiting on bank');
+  }
+  const ops = await getOps(strapi);
+  if (ops?.vendorKycRequired !== false && (shop as { kycStatus?: string }).kycStatus !== 'verified') {
+    throw new Error('Verify your BVN (KYC) in Settings before releasing money to your bank');
   }
   const summary = await walletSummary(strapi, shop);
   if (summary.pendingPayouts > 0) {

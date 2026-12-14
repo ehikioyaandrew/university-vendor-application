@@ -44,6 +44,12 @@ export default {
     },
     {
       method: 'POST',
+      path: '/shops/mine/kyc',
+      handler: 'shop.verifyKyc',
+      config: { auth: {} },
+    },
+    {
+      method: 'POST',
       path: '/shops/mine/go-live',
       handler: 'shop.goLive',
       config: { auth: {} },

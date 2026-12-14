@@ -233,6 +233,40 @@ h2 {
   color: var(--ink);
 }
 
+.kyc-block {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.kyc-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.kyc-hint,
+.kyc-ok,
+.kyc-fail {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.kyc-hint {
+  color: var(--muted);
+}
+
+.kyc-ok {
+  color: var(--ink-2);
+}
+
+.kyc-fail {
+  color: #b42318;
+}
+
 @media (max-width: 640px) {
   .plan-picks {
     grid-template-columns: 1fr;

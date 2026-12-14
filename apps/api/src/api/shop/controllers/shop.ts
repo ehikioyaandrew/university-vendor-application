@@ -49,6 +49,9 @@ function publicStallTeaser(shop: Record<string, any>) {
           name: shop.university.name,
           slug: shop.university.slug,
           location: shop.university.location ?? null,
+          countryCode: shop.university.countryCode ?? 'NG',
+          currency: shop.university.currency ?? 'NGN',
+          timezone: shop.university.timezone ?? 'Africa/Lagos',
           latitude: shop.university.latitude ?? null,
           longitude: shop.university.longitude ?? null,
         }
@@ -165,6 +168,20 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
 
     const body = ctx.request.body?.data ?? {};
     const coverChanged = body.cover != null;
+    const bankChanged =
+      typeof body.bankCode === 'string' ||
+      typeof body.accountNumber === 'string' ||
+      typeof body.bankName === 'string' ||
+      typeof body.accountName === 'string';
+    const bankFieldsChanged =
+      bankChanged &&
+      ((typeof body.bankCode === 'string' && body.bankCode.trim() !== String(shop.bankCode || '')) ||
+        (typeof body.accountNumber === 'string' &&
+          body.accountNumber.trim() !== String(shop.accountNumber || '')) ||
+        (typeof body.accountName === 'string' &&
+          body.accountName.trim() !== String(shop.accountName || '')) ||
+        (typeof body.bankName === 'string' && body.bankName.trim() !== String(shop.bankName || '')));
+
     const updated = await strapi.documents('api::shop.shop').update({
       documentId: shop.documentId,
       data: {
@@ -175,6 +192,16 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
         ...(typeof body.bankCode === 'string' ? { bankCode: body.bankCode.trim() } : {}),
         ...(typeof body.accountName === 'string' ? { accountName: body.accountName.trim() } : {}),
         ...(typeof body.accountNumber === 'string' ? { accountNumber: body.accountNumber.trim() } : {}),
+        // New bank details invalidate prior KYC — vendor verifies once per account.
+        ...(bankFieldsChanged
+          ? {
+              kycStatus: 'none' as const,
+              kycVerifiedAt: undefined,
+              kycBvnLast4: '',
+              kycAccountMatched: false,
+              kycProvider: '',
+            }
+          : {}),
       },
       populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
     });
@@ -195,12 +222,7 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
         strapi.log.warn(`Shop media folder sync failed: ${String((err as Error)?.message || err)}`);
       });
     }
-    const bankChanged =
-      typeof body.bankCode === 'string' ||
-      typeof body.accountNumber === 'string' ||
-      typeof body.bankName === 'string' ||
-      typeof body.accountName === 'string';
-    if (bankChanged && updated?.accountNumber && updated?.bankCode) {
+    if (bankChanged && updated?.accountNumber && updated?.bankCode && updated?.kycStatus === 'verified') {
       try {
         await ensureShopSettlementAccount(strapi, updated, { refreshBank: !!shop.paystackSubaccountCode });
         const synced = await strapi.documents('api::shop.shop').findOne({
@@ -214,6 +236,108 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
       }
     }
     ctx.body = { data: updated };
+  },
+
+  /** One-time BVN ↔ bank match via Paystack. Re-run only if bank details change. */
+  async verifyKyc(ctx) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized();
+    const shop = await ownedShop(strapi, user);
+    if (!shop) return ctx.notFound('Open a stall first');
+    if (!shop.accountNumber || !shop.bankCode) {
+      return ctx.badRequest('Save bank code and account number first');
+    }
+    if (shop.kycStatus === 'verified') {
+      const existing = await strapi.documents('api::shop.shop').findOne({
+        documentId: shop.documentId,
+        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
+      });
+      ctx.body = { data: existing, meta: { alreadyVerified: true } };
+      return;
+    }
+
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const bvn = String(body.bvn || '').replace(/\D/g, '');
+    if (!/^\d{11}$/.test(bvn)) return ctx.badRequest('Enter a valid 11-digit BVN');
+
+    try {
+      const { matchPaystackBvn, resolvePaystackAccount } = await import('../../ops/paystack');
+      // Free account resolve helps catch typos before the paid BVN call.
+      try {
+        const resolved = await resolvePaystackAccount(strapi, {
+          accountNumber: shop.accountNumber,
+          bankCode: shop.bankCode,
+        });
+        if (resolved.accountName && shop.accountName) {
+          const a = resolved.accountName.replace(/\s+/g, ' ').trim().toLowerCase();
+          const b = String(shop.accountName).replace(/\s+/g, ' ').trim().toLowerCase();
+          if (a && b && a !== b && !a.includes(b.split(' ')[0]) && !b.includes(a.split(' ')[0])) {
+            strapi.log.warn(
+              `KYC account name mismatch for shop ${shop.documentId}: saved="${shop.accountName}" resolved="${resolved.accountName}"`,
+            );
+          }
+        }
+      } catch (resolveErr: unknown) {
+        strapi.log.warn(`Account resolve before KYC: ${String((resolveErr as Error)?.message || resolveErr)}`);
+      }
+
+      const nameParts = String(shop.accountName || user.displayName || user.username || '')
+        .trim()
+        .split(/\s+/);
+      const result = await matchPaystackBvn(strapi, {
+        bvn,
+        accountNumber: shop.accountNumber,
+        bankCode: shop.bankCode,
+        firstName: nameParts[0],
+        lastName: nameParts.length > 1 ? nameParts[nameParts.length - 1] : undefined,
+      });
+
+      if (!result.matched) {
+        await strapi.documents('api::shop.shop').update({
+          documentId: shop.documentId,
+          data: {
+            kycStatus: 'failed',
+            kycAccountMatched: !!result.accountMatched,
+            kycProvider: 'paystack',
+            kycBvnLast4: result.bvnLast4,
+          },
+        });
+        return ctx.badRequest(
+          result.blacklisted
+            ? 'This BVN cannot be verified. Contact Oja support.'
+            : 'BVN did not match this bank account. Check the details and try again.',
+        );
+      }
+
+      const updated = await strapi.documents('api::shop.shop').update({
+        documentId: shop.documentId,
+        data: {
+          kycStatus: 'verified',
+          kycVerifiedAt: new Date().toISOString(),
+          kycAccountMatched: true,
+          kycProvider: 'paystack',
+          kycBvnLast4: result.bvnLast4,
+        },
+        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
+      });
+
+      try {
+        await ensureShopSettlementAccount(strapi, updated || shop, {
+          refreshBank: !!(updated || shop).paystackSubaccountCode,
+          skipKycCheck: true,
+        });
+      } catch (settleErr: unknown) {
+        strapi.log.warn(`Settlement after KYC failed: ${String((settleErr as Error)?.message || settleErr)}`);
+      }
+
+      const fresh = await strapi.documents('api::shop.shop').findOne({
+        documentId: shop.documentId,
+        populate: { cover: true, university: true, products: { populate: { image: true, gallery: true, category: true } } },
+      });
+      ctx.body = { data: fresh || updated, meta: { verified: true } };
+    } catch (error: any) {
+      return ctx.badRequest(error?.message || 'Could not verify KYC with Paystack');
+    }
   },
 
   /** Upload into this stall's Media Library folder (Home → Stalls → {shop}). */
@@ -263,6 +387,11 @@ export default factories.createCoreController('api::shop.shop', ({ strapi }) => 
     if (!shop) return ctx.notFound('Open a stall first');
     if (!shop.accountNumber || !shop.bankCode) {
       return ctx.badRequest('Save bank code and account number first');
+    }
+    const { getOps } = await import('../../ops/settings');
+    const ops = await getOps(strapi);
+    if (ops?.vendorKycRequired !== false && shop.kycStatus !== 'verified') {
+      return ctx.badRequest('Verify your BVN (KYC) before linking Paystack settlement');
     }
     if (shop.paystackSubaccountCode) {
       const existing = await strapi.documents('api::shop.shop').findOne({

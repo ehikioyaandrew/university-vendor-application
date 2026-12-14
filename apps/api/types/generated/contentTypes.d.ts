@@ -601,6 +601,46 @@ export interface ApiAuditLogAuditLog extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiCampusRequestCampusRequest
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'campus_requests';
+  info: {
+    displayName: 'Campus Request';
+    pluralName: 'campus-requests';
+    singularName: 'campus-request';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    cityOrState: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    email: Schema.Attribute.Email & Schema.Attribute.Required;
+    intent: Schema.Attribute.Enumeration<['buy', 'sell', 'both']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'buy'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campus-request.campus-request'
+    > &
+      Schema.Attribute.Private;
+    note: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    schoolName: Schema.Attribute.String & Schema.Attribute.Required;
+    status: Schema.Attribute.Enumeration<
+      ['open', 'contacted', 'onboarded', 'dismissed']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'open'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiCartItemCartItem extends Struct.CollectionTypeSchema {
   collectionName: 'cart_items';
   info: {
@@ -636,46 +676,6 @@ export interface ApiCartItemCartItem extends Struct.CollectionTypeSchema {
         number
       > &
       Schema.Attribute.DefaultTo<1>;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-  };
-}
-
-export interface ApiCampusRequestCampusRequest
-  extends Struct.CollectionTypeSchema {
-  collectionName: 'campus_requests';
-  info: {
-    displayName: 'Campus Request';
-    pluralName: 'campus-requests';
-    singularName: 'campus-request';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    cityOrState: Schema.Attribute.String;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    email: Schema.Attribute.Email & Schema.Attribute.Required;
-    intent: Schema.Attribute.Enumeration<['buy', 'sell', 'both']> &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'buy'>;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::campus-request.campus-request'
-    > &
-      Schema.Attribute.Private;
-    note: Schema.Attribute.Text;
-    publishedAt: Schema.Attribute.DateTime;
-    schoolName: Schema.Attribute.String & Schema.Attribute.Required;
-    status: Schema.Attribute.Enumeration<
-      ['open', 'contacted', 'onboarded', 'dismissed']
-    > &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'open'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -897,8 +897,16 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
         number
       > &
       Schema.Attribute.DefaultTo<2.5>;
+    paymentProvider: Schema.Attribute.Enumeration<['paystack']> &
+      Schema.Attribute.DefaultTo<'paystack'>;
     paystackEnabled: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
+    paystackMode: Schema.Attribute.Enumeration<['test', 'live']> &
+      Schema.Attribute.DefaultTo<'test'>;
+    paystackPublicKey: Schema.Attribute.String;
+    paystackSecretKey: Schema.Attribute.Text & Schema.Attribute.Private;
+    paystackWebhookHint: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
     runnerMinWithdrawNaira: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
@@ -907,20 +915,6 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
         number
       > &
       Schema.Attribute.DefaultTo<2500>;
-    vendorMinWithdrawNaira: Schema.Attribute.Integer &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      > &
-      Schema.Attribute.DefaultTo<3000>;
-    paystackMode: Schema.Attribute.Enumeration<['test', 'live']> &
-      Schema.Attribute.DefaultTo<'test'>;
-    paystackPublicKey: Schema.Attribute.String;
-    paystackSecretKey: Schema.Attribute.Text & Schema.Attribute.Private;
-    paystackWebhookHint: Schema.Attribute.String;
-    publishedAt: Schema.Attribute.DateTime;
     semesterPlanNaira: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
@@ -941,6 +935,16 @@ export interface ApiOpsOps extends Struct.SingleTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    vendorKycRequired: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<true>;
+    vendorMinWithdrawNaira: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<3000>;
     whatsappAccessToken: Schema.Attribute.Text & Schema.Attribute.Private;
     whatsappBusinessAccountId: Schema.Attribute.String;
     whatsappEnabled: Schema.Attribute.Boolean &
@@ -1016,7 +1020,8 @@ export interface ApiOrderItemOrderItem extends Struct.CollectionTypeSchema {
   };
 }
 
-export interface ApiOrderMessageOrderMessage extends Struct.CollectionTypeSchema {
+export interface ApiOrderMessageOrderMessage
+  extends Struct.CollectionTypeSchema {
   collectionName: 'order_messages';
   info: {
     displayName: 'Order Message';
@@ -1079,10 +1084,24 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    currency: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 3;
+      }> &
+      Schema.Attribute.DefaultTo<'NGN'>;
     customer: Schema.Attribute.Relation<
       'manyToOne',
       'plugin::users-permissions.user'
     >;
+    deliveredAt: Schema.Attribute.DateTime;
+    deliveryFee: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    dropoffCode: Schema.Attribute.String;
     feePaidBy: Schema.Attribute.Enumeration<['seller', 'buyer']> &
       Schema.Attribute.DefaultTo<'seller'>;
     fulfillment: Schema.Attribute.Enumeration<['pickup', 'delivery']> &
@@ -1100,6 +1119,14 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
       ]
     > &
       Schema.Attribute.DefaultTo<'placed'>;
+    handedToRunnerAt: Schema.Attribute.DateTime;
+    issueNote: Schema.Attribute.Text;
+    issueReason: Schema.Attribute.String;
+    issueReportedAt: Schema.Attribute.DateTime;
+    issueStatus: Schema.Attribute.Enumeration<
+      ['none', 'open', 'resolved', 'refunded']
+    > &
+      Schema.Attribute.DefaultTo<'none'>;
     items: Schema.Attribute.Relation<'oneToMany', 'api::order-item.order-item'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::order.order'> &
@@ -1113,28 +1140,6 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
     paymentRef: Schema.Attribute.String;
     paystackSplit: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     pickupCode: Schema.Attribute.String;
-    dropoffCode: Schema.Attribute.String;
-    deliveryFee: Schema.Attribute.Integer &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      >;
-    runner: Schema.Attribute.Relation<
-      'manyToOne',
-      'plugin::users-permissions.user'
-    >;
-    runnerClaimedAt: Schema.Attribute.DateTime;
-    handedToRunnerAt: Schema.Attribute.DateTime;
-    deliveredAt: Schema.Attribute.DateTime;
-    issueStatus: Schema.Attribute.Enumeration<
-      ['none', 'open', 'resolved', 'refunded']
-    > &
-      Schema.Attribute.DefaultTo<'none'>;
-    issueReason: Schema.Attribute.String;
-    issueNote: Schema.Attribute.Text;
-    issueReportedAt: Schema.Attribute.DateTime;
     platformFee: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
@@ -1153,6 +1158,11 @@ export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
       > &
       Schema.Attribute.DefaultTo<1>;
     receipt: Schema.Attribute.Media<'images'>;
+    runner: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    runnerClaimedAt: Schema.Attribute.DateTime;
     shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
     squadCheckoutUrl: Schema.Attribute.String;
     squadRef: Schema.Attribute.String;
@@ -1188,6 +1198,22 @@ export interface ApiProductProduct extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    dailyQuantity: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    dailySold: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    dailySoldOn: Schema.Attribute.String;
     description: Schema.Attribute.Text;
     details: Schema.Attribute.JSON;
     gallery: Schema.Attribute.Media<'images', true>;
@@ -1206,29 +1232,6 @@ export interface ApiProductProduct extends Struct.CollectionTypeSchema {
         number
       > &
       Schema.Attribute.DefaultTo<3>;
-    dailyQuantity: Schema.Attribute.Integer &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      >;
-    dailySold: Schema.Attribute.Integer &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      > &
-      Schema.Attribute.DefaultTo<0>;
-    dailySoldOn: Schema.Attribute.String;
-    readyInMinutes: Schema.Attribute.Integer &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      >;
     name: Schema.Attribute.String & Schema.Attribute.Required;
     price: Schema.Attribute.Integer &
       Schema.Attribute.Required &
@@ -1239,6 +1242,13 @@ export interface ApiProductProduct extends Struct.CollectionTypeSchema {
         number
       >;
     publishedAt: Schema.Attribute.DateTime;
+    readyInMinutes: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
     shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
     soldOut: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     stock: Schema.Attribute.Integer &
@@ -1317,6 +1327,19 @@ export interface ApiShopShop extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    firstTermFree: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    keepPlanReserve: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    kycAccountMatched: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    kycBvnLast4: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 4;
+      }>;
+    kycProvider: Schema.Attribute.String;
+    kycStatus: Schema.Attribute.Enumeration<['none', 'verified', 'failed']> &
+      Schema.Attribute.DefaultTo<'none'>;
+    kycVerifiedAt: Schema.Attribute.DateTime;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::shop.shop'> &
       Schema.Attribute.Private;
@@ -1328,9 +1351,6 @@ export interface ApiShopShop extends Struct.CollectionTypeSchema {
       'plugin::users-permissions.user'
     >;
     paystackSubaccountCode: Schema.Attribute.String;
-    keepPlanReserve: Schema.Attribute.Boolean &
-      Schema.Attribute.DefaultTo<false>;
-    firstTermFree: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     products: Schema.Attribute.Relation<'oneToMany', 'api::product.product'>;
     publishedAt: Schema.Attribute.DateTime;
     slug: Schema.Attribute.UID<'name'>;
@@ -1339,11 +1359,11 @@ export interface ApiShopShop extends Struct.CollectionTypeSchema {
     status: Schema.Attribute.Enumeration<['pending', 'live', 'suspended']> &
       Schema.Attribute.DefaultTo<'pending'>;
     subscriptionEndsAt: Schema.Attribute.DateTime;
+    subscriptionPayRef: Schema.Attribute.String;
     subscriptionPlan: Schema.Attribute.Enumeration<
       ['free', 'monthly', 'yearly', 'semester']
     > &
       Schema.Attribute.DefaultTo<'free'>;
-    subscriptionPayRef: Schema.Attribute.String;
     subscriptionSquadRef: Schema.Attribute.String;
     subscriptionStatus: Schema.Attribute.Enumeration<
       ['active', 'grace', 'expired', 'waived']
@@ -1478,9 +1498,20 @@ export interface ApiUniversityUniversity extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
+    countryCode: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 2;
+      }> &
+      Schema.Attribute.DefaultTo<'NG'>;
+    cover: Schema.Attribute.Media<'images'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    currency: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 3;
+      }> &
+      Schema.Attribute.DefaultTo<'NGN'>;
     latitude: Schema.Attribute.Decimal;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -1488,7 +1519,6 @@ export interface ApiUniversityUniversity extends Struct.CollectionTypeSchema {
       'api::university.university'
     > &
       Schema.Attribute.Private;
-    cover: Schema.Attribute.Media<'images'>;
     location: Schema.Attribute.String;
     longitude: Schema.Attribute.Decimal;
     name: Schema.Attribute.String &
@@ -1497,6 +1527,8 @@ export interface ApiUniversityUniversity extends Struct.CollectionTypeSchema {
     publishedAt: Schema.Attribute.DateTime;
     shops: Schema.Attribute.Relation<'oneToMany', 'api::shop.shop'>;
     slug: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
+    timezone: Schema.Attribute.String &
+      Schema.Attribute.DefaultTo<'Africa/Lagos'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
