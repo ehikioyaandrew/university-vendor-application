@@ -65,8 +65,13 @@ export class SessionService {
     return !user.university?.documentId || !user.displayName || !user.phone || !user.avatar;
   }
 
+  /** Profile campus only — not the guest pick in localStorage. */
+  profileCampusId() {
+    return this.user()?.university?.documentId || null;
+  }
+
   campusId() {
-    return this.user()?.university?.documentId || localStorage.getItem('oja.campus') || null;
+    return this.profileCampusId() || localStorage.getItem('oja.campus') || null;
   }
 
   rememberCampus(id: string | null | undefined) {
