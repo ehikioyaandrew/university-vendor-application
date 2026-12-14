@@ -75,6 +75,7 @@ const sellerActions = [
   'api::shop.shop.findOne',
   'api::shop.shop.mine',
   'api::shop.shop.syncPaystack',
+  'api::shop.shop.verifyKyc',
   'api::shop.shop.goLive',
   'api::shop.shop.resetSetup',
   'api::shop.shop.notifications',

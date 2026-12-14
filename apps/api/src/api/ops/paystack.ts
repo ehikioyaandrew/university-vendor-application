@@ -219,15 +219,30 @@ type SettlementShop = {
   paystackSubaccountCode?: string | null;
 };
 
+type SettlementShopWithKyc = SettlementShop & {
+  kycStatus?: string | null;
+};
+
+async function vendorKycBlocksSettlement(strapi: Core.Strapi, shop: SettlementShopWithKyc) {
+  const ops = await getOps(strapi);
+  if (ops?.vendorKycRequired === false) return false;
+  return shop.kycStatus !== 'verified';
+}
+
 /** Create the stall subaccount when bank details exist, so Paystack can settle sales to that bank. */
 export async function ensureShopSettlementAccount(
   strapi: Core.Strapi,
-  shop: SettlementShop,
-  opts?: { refreshBank?: boolean },
+  shop: SettlementShopWithKyc,
+  opts?: { refreshBank?: boolean; skipKycCheck?: boolean },
 ) {
   const accountNumber = String(shop.accountNumber || '').trim();
   const bankCode = String(shop.bankCode || '').trim();
   if (!shop.documentId || !accountNumber || !bankCode) return shop.paystackSubaccountCode || null;
+
+  if (!opts?.skipKycCheck && (await vendorKycBlocksSettlement(strapi, shop))) {
+    // Keep selling on main account until KYC passes — do not create/update subaccount.
+    return shop.paystackSubaccountCode || null;
+  }
 
   const businessName = String(shop.name || shop.accountName || 'Oja stall');
   if (shop.paystackSubaccountCode) {
@@ -256,11 +271,81 @@ export async function ensureShopSettlementAccount(
   return code;
 }
 
+/** Resolve Nigerian bank account name (free on Paystack). */
+export async function resolvePaystackAccount(
+  strapi: Core.Strapi,
+  input: { accountNumber: string; bankCode: string },
+) {
+  const accountNumber = String(input.accountNumber || '').trim();
+  const bankCode = String(input.bankCode || '').trim();
+  if (!/^\d{10}$/.test(accountNumber) || !bankCode) {
+    throw new Error('Account number and bank code are required');
+  }
+  const json = await paystackFetch(
+    strapi,
+    `/bank/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bankCode)}`,
+    { method: 'GET' },
+  );
+  return {
+    accountNumber: String(json?.data?.account_number || accountNumber),
+    accountName: String(json?.data?.account_name || '').trim(),
+    bankId: json?.data?.bank_id,
+  };
+}
+
+/**
+ * Match BVN to bank account (paid per call on Paystack — call once, store kycStatus).
+ * Does not persist the full BVN.
+ */
+export async function matchPaystackBvn(
+  strapi: Core.Strapi,
+  input: {
+    bvn: string;
+    accountNumber: string;
+    bankCode: string;
+    firstName?: string;
+    lastName?: string;
+  },
+) {
+  const bvn = String(input.bvn || '').replace(/\D/g, '');
+  if (!/^\d{11}$/.test(bvn)) throw new Error('BVN must be 11 digits');
+  const accountNumber = String(input.accountNumber || '').trim();
+  const bankCode = String(input.bankCode || '').trim();
+  if (!accountNumber || !bankCode) throw new Error('Save bank details before KYC');
+
+  const payload: Record<string, string> = {
+    bvn,
+    account_number: accountNumber,
+    bank_code: bankCode,
+  };
+  if (input.firstName?.trim()) payload.first_name = input.firstName.trim();
+  if (input.lastName?.trim()) payload.last_name = input.lastName.trim();
+
+  const json = await paystackFetch(strapi, '/bvn/match', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  const data = (json?.data || {}) as Record<string, unknown>;
+  const accountOk = data.account_number === true;
+  const blacklisted = data.is_blacklisted === true;
+  return {
+    matched: accountOk && !blacklisted,
+    accountMatched: accountOk,
+    blacklisted,
+    firstNameMatched: data.first_name === true,
+    lastNameMatched: data.last_name === true,
+    bvnLast4: bvn.slice(-4),
+    raw: data,
+  };
+}
+
 export async function initiatePaystackPayment(
   strapi: Core.Strapi,
   input: {
     email: string;
     amountNaira: number;
+    /** ISO currency — defaults NGN (Nigeria live today). */
+    currency?: string;
     transactionRef: string;
     callbackUrl?: string;
     /** Stall subaccount — omit for multi-stall (platform collects, wallet credits). */
@@ -281,10 +366,13 @@ export async function initiatePaystackPayment(
   },
 ) {
   const ops = await getOps(strapi);
+  const currency = String(input.currency || 'NGN')
+    .trim()
+    .toUpperCase() || 'NGN';
   const body: Record<string, unknown> = {
     email: input.email,
     amount: Math.round(input.amountNaira * 100),
-    currency: 'NGN',
+    currency,
     reference: input.transactionRef,
     metadata: input.metadata ?? {},
     channels: ['card', 'bank', 'ussd', 'bank_transfer'],

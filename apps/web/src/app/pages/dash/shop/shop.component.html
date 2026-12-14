@@ -183,11 +183,13 @@
         <div>
           <h2>Settlement account</h2>
           <p>
-            Save a Nigerian bank account for digital sales — Paystack sales credit your wallet and pay out here. Cash sales do not need this.
+            Save a Nigerian bank account, then verify BVN once. Paystack sales settle here after KYC. Cash sales do not need this.
           </p>
         </div>
-        @if (bankReady) {
-          <span class="status-pill">Saved</span>
+        @if (kycVerified) {
+          <span class="status-pill">KYC verified</span>
+        } @else if (bankReady) {
+          <span class="status-pill">Bank saved</span>
         }
       </div>
       <form class="stack bank" (ngSubmit)="saveBank()">
@@ -221,6 +223,46 @@
           <p-button type="submit" label="Save account" icon="pi pi-save" [loading]="busyBank" />
         </div>
       </form>
+
+      @if (bankReady) {
+        <div class="stack bank kyc-block">
+          <h3 class="kyc-title">Vendor KYC</h3>
+          @if (kycVerified) {
+            <p class="kyc-ok">
+              Verified{{ stall.shop?.kycBvnLast4 ? ' · BVN ending ' + stall.shop?.kycBvnLast4 : '' }}. Changing bank details
+              will ask you to verify again.
+            </p>
+          } @else {
+            <p class="kyc-hint">
+              One Paystack BVN check links this bank account to you. We never store your full BVN — only the last 4 digits
+              after a successful match.
+            </p>
+            <app-field label="BVN (11 digits)">
+              <input
+                pInputText
+                name="bvn"
+                [(ngModel)]="bvn"
+                inputmode="numeric"
+                maxlength="11"
+                autocomplete="off"
+                placeholder="22012345678"
+              />
+            </app-field>
+            @if (stall.shop?.kycStatus === 'failed') {
+              <p class="kyc-fail">Last check failed. Confirm BVN and bank account match, then retry.</p>
+            }
+            <div class="actions">
+              <p-button
+                type="button"
+                label="Verify KYC"
+                icon="pi pi-shield"
+                [loading]="busyKyc"
+                (onClick)="verifyKyc()"
+              />
+            </div>
+          }
+        </div>
+      }
     }
 
     @if (tab === 'reviews') {

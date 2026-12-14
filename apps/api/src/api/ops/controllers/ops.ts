@@ -429,6 +429,8 @@ export default factories.createCoreController('api::ops.ops', ({ strapi }) => ({
       data.squadSecretKey = body.smsSecretKey.trim();
     }
     if (typeof body.paystackEnabled === 'boolean') data.paystackEnabled = body.paystackEnabled;
+    if (typeof body.vendorKycRequired === 'boolean') data.vendorKycRequired = body.vendorKycRequired;
+    if (body.paymentProvider === 'paystack') data.paymentProvider = 'paystack';
     if (body.paystackMode === 'test' || body.paystackMode === 'live') data.paystackMode = body.paystackMode;
     if (typeof body.paystackPublicKey === 'string') data.paystackPublicKey = body.paystackPublicKey.trim();
     if (typeof body.paystackSecretKey === 'string' && body.paystackSecretKey.trim()) {

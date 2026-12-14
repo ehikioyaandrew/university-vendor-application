@@ -11,6 +11,7 @@
     "code": { "type": "string" },
     "buyerName": { "type": "string", "required": true },
     "amount": { "type": "integer", "required": true, "min": 0 },
+    "currency": { "type": "string", "default": "NGN", "maxLength": 3 },
     "status": {
       "type": "enumeration",
       "enum": ["owed", "paid", "collected", "cancelled"],

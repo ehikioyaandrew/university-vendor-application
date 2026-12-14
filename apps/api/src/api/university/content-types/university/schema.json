@@ -13,6 +13,20 @@
     "location": {
       "type": "string"
     },
+    "countryCode": {
+      "type": "string",
+      "default": "NG",
+      "maxLength": 2
+    },
+    "currency": {
+      "type": "string",
+      "default": "NGN",
+      "maxLength": 3
+    },
+    "timezone": {
+      "type": "string",
+      "default": "Africa/Lagos"
+    },
     "latitude": {
       "type": "decimal"
     },

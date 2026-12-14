@@ -1166,6 +1166,14 @@ export class ApiService {
     );
   }
 
+  verifyShopKyc(token: string, bvn: string) {
+    return this.http.post<{ data: Shop; meta?: { verified?: boolean; alreadyVerified?: boolean } }>(
+      `${this.base}/api/shops/mine/kyc`,
+      { data: { bvn } },
+      { headers: this.auth(token) },
+    );
+  }
+
   goLiveMyShop(token: string) {
     return this.http.post<{ data: Shop; meta?: { detail?: string } }>(
       `${this.base}/api/shops/mine/go-live`,

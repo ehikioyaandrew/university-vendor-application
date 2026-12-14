@@ -6,6 +6,11 @@ export interface University {
   slug: string;
   /** Human-readable exact place, e.g. Ilishan-Remo, Ogun State. */
   location?: string | null;
+  /** ISO 3166-1 alpha-2 — NG today; set per campus for Africa+. */
+  countryCode?: string | null;
+  /** ISO 4217 — NGN today. */
+  currency?: string | null;
+  timezone?: string | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
   /** Campus photo used in onboarding / auth emails when set. */
@@ -40,6 +45,10 @@ export interface Shop {
   accountName?: string | null;
   accountNumber?: string | null;
   paystackSubaccountCode?: string | null;
+  kycStatus?: 'none' | 'verified' | 'failed' | null;
+  kycVerifiedAt?: string | null;
+  kycBvnLast4?: string | null;
+  kycAccountMatched?: boolean | null;
   firstTermFree?: boolean;
   cover?: MediaAsset | null;
   university?: University | null;
@@ -92,11 +101,13 @@ export interface ShopMoneyRow {
 }
 
 export interface AdminSettings {
+  paymentProvider?: 'paystack' | string;
   paystackEnabled?: boolean;
   paystackMode?: 'test' | 'live';
   paystackPublicKey?: string;
   paystackWebhookHint?: string;
   hasPaystackSecretKey?: boolean;
+  vendorKycRequired?: boolean;
   preferredCheckout?: 'paystack' | 'cash';
   ojaFeePercent: number;
   buyerFeeEnabled: boolean;
