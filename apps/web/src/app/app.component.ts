@@ -5,11 +5,12 @@ import { LoadingService } from './core/loading.service';
 import { PosthogService } from './core/posthog.service';
 import { SessionService } from './core/session.service';
 import { ThemeService } from './core/theme.service';
+import { BodeDeskComponent } from './ui/bode-desk/bode-desk.component';
 import { OjaLoaderComponent } from './ui/oja-loader/oja-loader.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, ToastModule, OjaLoaderComponent],
+  imports: [RouterOutlet, ToastModule, OjaLoaderComponent, BodeDeskComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
 })

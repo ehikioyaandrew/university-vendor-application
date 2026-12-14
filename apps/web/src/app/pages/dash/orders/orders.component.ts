@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, HostListener, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
@@ -18,6 +19,7 @@ const swatches = ['#ff6a00', '#0f766e', '#1d4e89', '#b54708', '#344054', '#9a341
   selector: 'app-dash-orders',
   imports: [
     FormsModule,
+    RouterLink,
     DecimalPipe,
     DatePipe,
     ButtonModule,

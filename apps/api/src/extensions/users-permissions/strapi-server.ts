@@ -4,6 +4,8 @@ import { sendInstantSms } from '../../api/ops/sms';
 import { deliverTransactionalEmail, readTimedCode, sixDigitCode, storeTimedCode } from '../../api/ops/mail';
 import {
   absoluteMediaUrl,
+  buyerResetTemplate,
+  emailHeroOrDefault,
   sellerResetTemplate,
   verifyEmailTemplate,
   welcomeBuyerTemplate,
@@ -91,7 +93,11 @@ async function sendBuyerVerifyEmail(
   name?: string,
   heroImageUrl?: string,
 ) {
-  const mail = verifyEmailTemplate({ code, name, heroImageUrl: heroImageUrl || undefined });
+  const mail = verifyEmailTemplate({
+    code,
+    name,
+    heroImageUrl: emailHeroOrDefault('student', heroImageUrl),
+  });
   await deliverTransactionalEmail(strapi, { to, ...mail });
 }
 
@@ -174,8 +180,47 @@ async function findSellerForReset(strapi, raw: string) {
 }
 
 async function sendSellerResetEmail(strapi, to: string, code: string, heroImageUrl?: string) {
-  const mail = sellerResetTemplate({ code, heroImageUrl: heroImageUrl || undefined });
+  const mail = sellerResetTemplate({
+    code,
+    heroImageUrl: emailHeroOrDefault('stall', heroImageUrl),
+  });
   await deliverTransactionalEmail(strapi, { to, ...mail });
+}
+
+async function sendBuyerResetEmail(
+  strapi,
+  to: string,
+  code: string,
+  name?: string,
+  heroImageUrl?: string,
+) {
+  const mail = buyerResetTemplate({
+    code,
+    name,
+    heroImageUrl: emailHeroOrDefault('student', heroImageUrl),
+  });
+  await deliverTransactionalEmail(strapi, { to, ...mail });
+}
+
+async function findBuyerForReset(strapi, raw: string) {
+  const value = String(raw || '').trim();
+  if (!value) return null;
+  if (value.includes('@')) {
+    const email = value.toLowerCase();
+    if (!isRealEmail(email)) return null;
+    const row = await strapi.db.query('plugin::users-permissions.user').findOne({
+      where: { email },
+      populate: ['role', 'university', 'avatar'],
+    });
+    return row?.role?.type === 'customer' ? row : null;
+  }
+  const digits = normalizeNgPhone(value);
+  if (digits.length < 10) return null;
+  const row = await strapi.db.query('plugin::users-permissions.user').findOne({
+    where: { phone: digits },
+    populate: ['role', 'university', 'avatar'],
+  });
+  return row?.role?.type === 'customer' ? row : null;
 }
 
 export default (plugin) => {
@@ -513,6 +558,95 @@ export default (plugin) => {
     };
 
     /** Email code when contactEmail exists; SMS fallback when configured. */
+    /** Student desk: email a reset code (campus hero). Same response if missing — no enumeration. */
+    auth.buyerForgotPassword = async (ctx) => {
+      const body = ctx.request.body ?? {};
+      const raw = String(body.email ?? body.phone ?? body.identifier ?? '').trim();
+      if (!raw) return ctx.badRequest('Email or phone is required');
+
+      const row = await findBuyerForReset(strapi, raw);
+      if (!row) {
+        ctx.body = {
+          data: {
+            ok: true,
+            message: 'If that student account exists, a reset code was sent.',
+          },
+        };
+        return;
+      }
+
+      const email = String(row.email || '').trim().toLowerCase();
+      if (!isRealEmail(email)) {
+        ctx.body = {
+          data: {
+            ok: false,
+            message: 'That account has no email on file. Contact Oja ops to reset.',
+          },
+        };
+        return;
+      }
+
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const expiresAt = Date.now() + 10 * 60 * 1000;
+      await strapi.db.query('plugin::users-permissions.user').update({
+        where: { id: row.id },
+        data: { resetPasswordToken: `${code}.${expiresAt}` },
+      });
+
+      try {
+        const withCampus = await loadUniversity(strapi, row.id);
+        const heroImageUrl =
+          absoluteMediaUrl(withCampus?.university?.cover) ||
+          (await universityHeroUrl(strapi, withCampus?.university?.documentId)) ||
+          absoluteMediaUrl(withCampus?.avatar);
+        await sendBuyerResetEmail(strapi, email, code, row.displayName || withCampus?.displayName, heroImageUrl);
+      } catch (error) {
+        strapi.log.warn(`Buyer reset email failed: ${error?.message || error}`);
+        return ctx.badRequest('Could not send a reset code. Try again shortly.');
+      }
+
+      ctx.body = {
+        data: {
+          ok: true,
+          emailSent: true,
+          message: 'Reset code sent by email. Enter it with your new password on the student door.',
+        },
+      };
+    };
+
+    auth.buyerResetPassword = async (ctx) => {
+      const body = ctx.request.body ?? {};
+      const raw = String(body.email ?? body.phone ?? body.identifier ?? '').trim();
+      const code = String(body.code ?? '').trim();
+      const password = String(body.password ?? '');
+      if (!raw || !code || password.length < 6) {
+        return ctx.badRequest('Email or phone, 6-digit code, and a new password (6+ chars) are required');
+      }
+
+      const row = await findBuyerForReset(strapi, raw);
+      if (!row?.resetPasswordToken) {
+        return ctx.badRequest('That reset code is invalid or expired. Request a new one.');
+      }
+
+      const [savedCode, expiryRaw] = String(row.resetPasswordToken).split('.');
+      const expiry = Number(expiryRaw || 0);
+      if (!savedCode || savedCode !== code || !expiry || Date.now() > expiry) {
+        return ctx.badRequest('That reset code is invalid or expired. Request a new one.');
+      }
+
+      await strapi.plugin('users-permissions').service('user').edit(row.id, {
+        password,
+        resetPasswordToken: null,
+      });
+
+      const refreshed = await loadUniversity(strapi, row.id);
+      const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: row.id });
+      ctx.body = {
+        jwt,
+        user: publicUser(refreshed || row, refreshed?.university || row.university),
+      };
+    };
+
     auth.sellerForgotPassword = async (ctx) => {
       const body = ctx.request.body ?? {};
       const raw = String(body.email ?? body.phone ?? body.identifier ?? '').trim();
@@ -787,6 +921,18 @@ export default (plugin) => {
       method: 'POST',
       path: '/auth/buyer/resend-verify-email',
       handler: 'auth.buyerResendVerifyEmail',
+      config: { prefix: '', auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/auth/buyer/forgot-password',
+      handler: 'auth.buyerForgotPassword',
+      config: { prefix: '', auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/auth/buyer/reset-password',
+      handler: 'auth.buyerResetPassword',
       config: { prefix: '', auth: false },
     },
     {

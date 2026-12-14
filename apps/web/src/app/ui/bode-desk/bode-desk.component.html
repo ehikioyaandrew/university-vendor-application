@@ -1,0 +1,35 @@
+<div class="bode" [class.is-open]="open">
+  @if (open) {
+    <section class="bode-panel" aria-label="Ask Bode">
+      <header class="bode-head">
+        <app-ai-face name="Bode" emoji="🧡" color="#ff5c14" size="sm" />
+        <div>
+          <strong>Ask Bode</strong>
+          <small>Campus desk · not WhatsApp</small>
+        </div>
+        <button type="button" class="bode-x" (click)="toggle()" aria-label="Close">×</button>
+      </header>
+      <div class="bode-thread" aria-live="polite">
+        @for (t of turns; track $index) {
+          <p [class.you]="t.role === 'you'" [class.bode-msg]="t.role === 'bode'">{{ t.text }}</p>
+        }
+      </div>
+      <form class="bode-form" (ngSubmit)="ask()">
+        <input
+          name="bodeDraft"
+          [(ngModel)]="draft"
+          placeholder="How do pickup codes work?"
+          maxlength="1200"
+          [disabled]="busy"
+          autocomplete="off"
+        />
+        <button type="submit" [disabled]="busy || !draft.trim()">{{ busy ? '…' : 'Ask' }}</button>
+      </form>
+    </section>
+  }
+
+  <button type="button" class="bode-pill" (click)="toggle()" [attr.aria-expanded]="open">
+    <app-ai-face name="Bode" emoji="🧡" color="#ff5c14" size="sm" />
+    <span>{{ open ? 'Hide Bode' : 'Ask Bode' }}</span>
+  </button>
+</div>

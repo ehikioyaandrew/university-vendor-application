@@ -11,6 +11,7 @@ import { ItemComponent } from './pages/item/item.component';
 import { StoreComponent } from './pages/store/store.component';
 import { CartComponent } from './pages/cart/cart.component';
 import { BuyerOrdersComponent } from './pages/buyer-orders/buyer-orders.component';
+import { OrderChatComponent } from './pages/order-chat/order-chat.component';
 import { AccountComponent } from './pages/account/account.component';
 import { DeliverHomeComponent } from './pages/deliver/deliver-home.component';
 import { DeliverActiveComponent } from './pages/deliver/deliver-active.component';
@@ -18,6 +19,7 @@ import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { DashHomeComponent } from './pages/dash/home/home.component';
 import { DashItemsComponent } from './pages/dash/items/items.component';
 import { DashOrdersComponent } from './pages/dash/orders/orders.component';
+import { DashMessagesComponent } from './pages/dash/messages/messages.component';
 import { DashShopComponent } from './pages/dash/shop/shop.component';
 import { DashNotificationsComponent } from './pages/dash/notifications/notifications.component';
 import { DashWalletComponent } from './pages/dash/wallet/wallet.component';
@@ -52,6 +54,7 @@ export const routes: Routes = [
   { path: 'shops/:id', component: StoreComponent },
   { path: 'cart', component: CartComponent },
   { path: 'orders', component: BuyerOrdersComponent },
+  { path: 'orders/:id/chat', component: OrderChatComponent },
   { path: 'account', component: AccountComponent },
   { path: 'deliver', component: DeliverHomeComponent },
   { path: 'deliver/:id', component: DeliverActiveComponent },
@@ -84,6 +87,7 @@ export const routes: Routes = [
       { path: '', component: DashHomeComponent },
       { path: 'items', component: DashItemsComponent },
       { path: 'orders', component: DashOrdersComponent },
+      { path: 'messages', component: DashMessagesComponent },
       { path: 'wallet', component: DashWalletComponent },
       { path: 'plan', component: DashShopComponent, data: { tab: 'plan' } },
       { path: 'notifications', component: DashNotificationsComponent },

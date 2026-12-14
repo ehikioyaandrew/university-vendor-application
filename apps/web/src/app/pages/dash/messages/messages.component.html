@@ -1,0 +1,27 @@
+<header class="top">
+  <div>
+    <p class="eyebrow">Stall · Messages</p>
+    <h1>Order chats</h1>
+    <p class="lede">Buyer threads tied to an order. Remind them: pay only on Oja.</p>
+  </div>
+</header>
+
+@if (loading) {
+  <p class="muted">Loading inbox…</p>
+} @else if (!rows.length) {
+  <div class="empty">No order chats yet. When a student messages an order, it lands here.</div>
+} @else {
+  <div class="list" role="list">
+    @for (row of rows; track row.orderId) {
+      <a class="row" role="listitem" [routerLink]="['/orders', row.orderId, 'chat']">
+        <div class="copy">
+          <strong>{{ row.orderCode || 'Order' }} · {{ row.buyerName || 'Student' }}</strong>
+          <p>{{ row.lastBody || 'Open thread' }}</p>
+        </div>
+        @if (row.lastAt) {
+          <time>{{ row.lastAt | date: 'short' }}</time>
+        }
+      </a>
+    }
+  </div>
+}

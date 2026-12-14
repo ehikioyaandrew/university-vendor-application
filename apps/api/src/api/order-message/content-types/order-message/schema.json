@@ -1,0 +1,33 @@
+{
+  "kind": "collectionType",
+  "collectionName": "order_messages",
+  "info": {
+    "singularName": "order-message",
+    "pluralName": "order-messages",
+    "displayName": "Order Message"
+  },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "body": { "type": "text", "required": true },
+    "senderRole": {
+      "type": "enumeration",
+      "enum": ["buyer", "seller"],
+      "required": true
+    },
+    "order": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::order.order"
+    },
+    "shop": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::shop.shop"
+    },
+    "author": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    }
+  }
+}

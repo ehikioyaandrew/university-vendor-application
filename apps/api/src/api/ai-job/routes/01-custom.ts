@@ -42,5 +42,11 @@ export default {
       handler: 'ai-job.submitFeedback',
       config: { auth: {} },
     },
+    {
+      method: 'POST',
+      path: '/bode/ask',
+      handler: 'ai-job.askBode',
+      config: { auth: false },
+    },
   ],
 };

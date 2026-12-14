@@ -6,7 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { productPhoto } from '../../core/media';
-import { Cart, CartLine } from '../../core/models';
+import { Address, Cart, CartLine } from '../../core/models';
 import { isRealPayEmail, readPayEmail, savePayEmail } from '../../core/pay-email';
 import { PosthogService } from '../../core/posthog.service';
 import { SessionService } from '../../core/session.service';
@@ -26,13 +26,21 @@ export class CartComponent {
   private readonly notify = inject(NotifyService);
   private readonly posthog = inject(PosthogService);
   cart: Cart = { items: [], subtotal: 0, count: 0, checkoutFee: 0, total: 0 };
+  addresses: Address[] = [];
+  fulfillment: 'pickup' | 'delivery' = 'pickup';
+  addressId = '';
   note = '';
   email = '';
+  newLabel = '';
+  newLine = '';
+  newPhone = '';
   busy = false;
+
   constructor() {
     const saved = readPayEmail();
     if (isRealPayEmail(saved)) this.email = saved;
     this.reload();
+    this.loadAddresses();
   }
 
   reload() {
@@ -50,6 +58,22 @@ export class CartComponent {
     });
   }
 
+  loadAddresses() {
+    const token = this.session.token();
+    if (!token) return;
+    this.api.myAddresses(token).subscribe({
+      next: (response) => {
+        this.addresses = response.data || [];
+        if (!this.addressId && this.addresses[0]?.documentId) {
+          this.addressId = this.addresses[0].documentId;
+        }
+      },
+      error: () => {
+        this.addresses = [];
+      },
+    });
+  }
+
   get cardPayLabel() {
     return 'Pay with Paystack';
   }
@@ -61,7 +85,28 @@ export class CartComponent {
     return Math.max(0, Number(this.cart.ojaFee || 0) + Number(this.cart.paystackFee || 0));
   }
 
+  get deliveryFee() {
+    return Number(this.cart.deliveryFeeNaira || 300);
+  }
+
+  get deliveryMin() {
+    return Number(this.cart.deliveryMinCartNaira || 1500);
+  }
+
+  get deliveryUnlocked() {
+    return Number(this.cart.subtotal || 0) >= this.deliveryMin;
+  }
+
+  get payTotal() {
+    const base = Number(this.cart.total ?? this.cart.subtotal ?? 0);
+    if (this.fulfillment === 'delivery') return base + this.deliveryFee;
+    return base;
+  }
+
   get cardPayHint() {
+    if (this.fulfillment === 'delivery') {
+      return 'Campus delivery adds a runner fee. Stalls keep listed prices. Pay creates one order per stall.';
+    }
     return 'One campus fee covers card checkout — stalls keep listed prices. Pay creates one order per stall. Or pay cash when you collect.';
   }
 
@@ -117,6 +162,37 @@ export class CartComponent {
     });
   }
 
+  saveAddress() {
+    const token = this.session.token();
+    if (!token || this.busy) return;
+    if (!this.newLabel.trim() || !this.newLine.trim() || !this.newPhone.trim()) {
+      this.notify.fail('Label, address line, and phone are required.');
+      return;
+    }
+    this.busy = true;
+    this.api
+      .saveAddress(token, {
+        label: this.newLabel.trim(),
+        line: this.newLine.trim(),
+        phone: this.newPhone.trim(),
+      })
+      .subscribe({
+        next: (response) => {
+          this.busy = false;
+          this.newLabel = '';
+          this.newLine = '';
+          this.newPhone = '';
+          this.addressId = response.data.documentId;
+          this.loadAddresses();
+          this.notify.ok('Address saved.');
+        },
+        error: (err) => {
+          this.busy = false;
+          this.notify.fail(err?.error?.error?.message || 'Could not save address.');
+        },
+      });
+  }
+
   private payEmail() {
     const typed = this.email.trim();
     if (isRealPayEmail(typed)) return typed;
@@ -130,6 +206,16 @@ export class CartComponent {
   checkout(pay: 'paystack' | 'cash') {
     const token = this.session.token();
     if (!token || this.busy) return;
+    if (this.fulfillment === 'delivery') {
+      if (!this.addressId) {
+        this.notify.fail('Choose a delivery address.');
+        return;
+      }
+      if (!this.deliveryUnlocked) {
+        this.notify.fail(`Add items to reach ₦${this.deliveryMin} for campus delivery.`);
+        return;
+      }
+    }
     const email = this.payEmail();
     if (pay === 'paystack' && !email) {
       this.notify.fail('Add a real email for the Paystack receipt.');
@@ -143,7 +229,8 @@ export class CartComponent {
     const callbackUrl = `${window.location.origin}/orders`;
     this.api
       .checkoutCart(token, {
-        fulfillment: 'pickup',
+        fulfillment: this.fulfillment,
+        address: this.fulfillment === 'delivery' ? this.addressId : undefined,
         note: this.note.trim() || undefined,
         pay,
         ...(pay === 'paystack' ? { email, callbackUrl } : {}),
@@ -156,6 +243,7 @@ export class CartComponent {
           const orders = (response.data || []).filter(Boolean);
           this.posthog.capture('cart_checked_out', {
             payment_method: pay,
+            fulfillment: this.fulfillment,
             order_count: orders.length,
             item_count: checkedOut.count,
             total: checkedOut.total,
@@ -174,7 +262,9 @@ export class CartComponent {
             this.notify.ok(`${orders.length} order(s) ready — finish Paystack from My orders.`);
           } else {
             this.notify.ok(
-              `${orders.length} order(s) placed for cash / transfer at pickup. Track them on My orders.`,
+              this.fulfillment === 'delivery'
+                ? `${orders.length} order(s) placed for cash on delivery. Track them on My orders.`
+                : `${orders.length} order(s) placed for cash / transfer at pickup. Track them on My orders.`,
             );
           }
           const payId = orders[0]?.documentId;
