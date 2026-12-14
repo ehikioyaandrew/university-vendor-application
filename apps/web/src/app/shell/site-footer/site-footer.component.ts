@@ -8,6 +8,11 @@ import { RouterLink } from '@angular/router';
     <footer class="site-footer" role="contentinfo">
       <div class="site-footer__inner">
         <p class="site-footer__brand">Oja campus market</p>
+        <nav class="site-footer__legal" aria-label="Legal">
+          <a routerLink="/legal/acceptable-use">Acceptable use</a>
+          <a routerLink="/legal/shipping">Shipping</a>
+          <a routerLink="/legal/returns">Returns</a>
+        </nav>
         <a routerLink="/signup" class="site-footer__cta">Open a stall →</a>
       </div>
     </footer>
@@ -44,6 +49,26 @@ import { RouterLink } from '@angular/router';
       font-size: 0.8125rem;
       font-weight: 600;
       color: var(--muted);
+    }
+
+    .site-footer__legal {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem 0.9rem;
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+
+    .site-footer__legal a {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .site-footer__legal a:hover {
+      color: var(--orange-deep);
+      text-decoration: underline;
     }
 
     .site-footer__cta {

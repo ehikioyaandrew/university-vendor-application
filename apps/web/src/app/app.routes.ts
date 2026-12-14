@@ -39,9 +39,30 @@ import { AdminPeekComponent } from './pages/admin/peek/admin-peek.component';
 import { AdminAiComponent } from './pages/admin/ai/admin-ai.component';
 import { AdminTicketsComponent } from './pages/admin/tickets/admin-tickets.component';
 import { AdminWhatsappComponent } from './pages/admin/whatsapp/admin-whatsapp.component';
+import { LegalComponent } from './pages/legal/legal.component';
 
 export const routes: Routes = [
   { path: '', component: LandingComponent },
+  { path: 'legal', pathMatch: 'full', redirectTo: 'legal/acceptable-use' },
+  {
+    path: 'legal/acceptable-use',
+    component: LegalComponent,
+    data: { slug: 'acceptable-use' },
+  },
+  {
+    path: 'legal/shipping',
+    component: LegalComponent,
+    data: { slug: 'shipping' },
+  },
+  {
+    path: 'legal/returns',
+    component: LegalComponent,
+    data: { slug: 'returns' },
+  },
+  // Alias Paystack often expects for “Returns Policy”
+  { path: 'legal/refunds', redirectTo: 'legal/returns', pathMatch: 'full' },
+  { path: 'legal/fulfillment', redirectTo: 'legal/shipping', pathMatch: 'full' },
+  { path: 'legal/fulfilment', redirectTo: 'legal/shipping', pathMatch: 'full' },
   { path: 'signup', component: SignupComponent },
   { path: 'login', component: LoginComponent },
   { path: 'buy', component: BuyerLoginComponent },

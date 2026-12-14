@@ -1,0 +1,42 @@
+<div class="legal">
+  <header class="legal__top">
+    <a routerLink="/" class="legal__brand">Oja</a>
+    <nav class="legal__nav" aria-label="Legal policies">
+      @for (item of nav; track item.slug) {
+        <a
+          [routerLink]="['/legal', item.slug]"
+          routerLinkActive="is-on"
+          class="legal__nav-link"
+          >{{ item.label }}</a
+        >
+      }
+    </nav>
+  </header>
+
+  <article class="legal__doc">
+    <p class="legal__eyebrow">Legal</p>
+    <h1 class="legal__title">{{ doc().title }}</h1>
+    <p class="legal__meta">Last updated {{ doc().updated }}</p>
+    <p class="legal__summary">{{ doc().summary }}</p>
+
+    @for (section of doc().sections; track section.heading) {
+      <section class="legal__section">
+        <h2>{{ section.heading }}</h2>
+        <ul>
+          @for (line of section.body; track line) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+      </section>
+    }
+
+    <p class="legal__foot">
+      More policies:
+      <a routerLink="/legal/acceptable-use">Acceptable use</a>
+      ·
+      <a routerLink="/legal/shipping">Shipping</a>
+      ·
+      <a routerLink="/legal/returns">Returns</a>
+    </p>
+  </article>
+</div>
