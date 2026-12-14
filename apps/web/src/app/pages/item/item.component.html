@@ -2,358 +2,217 @@
   <app-header />
 
   <main class="page-shell__main">
-    <div class="pdp mx-auto w-[min(1180px,calc(100%-1.25rem))] pb-10 pt-4 sm:pt-6" [class.pdp--sticky-buy]="canBuy">
+    <div class="pdp" [class.pdp--sticky]="canBuy">
       @if (item) {
-        <nav class="pdp-crumb" aria-label="Breadcrumb">
-          <a routerLink="/">Home</a>
-          <span aria-hidden="true">/</span>
-          <a routerLink="/market">Market</a>
-          @if (item.category?.name) {
-            <span aria-hidden="true">/</span>
-            <a [routerLink]="['/market']" [queryParams]="{ category: item.category?.documentId }">
-              {{ item.category?.name }}
-            </a>
-          }
-          <span aria-hidden="true">/</span>
-          <strong>{{ item.name }}</strong>
-        </nav>
+        <header class="pdp-topnav">
+          <a routerLink="/market" class="pdp-back">← Back to market</a>
+          <strong class="pdp-brand">Oja</strong>
+        </header>
 
-        <div class="pdp-top">
-          <section class="pdp-gallery" aria-label="Product images">
-            <div
-              class="pdp-stage"
-              [class.pdp-stage--empty]="!activeSrc"
-              [class.zoomed]="zoomed"
-              [style.--zoom-x]="zoomX"
-              [style.--zoom-y]="zoomY"
-              (mouseenter)="startZoom($event)"
-              (mousemove)="moveZoom($event)"
-              (mouseleave)="endZoom()"
-              role="img"
-              [attr.aria-label]="item.name"
-            >
-              @if (saleOff) {
-                <span class="pdp-sale">Sale</span>
-              }
-              @if (activeSrc; as src) {
-                <img class="pdp-stage__photo" [src]="src" [alt]="item.name" decoding="async" />
-              } @else {
-                <div class="pdp-stage__empty">
+        <div class="pdp-grid">
+          <div class="pdp-story">
+            <div class="pdp-mobile-hero">
+              <div class="pdp-hero" [class.pdp-hero--empty]="!activeSrc">
+                @if (activeSrc; as src) {
+                  <img [src]="src" [alt]="item.name" decoding="async" />
+                } @else {
                   <span>{{ item.name.trim().slice(0, 1).toUpperCase() }}</span>
-                  <small>Photo coming soon</small>
-                </div>
-              }
-            </div>
-
-            @if (gallery.length > 1) {
-              <div class="pdp-thumbs" role="list">
-                @for (shot of gallery; track shot.url || shot.id; let i = $index) {
-                  <button
-                    type="button"
-                    class="pdp-thumb"
-                    [class.active]="i === activeImage"
-                    (click)="pickImage(i)"
-                    [attr.aria-label]="'Image ' + (i + 1)"
-                  >
-                    @if (thumbUrl(shot); as src) {
-                      <img [src]="src" [alt]="item.name + ' view ' + (i + 1)" />
-                    }
-                  </button>
                 }
               </div>
-            }
-          </section>
+            </div>
 
-          <section class="pdp-panel">
-            @if (item.category?.name || item.shop?.university?.name) {
-              <p class="pdp-eyebrow">
-                @if (item.category?.name) {
-                  {{ item.category?.name }}
-                }
-                @if (item.category?.name && item.shop?.university?.name) {
-                  ·
-                }
-                @if (item.shop?.university?.name) {
-                  {{ item.shop?.university?.name }}
-                }
-              </p>
+            @if (item.category?.name) {
+              <span class="pdp-badge">{{ item.category?.name }}</span>
             }
 
             <h1>{{ item.name }}</h1>
 
             <div class="pdp-meta">
               @if (rating) {
-                <span class="pdp-stars" [attr.aria-label]="rating.average + ' out of 5'">
-                  <i class="pi pi-star-fill" aria-hidden="true"></i>
-                  {{ rating.average }} · {{ rating.count }} campus reviews
+                <span><strong>{{ rating.average }}</strong> · {{ rating.count }} reviews</span>
+              }
+              <span>
+                Pickup at stall
+                @if (item.readyInMinutes) {
+                  · ~{{ item.readyInMinutes }} min
+                }
+              </span>
+              @if (item.shop?.university?.name) {
+                <span>
+                  @if (!opening && !soldOut) {
+                    Open now on {{ item.shop?.university?.name }}
+                  } @else if (soldOut) {
+                    Sold out · {{ item.shop?.university?.name }}
+                  } @else {
+                    Opening soon · {{ item.shop?.university?.name }}
+                  }
                 </span>
               }
-              @if (!soldOut && !opening) {
-                <span>Pickup at the stall</span>
-              }
-              @if (soldOut) {
-                <span>Sold out</span>
+            </div>
+
+            <div class="pdp-desktop-hero">
+              <div
+                class="pdp-hero"
+                [class.pdp-hero--empty]="!activeSrc"
+                [class.zoomed]="zoomed"
+                [style.--zoom-x]="zoomX"
+                [style.--zoom-y]="zoomY"
+                (mouseenter)="startZoom($event)"
+                (mousemove)="moveZoom($event)"
+                (mouseleave)="endZoom()"
+              >
+                @if (saleOff) {
+                  <span class="pdp-sale">−{{ saleOff }}%</span>
+                }
+                @if (activeSrc; as src) {
+                  <img [src]="src" [alt]="item.name" decoding="async" />
+                } @else {
+                  <span>{{ item.name.trim().slice(0, 1).toUpperCase() }}</span>
+                }
+              </div>
+              @if (gallery.length > 1) {
+                <div class="pdp-thumbs" role="list">
+                  @for (shot of gallery; track shot.url || shot.id; let i = $index) {
+                    <button
+                      type="button"
+                      class="pdp-thumb"
+                      [class.active]="i === activeImage"
+                      (click)="pickImage(i)"
+                      [attr.aria-label]="'Image ' + (i + 1)"
+                    >
+                      @if (thumbUrl(shot); as src) {
+                        <img [src]="src" [alt]="item.name + ' view ' + (i + 1)" />
+                      }
+                    </button>
+                  }
+                </div>
               }
             </div>
 
-            <div class="pdp-price">
-              <strong>₦{{ item.price | number }}</strong>
-              @if (item.compareAtPrice && item.compareAtPrice > item.price) {
-                <s>₦{{ item.compareAtPrice | number }}</s>
-              }
-              @if (item.unit) {
-                <span class="pdp-unit">per {{ item.unit }}</span>
-              }
+            <div class="pdp-mobile-slip">
+              <ng-container *ngTemplateOutlet="orderSlip" />
             </div>
 
-            @if (item.shop) {
-              <p class="pdp-seller">
-                <a [routerLink]="['/shops', item.shop.documentId]">
-                  {{ item.shop.name }}
-                  <span>
-                    · {{ item.shop.spot }}
-                    @if (!opening && !soldOut) {
-                      · Open now
-                    }
-                  </span>
-                </a>
+            <section class="pdp-block">
+              <h2>About this item</h2>
+              <p>
+                {{
+                  item.description ||
+                    'No description yet — ask the stall when you pick up, or message them from My orders.'
+                }}
               </p>
-            }
-
-            @if (item.description) {
-              <p class="pdp-blurb">{{ item.description }}</p>
-            }
-
-            @if (opening && item.shop) {
-              <div class="mt-4">
-                <app-countdown
-                  [opensAt]="item.shop.opensAt ?? ''"
-                  [startedAt]="item.shop.createdAt ?? ''"
-                  [shopName]="item.shop.name"
-                  audience="campus"
-                />
-              </div>
-            } @else if (soldOut) {
-              <p class="pdp-soldout">This item is sold out for now.</p>
-            } @else {
-              <form class="pdp-buy" (ngSubmit)="orderPickup('paystack')">
-                @if (!signedIn) {
-                  <div class="pdp-auth">
-                    <p class="pdp-auth-hint">Sign in or create a student account to order.</p>
-                    <app-field label="Your name">
-                      <input pInputText name="oja_item_name" [(ngModel)]="name" autocomplete="off" required />
-                    </app-field>
-                    <app-field label="Email">
-                      <input
-                        pInputText
-                        name="oja_item_email"
-                        type="email"
-                        [(ngModel)]="accountEmail"
-                        autocomplete="off"
-                        required
-                        placeholder="you@school.edu"
-                      />
-                    </app-field>
-                    <app-field label="Phone">
-                      <input
-                        pInputText
-                        name="oja_item_phone"
-                        [(ngModel)]="phone"
-                        required
-                        inputmode="tel"
-                        autocomplete="off"
-                      />
-                    </app-field>
-                    <app-field label="Password">
-                      <p-password
-                        name="oja_item_password"
-                        [(ngModel)]="password"
-                        [feedback]="false"
-                        [toggleMask]="true"
-                        [fluid]="true"
-                        autocomplete="new-password"
-                      />
-                    </app-field>
-                  </div>
-                }
-
-                <div class="pdp-qty" aria-label="Quantity">
-                  <button type="button" [disabled]="quantity <= 1" (click)="bumpQty(-1)" aria-label="Decrease quantity">
-                    −
-                  </button>
-                  <em>{{ quantity }}</em>
-                  <button type="button" [disabled]="!canBumpUp" (click)="bumpQty(1)" aria-label="Increase quantity">
-                    +
-                  </button>
+              <div class="pdp-stats">
+                <div class="pdp-stat">
+                  <span>Ready in</span>
+                  <strong>{{ item.readyInMinutes ? '~' + item.readyInMinutes + ' min' : 'Same day' }}</strong>
                 </div>
-
-                <div class="pdp-cta-row">
-                  <p-button
-                    type="button"
-                    styleClass="pdp-cta-primary"
-                    label="Add to cart"
-                    [loading]="busy"
-                    (onClick)="addToCart()"
-                  />
-                  <p-button
-                    type="submit"
-                    styleClass="pdp-cta-outline"
-                    label="Pay with Paystack"
-                    severity="secondary"
-                    [outlined]="true"
-                    [loading]="busy"
-                  />
-                  <p-button
-                    type="button"
-                    styleClass="pdp-cta-outline"
-                    label="Cash at pickup"
-                    severity="secondary"
-                    [text]="true"
-                    [loading]="busy"
-                    (onClick)="orderPickup('cash')"
-                  />
-                  <button
-                    type="button"
-                    class="pdp-wish"
-                    [class.on]="saved"
-                    (click)="toggleSaved()"
-                    [attr.aria-label]="saved ? 'Remove from saved' : 'Save for later'"
-                  >
-                    <i class="pi" [class.pi-heart-fill]="saved" [class.pi-heart]="!saved"></i>
-                  </button>
+                <div class="pdp-stat">
+                  <span>Campus</span>
+                  <strong>{{ campusShort }}</strong>
                 </div>
-
-                @if (stockLeft != null) {
-                  <p class="pdp-note">{{ stockLeft }} available</p>
-                }
-
-                <p class="pdp-note">Listed price stays with the stall · Campus fee on checkout · Pickup or delivery from cart</p>
-                @if (item.readyInMinutes) {
-                  <p class="pdp-note">Ready in about {{ item.readyInMinutes }} minutes</p>
-                }
-                @if (item.dailyLeft != null) {
-                  <p class="pdp-note">{{ item.dailyLeft }} left today</p>
-                }
-
-                @if (order?.status === 'owed') {
-                  <p-button
-                    type="button"
-                    label="Pay with Paystack"
-                    icon="pi pi-credit-card"
-                    severity="secondary"
-                    [outlined]="true"
-                    [loading]="busy"
-                    [fluid]="true"
-                    (onClick)="payAgain()"
-                  />
-                }
-              </form>
-            }
-          </section>
-        </div>
-
-        <div class="pdp-trust" aria-label="How Oja works">
-          <span>Campus handoff<em>Pickup or runner delivery</em></span>
-          <span>Paystack pay<em>Settles after payment</em></span>
-          <span>Stall price<em>100% of listed price</em></span>
-        </div>
-
-        <section class="pdp-tabs-block">
-          <div class="pdp-tabs" role="tablist">
-            <button type="button" role="tab" [class.active]="tab === 'about'" (click)="setTab('about')">
-              Description
-            </button>
-            <button type="button" role="tab" [class.active]="tab === 'details'" (click)="setTab('details')">
-              Details
-            </button>
-            <button type="button" role="tab" [class.active]="tab === 'reviews'" (click)="setTab('reviews')">
-              Reviews @if (rating) {({{ rating.count }})}
-            </button>
-          </div>
-
-          @if (tab === 'about') {
-            <div class="pdp-tab-panel">
-              <div class="pdp-tab-body">
-                <strong>What’s in the pack</strong>
-                <p>{{ item.description || 'No description yet — ask the stall when you pick up.' }}</p>
-                @if (item.shop) {
-                  <strong>Pickup</strong>
-                  <p>
-                    Show your order code at {{ item.shop.name }}{{ item.shop.spot ? ', ' + item.shop.spot : '' }}.
-                    Collect when the stall marks it ready.
-                  </p>
-                }
+                <div class="pdp-stat">
+                  <span>{{ item.dailyLeft != null ? 'Left today' : 'Stock' }}</span>
+                  <strong>
+                    @if (soldOut) {
+                      Sold out
+                    } @else if (item.dailyLeft != null) {
+                      {{ item.dailyLeft }}
+                    } @else if (stockLeft != null) {
+                      {{ stockLeft }}
+                    } @else {
+                      Open
+                    }
+                  </strong>
+                </div>
               </div>
-            </div>
-          } @else if (tab === 'details') {
-            <div class="pdp-tab-panel">
-              <div class="pdp-tab-lead">
-                <h3>Item facts</h3>
-                <p>Pickup, campus, and stall info for this listing.</p>
-              </div>
-              <div class="pdp-facts">
-                @for (row of detailFacts; track row.label + row.value) {
-                  <article class="pdp-fact">
-                    <span>{{ row.label }}</span>
-                    <strong>{{ row.value }}</strong>
-                  </article>
+            </section>
+
+            <section class="pdp-block">
+              <h2>What’s included</h2>
+              <ul class="pdp-checks">
+                @for (row of includedRows; track row) {
+                  <li>{{ row }}</li>
                 }
-              </div>
-            </div>
-          } @else {
-            <div class="pdp-tab-panel">
+              </ul>
+            </section>
+
+            <section class="pdp-block" aria-label="Reviews">
+              <h2>Reviews @if (rating?.count) { · {{ rating?.count }} }</h2>
               @if (rating || reviews.length) {
                 <div class="pdp-review-summary">
-                  <div class="pdp-review-score">
-                    <strong>{{ rating?.average ?? '—' }}</strong>
-                    <span>{{ reviewStars(rating?.average ?? 0) }}</span>
+                  <div>
+                    <p class="pdp-score">{{ rating?.average ?? '—' }}</p>
+                    <p class="pdp-stars" [attr.aria-label]="(rating?.average || 0) + ' out of 5'">
+                      {{ reviewStars(rating?.average ?? 0) }}
+                    </p>
                   </div>
-                  <p>
-                    @if (rating?.count) {
-                      {{ rating?.count }} campus
-                      {{ rating?.count === 1 ? 'review' : 'reviews' }} for this stall
-                    } @else {
-                      Stall reviews from students who collected an order
-                    }
+                  <p class="pdp-sum-copy">
+                    <strong>{{ rating?.count || reviews.length }} campus reviews</strong>
+                    from students who collected an order at this stall.
                   </p>
                 </div>
-              }
-
-              @if (reviews.length) {
-                <div class="pdp-reviews">
+                <div class="pdp-review-list">
                   @for (row of reviews; track row.documentId) {
-                    <article>
-                      <p class="pdp-review-stars" [attr.aria-label]="(row.stars || 0) + ' stars'">
-                        {{ reviewStars(row.stars) }}
-                      </p>
+                    <article class="pdp-review">
+                      <header>
+                        <strong>{{ reviewAuthor(row) }}</strong>
+                        <span>{{ reviewStars(row.stars) }}</span>
+                      </header>
                       <p>“{{ row.comment }}”</p>
                     </article>
                   }
                 </div>
               } @else {
-                <div class="pdp-empty-card">
-                  <i class="pi pi-comments" aria-hidden="true"></i>
+                <div class="pdp-empty-reviews">
                   <h3>No reviews yet</h3>
                   <p>
                     Ratings show up after students collect an order from
-                    {{ item.shop?.name || 'this stall' }}. Be one of the first to leave feedback.
+                    {{ item.shop?.name || 'this stall' }}. Be one of the first.
                   </p>
                 </div>
               }
+            </section>
+          </div>
+
+          <aside class="pdp-desktop-slip" aria-label="Order slip">
+            <ng-container *ngTemplateOutlet="orderSlip" />
+          </aside>
+        </div>
+
+        @if (item.shop) {
+          <section class="pdp-stall" aria-label="About the stall">
+            <div class="pdp-stall-head">
+              <div class="pdp-av" aria-hidden="true">{{ stallInitial }}</div>
+              <div>
+                <h3>{{ item.shop.name }}</h3>
+                <p class="pdp-campus">
+                  {{ item.shop.university?.name || 'Campus' }}
+                  @if (item.shop.spot) {
+                    · {{ item.shop.spot }}
+                  }
+                </p>
+              </div>
             </div>
-          }
-        </section>
+            <p class="pdp-bio">Campus stall on Oja — pickup with your order code after you pay.</p>
+            <div class="pdp-stall-meta">
+              <a [routerLink]="['/shops', item.shop.documentId]">Visit stall</a>
+              @if (!opening && !soldOut) {
+                <span>Live now</span>
+              }
+              @if (rating?.count) {
+                <span>{{ rating?.count }} reviews</span>
+              }
+            </div>
+          </section>
+        }
 
         @if (related.length) {
-          <section class="pdp-related-block">
+          <section class="pdp-related">
             <div class="pdp-related-head">
-              <div>
-                <p class="pdp-eyebrow">Same aisle</p>
-                <h2>You may also like</h2>
-              </div>
+              <h2>You may also like</h2>
               <a routerLink="/market">See market →</a>
             </div>
-            <div class="pdp-related">
+            <div class="pdp-related-grid">
               @for (row of related; track row.documentId) {
                 <app-product-card [product]="row" />
               }
@@ -366,17 +225,81 @@
     </div>
   </main>
 
-  @if (item && canBuy) {
-    <div class="pdp-sticky-buy" aria-label="Quick buy">
-      <div class="pdp-sticky-buy__price">
-        <strong>₦{{ item.price | number }}</strong>
-        @if (item.compareAtPrice && item.compareAtPrice > item.price) {
-          <s>₦{{ item.compareAtPrice | number }}</s>
+  <ng-template #orderSlip>
+    @if (item) {
+      <div class="pdp-slip">
+        <p class="pdp-price">₦{{ item.price | number }}</p>
+        <p class="pdp-per">
+          @if (item.unit) {
+            per {{ item.unit }} ·
+          }
+          campus fee at checkout
+        </p>
+
+        @if (opening && item.shop) {
+          <app-countdown
+            [opensAt]="item.shop.opensAt ?? ''"
+            [startedAt]="item.shop.createdAt ?? ''"
+            [shopName]="item.shop.name"
+            audience="campus"
+          />
+        } @else if (soldOut) {
+          <p class="pdp-soldout">This item is sold out for now.</p>
+        } @else {
+          <div class="pdp-qty">
+            <span>How many?</span>
+            <div class="pdp-step" aria-label="Quantity">
+              <button type="button" [disabled]="quantity <= 1 || busy" (click)="bumpQty(-1)" aria-label="Less">
+                −
+              </button>
+              <strong>{{ quantity }}</strong>
+              <button type="button" [disabled]="!canBumpUp || busy" (click)="bumpQty(1)" aria-label="More">+</button>
+            </div>
+          </div>
+
+          <div class="pdp-trust">
+            <span>Pickup code after you pay</span>
+            <span>Your payment is confirmed before the stall packs</span>
+            <span>Campus-only — {{ campusShort }} students</span>
+          </div>
+
+          @if (!signedIn) {
+            <div class="pdp-actions">
+              <a class="pdp-btn pdp-btn--primary" [routerLink]="['/buy']" [queryParams]="buyNext">
+                Sign in to order
+              </a>
+              <button type="button" class="pdp-btn pdp-btn--ghost" (click)="toggleSaved()">
+                {{ saved ? 'Saved' : 'Save for later' }}
+              </button>
+            </div>
+          } @else {
+            <div class="pdp-actions">
+              <button type="button" class="pdp-btn pdp-btn--primary" [disabled]="busy" (click)="addToCart()">
+                {{ busy ? 'Working…' : 'Add to cart · ₦' + lineTotal }}
+              </button>
+              <button
+                type="button"
+                class="pdp-btn pdp-btn--secondary"
+                [disabled]="busy"
+                (click)="orderPickup('paystack')"
+              >
+                Buy now
+              </button>
+              <button type="button" class="pdp-btn pdp-btn--ghost" [disabled]="busy" (click)="orderPickup('cash')">
+                Cash at pickup
+              </button>
+            </div>
+          }
+
+          @if (order?.status === 'owed') {
+            <button type="button" class="pdp-btn pdp-btn--secondary" [disabled]="busy" (click)="payAgain()">
+              Finish Paystack pay
+            </button>
+          }
         }
       </div>
-      <p-button type="button" label="Add to cart" [loading]="busy" [fluid]="true" (onClick)="addToCart()" />
-    </div>
-  }
+    }
+  </ng-template>
 
   <app-site-footer />
 </div>

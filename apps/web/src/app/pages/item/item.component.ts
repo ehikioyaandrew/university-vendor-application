@@ -1,14 +1,10 @@
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { PasswordModule } from 'primeng/password';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { MediaAsset, assetUrl } from '../../core/media';
-import { AuthUser, Order, Product, Review, orderCheckoutUrl } from '../../core/models';
+import { Order, Product, Review, orderCheckoutUrl } from '../../core/models';
 import { PosthogService } from '../../core/posthog.service';
 import { SavedService } from '../../core/saved.service';
 import { SessionService } from '../../core/session.service';
@@ -16,10 +12,7 @@ import { shopIsOpen } from '../../core/shop-open';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
 import { CountdownComponent } from '../../ui/countdown/countdown.component';
-import { FieldComponent } from '../../ui/field/field.component';
 import { ProductCardComponent } from '../../ui/product-card/product-card.component';
-
-type PdpTab = 'about' | 'details' | 'reviews';
 
 @Component({
   selector: 'app-item',
@@ -27,14 +20,10 @@ type PdpTab = 'about' | 'details' | 'reviews';
     HeaderComponent,
     SiteFooterComponent,
     RouterLink,
-    FormsModule,
     DecimalPipe,
+    NgTemplateOutlet,
     CountdownComponent,
-    FieldComponent,
     ProductCardComponent,
-    ButtonModule,
-    InputTextModule,
-    PasswordModule,
   ],
   templateUrl: './item.component.html',
   styleUrl: './item.component.scss',
@@ -56,12 +45,7 @@ export class ItemComponent {
   zoomed = false;
   zoomX = '50%';
   zoomY = '50%';
-  tab: PdpTab = 'about';
 
-  name = '';
-  accountEmail = '';
-  phone = '';
-  password = '';
   email = '';
   note = '';
   quantity = 1;
@@ -124,45 +108,45 @@ export class ItemComponent {
     return !!this.item && this.savedStore.has(this.item.documentId);
   }
 
-  /** Built-in + custom rows for the Details tab (always enough to fill the panel). */
-  get detailFacts() {
-    const item = this.item;
-    if (!item) return [] as { label: string; value: string }[];
-    const rows: { label: string; value: string }[] = [];
-    const push = (label: string, value?: string | number | null) => {
-      const text = value == null ? '' : String(value).trim();
-      if (!text) return;
-      if (rows.some((row) => row.label === label && row.value === text)) return;
-      rows.push({ label, value: text });
-    };
+  get campusShort() {
+    const name = this.item?.shop?.university?.name || 'Campus';
+    return name.split(/\s+/)[0] || name;
+  }
 
-    push('Category', item.category?.name);
-    push('Campus', item.shop?.university?.name);
-    push('Stall', item.shop?.name);
-    push('Pickup spot', item.shop?.spot);
-    push('Unit', item.unit ? `per ${item.unit}` : null);
-    if (item.price != null) push('Price', `₦${Number(item.price).toLocaleString('en-NG')}`);
-    if (item.compareAtPrice && item.compareAtPrice > item.price) {
-      push('Was', `₦${Number(item.compareAtPrice).toLocaleString('en-NG')}`);
-    }
-    if (this.soldOut) push('Availability', 'Sold out');
-    else if (this.opening) push('Availability', 'Opening soon');
-    else push('Availability', 'Open for pickup');
-    if (this.stockLeft != null) push('In stock', String(this.stockLeft));
-    push('Fulfillment', 'Campus pickup');
-    push('Payment', 'Paystack settles after payment');
-    if (item.readyInMinutes) push('Ready in', `${item.readyInMinutes} minutes`);
-    if (item.dailyLeft != null) push('Left today', String(item.dailyLeft));
+  get stallInitial() {
+    return (this.item?.shop?.name?.trim()?.[0] || 'S').toUpperCase();
+  }
 
-    for (const row of item.details || []) {
-      push(row.label, row.value);
-    }
-    return rows;
+  get lineTotal() {
+    return (Number(this.item?.price || 0) * this.quantity).toLocaleString('en-NG');
+  }
+
+  get buyNext() {
+    const id = this.item?.documentId;
+    return { next: id ? `/items/${id}` : '/market' };
+  }
+
+  get includedRows() {
+    return [
+      'Pay with Paystack — stall sees paid orders instantly',
+      'Show your pickup code at the stall',
+      'Stall keeps the listed price; campus fee is separate',
+      'Report a problem from My orders if anything’s off',
+    ];
   }
 
   reviewStars(stars?: number | null) {
     const n = Math.max(0, Math.min(5, Math.round(Number(stars) || 0)));
     return '★'.repeat(n) + '☆'.repeat(5 - n);
+  }
+
+  reviewAuthor(row: Review) {
+    const anyRow = row as Review & { author?: { displayName?: string; username?: string } | string };
+    if (typeof anyRow.author === 'string' && anyRow.author.trim()) return anyRow.author.trim();
+    if (anyRow.author && typeof anyRow.author === 'object') {
+      return anyRow.author.displayName || anyRow.author.username || 'Campus student';
+    }
+    return 'Campus student';
   }
 
   constructor() {
@@ -193,7 +177,6 @@ export class ItemComponent {
     this.gallery = [];
     this.activeImage = 0;
     this.zoomed = false;
-    this.tab = 'about';
     this.quantity = 1;
   }
 
@@ -235,10 +218,6 @@ export class ItemComponent {
     this.zoomY = `${((event.clientY - rect.top) / rect.height) * 100}%`;
   }
 
-  setTab(tab: PdpTab) {
-    this.tab = tab;
-  }
-
   toggleSaved() {
     if (!this.item) return;
     const on = this.savedStore.toggle(this.item.documentId);
@@ -261,61 +240,8 @@ export class ItemComponent {
       then(existing);
       return;
     }
-
-    const name = this.name.trim();
-    const accountEmail = this.accountEmail.trim();
-    const phone = this.phone.trim();
-    const password = this.password;
-    if (!name || !accountEmail || !phone || !password) {
-      this.notify.fail('Name, email, phone, and password are required.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(accountEmail)) {
-      this.notify.fail('Add a real email address.');
-      return;
-    }
-    this.busy = true;
-    const campus = this.session.campusId() || undefined;
-    this.api.registerBuyer({ phone, password, name, email: accountEmail, university: campus }).subscribe({
-      next: (auth) => {
-        if ('needsEmailVerification' in auth && auth.needsEmailVerification) {
-          this.busy = false;
-          this.notify.ok('Check your email for a verification code.');
-          void this.router.navigate(['/buy'], {
-            queryParams: {
-              verify: auth.email,
-              next: this.route.snapshot.url.length
-                ? `/${this.route.snapshot.url.map((s) => s.path).join('/')}`
-                : '/market',
-            },
-          });
-          return;
-        }
-        const signedIn = auth as { jwt: string; user: AuthUser };
-        this.session.save(signedIn.jwt, signedIn.user);
-        this.posthog.capture('buyer_signed_up', { source: 'item_page' });
-        then(signedIn.jwt);
-      },
-      error: () => {
-        this.api.loginBuyer({ phone, password }).subscribe({
-          next: (auth) => {
-            this.session.save(auth.jwt, auth.user);
-            then(auth.jwt);
-          },
-          error: (err) => {
-            this.busy = false;
-            if (err?.error?.needsEmailVerification && err?.error?.email) {
-              this.notify.ok('Verify your email before buying.');
-              void this.router.navigate(['/buy'], {
-                queryParams: { verify: err.error.email, next: '/market' },
-              });
-              return;
-            }
-            this.notify.fail('Could not sign you in. Check phone/password, or register with a new email.');
-          },
-        });
-      },
-    });
+    this.notify.info('Sign in as a student to order.');
+    void this.router.navigate(['/buy'], { queryParams: this.buyNext });
   }
 
   addToCart() {
@@ -418,8 +344,7 @@ export class ItemComponent {
   }
 
   private checkoutEmail() {
-    const fromForm = this.email.trim() || this.accountEmail.trim();
-    if (fromForm) return fromForm;
+    if (this.email.trim()) return this.email.trim();
     const userEmail = String(this.session.user()?.email || '').trim();
     if (userEmail && !userEmail.includes('@buyers.oja.local')) return userEmail;
     return this.order?.buyerEmail?.trim() || '';
