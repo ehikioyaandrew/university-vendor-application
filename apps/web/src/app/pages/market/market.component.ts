@@ -68,33 +68,27 @@ export class MarketComponent {
   constructor() {
     this.api.categories().subscribe({ next: (response) => (this.categories = response.data ?? []) });
     this.api.universities().subscribe({ next: (response) => (this.universities = response.data ?? []) });
-    this.route.queryParamMap.subscribe((params) => {
-      this.query = (params.get('q') ?? '').trim();
-      this.searchDraft = this.query;
-      this.categoryId = params.get('category') ?? '';
-      const profileCampus = this.session.user()?.university?.documentId || '';
-      const remembered = this.session.campusId() || '';
-      const fromQuery = params.get('campus') ?? '';
-      this.universityId = profileCampus || fromQuery || remembered;
-      if (profileCampus && fromQuery !== profileCampus) {
-        this.patchQuery({ campus: profileCampus });
-        return;
-      }
-      if (!profileCampus && this.universityId && fromQuery !== this.universityId) {
-        this.patchQuery({ campus: this.universityId });
-        return;
-      }
-      if (!profileCampus && this.universityId) {
-        this.session.rememberCampus(this.universityId);
-      }
-      const sort = params.get('sort') as SortId | null;
-      if (sort && this.sortOptions.some((row) => row.value === sort)) this.sort = sort;
-      const key = `${this.universityId}|${this.categoryId}|${this.query}`;
-      if (key !== this.catalogKey) {
-        this.catalogKey = key;
-        this.reloadCatalog();
-      }
-    });
+    this.route.queryParamMap.subscribe((params) => this.applyRouteParams(params));
+
+    // Refresh buyer profile so campus lock uses their university, not a guest pick.
+    const token = this.session.token();
+    if (token && this.session.isBuyer()) {
+      this.api.buyerMe(token).subscribe({
+        next: (response) => {
+          this.session.save(token, response.data);
+          const campus = response.data.university?.documentId;
+          if (campus) {
+            this.session.rememberCampus(campus);
+            if (this.route.snapshot.queryParamMap.get('campus') !== campus) {
+              this.patchQuery({ campus });
+              return;
+            }
+          }
+          this.applyRouteParams(this.route.snapshot.queryParamMap);
+        },
+        error: () => undefined,
+      });
+    }
 
     this.realtime.connect({ allowGuest: true });
     const offs = [
@@ -109,6 +103,36 @@ export class MarketComponent {
       for (const off of offs) off();
       this.realtime.release();
     });
+  }
+
+  private applyRouteParams(params: { get: (key: string) => string | null }) {
+    this.query = (params.get('q') ?? '').trim();
+    this.searchDraft = this.query;
+    this.categoryId = params.get('category') ?? '';
+    const profileCampus = this.session.profileCampusId() || '';
+    const remembered = this.session.campusId() || '';
+    const fromQuery = params.get('campus') ?? '';
+    // Logged-in student campus always wins over query / guest memory.
+    this.universityId = profileCampus || fromQuery || remembered;
+    if (profileCampus) {
+      this.session.rememberCampus(profileCampus);
+      if (fromQuery !== profileCampus) {
+        this.patchQuery({ campus: profileCampus });
+        return;
+      }
+    } else if (this.universityId && fromQuery !== this.universityId) {
+      this.patchQuery({ campus: this.universityId });
+      return;
+    } else if (this.universityId) {
+      this.session.rememberCampus(this.universityId);
+    }
+    const sort = params.get('sort') as SortId | null;
+    if (sort && this.sortOptions.some((row) => row.value === sort)) this.sort = sort;
+    const key = `${this.universityId}|${this.categoryId}|${this.query}`;
+    if (key !== this.catalogKey) {
+      this.catalogKey = key;
+      this.reloadCatalog();
+    }
   }
 
   get opening() {
@@ -161,11 +185,11 @@ export class MarketComponent {
 
   /** Logged-in student with a profile campus cannot switch schools. */
   get campusLocked() {
-    return !!this.session.user()?.university?.documentId;
+    return !!this.session.profileCampusId();
   }
 
   get lockedCampusId() {
-    return this.session.user()?.university?.documentId || '';
+    return this.session.profileCampusId() || '';
   }
 
   setCategory(id: string) {

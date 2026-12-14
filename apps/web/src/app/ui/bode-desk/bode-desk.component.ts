@@ -2,13 +2,12 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { SessionService } from '../../core/session.service';
-import { AiFaceComponent } from '../ai-face/ai-face.component';
 
 type Turn = { role: 'you' | 'bode'; text: string };
 
 @Component({
   selector: 'app-bode-desk',
-  imports: [FormsModule, AiFaceComponent],
+  imports: [FormsModule],
   templateUrl: './bode-desk.component.html',
   styleUrl: './bode-desk.component.scss',
 })
@@ -22,7 +21,7 @@ export class BodeDeskComponent {
   turns: Turn[] = [
     {
       role: 'bode',
-      text: 'I’m Bode — campus desk. Pickup codes, fees, delivery, or a stuck order — ask me. Money quotes go to finance staff.',
+      text: 'How far? I’m Bode — campus desk for Oja.\n\nAsk about pickup codes, campus fees, delivery runs, stall plans, or Paystack pay. I’ll keep it short.',
     },
   ];
 

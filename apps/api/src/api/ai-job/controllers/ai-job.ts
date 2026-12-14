@@ -462,10 +462,19 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
       },
     });
 
+    const out = (result.output || {}) as { reply?: string; handoff?: string | null };
+    const reply =
+      String(out.reply || '').trim() ||
+      // Never surface internal "Pawpaw assigned…" job summaries to the campus desk UI.
+      (/assigned|drafted a reply|may hand/i.test(String(result.summary || ''))
+        ? ''
+        : String(result.summary || '').trim()) ||
+      'How far? I’m Bode — ask me about pickup, fees, delivery, or stall plans.';
+
     ctx.body = {
       data: {
-        reply: result.summary || 'Bode is thinking — try again in a moment.',
-        handoff: (result.output as any)?.handoff || null,
+        reply,
+        handoff: out.handoff || null,
         jobId: created.documentId,
         agent: 'bode',
       },

@@ -24,8 +24,11 @@ function publicAvatar(avatar) {
 
 function publicUniversity(university) {
   if (!university) return null;
+  const documentId =
+    university.documentId || university.document_id || (typeof university.id === 'string' ? university.id : null);
+  if (!documentId) return null;
   return {
-    documentId: university.documentId,
+    documentId,
     name: university.name,
     slug: university.slug,
     location: university.location ?? null,
@@ -110,6 +113,19 @@ async function loadUniversity(strapi, userId) {
       university: { populate: ['cover'] },
     },
   });
+  if (!row?.university) return row;
+  // db.query sometimes omits documentId on relations — resolve so market can lock campus.
+  if (!row.university.documentId && !row.university.document_id) {
+    const uniId = row.university.id;
+    if (uniId != null) {
+      const listed = await strapi.documents('api::university.university').findMany({
+        filters: { id: uniId },
+        populate: { cover: true },
+        limit: 1,
+      });
+      if (listed?.[0]) row.university = listed[0];
+    }
+  }
   return row;
 }
 
