@@ -1,35 +1,59 @@
 <div class="bode" [class.is-open]="open">
   @if (open) {
-    <section class="bode-panel" aria-label="Ask Bode">
+    <section class="bode-panel" aria-label="Ask Bode campus desk">
       <header class="bode-head">
-        <app-ai-face name="Bode" emoji="🧡" color="#ff5c14" size="sm" />
-        <div>
-          <strong>Ask Bode</strong>
-          <small>Campus desk · not WhatsApp</small>
+        <span class="bode-ava" aria-hidden="true">
+          <span class="bode-ava__face">B</span>
+          <i class="bode-ava__dot" title="Online"></i>
+        </span>
+        <div class="bode-meta">
+          <h2>Campus desk</h2>
+          <p class="bode-sub"><i></i> Bode · online</p>
         </div>
         <button type="button" class="bode-x" (click)="toggle()" aria-label="Close">×</button>
       </header>
+
       <div class="bode-thread" aria-live="polite">
         @for (t of turns; track $index) {
-          <p [class.you]="t.role === 'you'" [class.bode-msg]="t.role === 'bode'">{{ t.text }}</p>
+          <div class="bubble" [class.bot]="t.role === 'bode'" [class.me]="t.role === 'you'">{{ t.text }}</div>
+        }
+        @if (busy) {
+          <div class="bubble bot bode-typing">Bode is typing…</div>
         }
       </div>
-      <form class="bode-form" (ngSubmit)="ask()">
+
+      <form class="bode-composer" (ngSubmit)="ask()">
         <input
           name="bodeDraft"
           [(ngModel)]="draft"
-          placeholder="How do pickup codes work?"
+          placeholder="Ask Bode a question…"
           maxlength="1200"
           [disabled]="busy"
           autocomplete="off"
         />
-        <button type="submit" [disabled]="busy || !draft.trim()">{{ busy ? '…' : 'Ask' }}</button>
+        <button type="submit" [disabled]="busy || !draft.trim()">Ask</button>
       </form>
+      <p class="bode-note">
+        Bode is AI — double-check money stuff. Never share passwords or card details. Payment wahala? Open a ticket in
+        Ops or email support.
+      </p>
     </section>
   }
 
-  <button type="button" class="bode-pill" (click)="toggle()" [attr.aria-expanded]="open">
-    <app-ai-face name="Bode" emoji="🧡" color="#ff5c14" size="sm" />
-    <span>{{ open ? 'Hide Bode' : 'Ask Bode' }}</span>
+  <button
+    type="button"
+    class="bode-pill"
+    (click)="toggle()"
+    [attr.aria-expanded]="open"
+    [attr.aria-label]="open ? 'Hide Bode' : 'Ask Bode — campus desk'"
+  >
+    <span class="bode-pill__ava" aria-hidden="true">
+      <span>B</span>
+      <i></i>
+    </span>
+    <span class="bode-pill__copy">
+      <strong>Ask Bode</strong>
+      <small>Campus desk · open now</small>
+    </span>
   </button>
 </div>

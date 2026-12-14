@@ -170,13 +170,22 @@ function orderStatus(input: string): JobResult {
 
 function whatsappReply(input: string): JobResult {
   const agent = agentForJob('whatsapp_reply');
-  const t = input.toLowerCase();
-  let reply = 'Hi on Oja Campus — I can help you find a stall, check an order, or draft a listing. What do you need?';
+  const t = input.toLowerCase().trim();
+  let reply = 'How far? I’m Bode — campus desk for Oja. Ask about pickup codes, campus fees, delivery, stall plans, or Paystack pay.';
   let handoff: JobType = 'route';
-  if (/order|pickup|ready|collect/.test(t)) {
-    reply = 'I can check pickup status. Send your order code or stall name.';
+  if (/^(hi|hello|hey|how far|sup|yo|good\s*(morning|afternoon|evening))\b/.test(t) || t === 'bode') {
+    reply =
+      'How far! I’m Bode — your campus desk. Pickup codes, fees, delivery runs, stall plans — what do you need?';
+  } else if (/fee|2\.5|percent|%|paystack|campus fee|checkout fee|how much.*pay/.test(t)) {
+    reply =
+      'Students pay a campus fee on top of the listed price (ops sets the %). The stall still gets the listed total — Paystack comes from Oja’s keep, not a separate line for you.';
+  } else if (/deliver|runner|drop.?off|hostel/.test(t)) {
+    reply =
+      'Campus delivery uses a runner with dual codes. Pick delivery at checkout, save your hostel address, meet the bag minimum, then confirm drop-off when they arrive.';
+  } else if (/order|pickup|ready|collect|code/.test(t)) {
+    reply = 'Open My orders for your pickup code, or send the order code / stall name and I’ll point you.';
     handoff = 'order_status';
-  } else if (/jollof|food|buy|stall|wig|charger/.test(t)) {
+  } else if (/jollof|food|buy|stall|wig|charger|market/.test(t)) {
     reply = 'Tell me what you want and your campus — I’ll suggest open stalls.';
     handoff = 'market_search';
   } else if (/list|add item|sell|stock/.test(t)) {
@@ -189,7 +198,7 @@ function whatsappReply(input: string): JobResult {
   return {
     agentId: agent.id,
     status: 'done',
-    title: 'WhatsApp draft reply',
+    title: 'Campus desk reply',
     summary: `${agent.name} drafted a reply and may hand off to ${handoff}.`,
     output: { reply, handoff },
   };
