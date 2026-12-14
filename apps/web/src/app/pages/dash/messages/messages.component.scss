@@ -1,0 +1,77 @@
+.top {
+  margin-bottom: 1.25rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--orange-deep);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0.25rem 0 0;
+  font-family: var(--display);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  letter-spacing: -0.04em;
+}
+
+.lede,
+.muted,
+.empty {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.lede {
+  margin: 0.35rem 0 0;
+  max-width: 48ch;
+}
+
+.empty {
+  padding: 1.25rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.75rem;
+}
+
+.list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: var(--surface-solid);
+  text-decoration: none;
+  color: inherit;
+}
+
+.row:hover {
+  border-color: color-mix(in srgb, var(--orange) 40%, var(--line));
+}
+
+.copy strong {
+  display: block;
+  font-size: 0.9375rem;
+}
+
+.copy p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+time {
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}

@@ -319,6 +319,8 @@ async function cartPayload(strapi: Core.Strapi, rows: any[]) {
       campusFeePercent: plan.campusFeePercent,
       stallOrders: byShop.size,
       preferredCheckout: 'paystack',
+      deliveryFeeNaira: deliveryFeeNaira(ops),
+      deliveryMinCartNaira: deliveryMinCartNaira(ops),
     };
   }
 
@@ -336,6 +338,8 @@ async function cartPayload(strapi: Core.Strapi, rows: any[]) {
     buyerFeeFlatNaira: Math.max(0, Math.round(Number(ops?.buyerFeeFlatNaira ?? 30))),
     stallOrders: byShop.size,
     preferredCheckout: 'cash',
+    deliveryFeeNaira: deliveryFeeNaira(ops),
+    deliveryMinCartNaira: deliveryMinCartNaira(ops),
   };
 }
 
@@ -915,8 +919,12 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
             });
           }
 
-          // One Paystack charge for the cart — gross-up on combined net (items + Oja fees).
-          const desiredNet = itemTotalSum + ojaFeeSum;
+          // One Paystack charge — items + campus fee + delivery fees (per stall order).
+          const deliveryFeeSum = created.reduce(
+            (sum, row) => sum + Math.max(0, Math.round(Number((row as any)?.deliveryFee || 0))),
+            0,
+          );
+          const desiredNet = itemTotalSum + ojaFeeSum + deliveryFeeSum;
           const cartPlan = grossUpForPaystack(desiredNet);
           chargeTotal = cartPlan.chargeNaira;
           paystackFeeSum = cartPlan.paystackFee;

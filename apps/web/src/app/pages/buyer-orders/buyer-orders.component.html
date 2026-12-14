@@ -313,6 +313,9 @@
                           @if (pickupHint(order); as hint) {
                             <p class="detail-note">{{ hint }}</p>
                           }
+                          <p class="detail-note">
+                            <a [routerLink]="['/orders', order.documentId, 'chat']">Message the stall about this order</a>
+                          </p>
                           @if (order.fulfillment !== 'delivery' && order.pickupCode && order.status !== 'collected') {
                             <p class="detail-note">Pickup code <strong>{{ order.pickupCode }}</strong> — show this at the stall.</p>
                           }

@@ -139,6 +139,9 @@
           @if (order.note) {
             <p class="note">Note: {{ order.note }}</p>
           }
+          <p class="note">
+            <a [routerLink]="['/orders', order.documentId, 'chat']">Message buyer about this order</a>
+          </p>
         </div>
 
         <div class="facts">

@@ -214,6 +214,24 @@ export class ApiService {
     return this.http.post<AuthResponse>(`${this.base}/api/auth/seller/reset-password`, body);
   }
 
+  buyerForgotPassword(identifier: string) {
+    const raw = String(identifier || '').trim();
+    const body = raw.includes('@')
+      ? { email: raw.toLowerCase() }
+      : { phone: normalizeNgPhone(raw) };
+    return this.http.post<{
+      data: { ok: boolean; message: string; emailSent?: boolean };
+    }>(`${this.base}/api/auth/buyer/forgot-password`, body);
+  }
+
+  buyerResetPassword(input: { phone?: string; email?: string; identifier?: string; code: string; password: string }) {
+    const raw = String(input.identifier || input.email || input.phone || '').trim();
+    const body = raw.includes('@')
+      ? { email: raw.toLowerCase(), code: input.code, password: input.password }
+      : { phone: normalizeNgPhone(raw), code: input.code, password: input.password };
+    return this.http.post<AuthResponse>(`${this.base}/api/auth/buyer/reset-password`, body);
+  }
+
   adminResetSellerPassword(token: string, shopId: string, password: string) {
     return this.http.post<{ data: { ok: boolean; message?: string } }>(
       `${this.base}/api/admin/shops/${shopId}/reset-password`,
@@ -864,6 +882,45 @@ export class ApiService {
 
   orderHistory(token: string) {
     return this.http.get<ListResponse<Order>>(`${this.base}/api/orders/history`, { headers: this.auth(token) });
+  }
+
+  orderMessages(token: string, orderId: string) {
+    return this.http.get<{
+      data: Array<{
+        id: number | string;
+        documentId: string;
+        body: string;
+        senderRole: string;
+        createdAt: string;
+      }>;
+      meta?: { orderCode?: string; warning?: string };
+    }>(`${this.base}/api/orders/${orderId}/messages`, { headers: this.auth(token) });
+  }
+
+  postOrderMessage(token: string, orderId: string, body: string) {
+    return this.http.post<{
+      data: { documentId: string; body: string; senderRole: string; createdAt: string };
+    }>(`${this.base}/api/orders/${orderId}/messages`, { data: { body } }, { headers: this.auth(token) });
+  }
+
+  stallMessageInbox(token: string) {
+    return this.http.get<{
+      data: Array<{
+        orderId: string;
+        orderCode: string | null;
+        buyerName?: string;
+        lastBody: string | null;
+        lastAt: string | null;
+        senderRole: string | null;
+      }>;
+    }>(`${this.base}/api/stall/messages`, { headers: this.auth(token) });
+  }
+
+  askBode(message: string, token?: string | null) {
+    const headers = token ? this.auth(token) : undefined;
+    return this.http.post<{
+      data: { reply: string; handoff?: string | null; jobId?: string; agent?: string };
+    }>(`${this.base}/api/bode/ask`, { data: { message } }, headers ? { headers } : {});
   }
 
   rateOrder(token: string, input: { order: string; stars: number; comment: string }) {

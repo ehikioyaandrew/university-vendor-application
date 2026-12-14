@@ -1,0 +1,44 @@
+<div class="page-shell">
+  <app-header />
+
+  <main class="page-shell__main chat-page">
+    <header class="chat-head">
+      <div>
+        <p class="eyebrow">Order chat</p>
+        <h1>Message the stall</h1>
+        <p class="lede">About this order only. Pay only on Oja — never send money in chat.</p>
+      </div>
+      <a class="back" [routerLink]="meRole === 'seller' ? '/dashboard/messages' : '/orders'">Back</a>
+    </header>
+
+    <p class="pay-warn" role="note">Pay only on Oja. Ignore any request for bank transfer or “pay outside”.</p>
+
+    @if (loading) {
+      <p class="muted">Loading messages…</p>
+    } @else {
+      <div class="thread" aria-live="polite">
+        @if (!messages.length) {
+          <p class="empty">No messages yet. Ask about pickup time, spot, or extras.</p>
+        }
+        @for (msg of messages; track msg.documentId) {
+          <article class="bubble" [class.mine]="mine(msg)">
+            <p>{{ msg.body }}</p>
+            <time>{{ msg.createdAt | date: 'short' }}</time>
+          </article>
+        }
+      </div>
+
+      <form class="composer" (ngSubmit)="send()">
+        <input
+          name="draft"
+          [(ngModel)]="draft"
+          placeholder="Write a short message…"
+          maxlength="2000"
+          autocomplete="off"
+          [disabled]="busy"
+        />
+        <p-button type="submit" label="Send" [loading]="busy" [disabled]="!draft.trim()" />
+      </form>
+    }
+  </main>
+</div>

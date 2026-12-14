@@ -426,4 +426,49 @@ export default factories.createCoreController('api::ai-job.ai-job', ({ strapi })
 
     ctx.body = { data: updated, meta: { draft, summary } };
   },
+
+  /** Public campus desk (Ask Bode) — web widget, not WhatsApp send. */
+  async askBode(ctx) {
+    const message = String(ctx.request.body?.message || ctx.request.body?.data?.message || '').trim();
+    if (message.length < 2) return ctx.badRequest('Ask Bode a short question.');
+    if (message.length > 1200) return ctx.badRequest('Keep questions under 1200 characters.');
+
+    const created = await strapi.documents('api::ai-job.ai-job').create({
+      data: {
+        code: jobCode(),
+        jobType: 'whatsapp_reply',
+        agentId: 'bode',
+        status: 'queued',
+        title: 'Ask Bode (web)',
+        input: message,
+        channel: 'buyer',
+      },
+    });
+
+    const result = await runAiJob(strapi, {
+      jobType: 'whatsapp_reply',
+      message,
+      agentId: 'bode',
+    });
+
+    await strapi.documents('api::ai-job.ai-job').update({
+      documentId: created.documentId,
+      data: {
+        agentId: result.agentId || 'bode',
+        status: result.status,
+        title: result.title || 'Ask Bode',
+        summary: result.summary,
+        output: (result.output || {}) as any,
+      },
+    });
+
+    ctx.body = {
+      data: {
+        reply: result.summary || 'Bode is thinking — try again in a moment.',
+        handoff: (result.output as any)?.handoff || null,
+        jobId: created.documentId,
+        agent: 'bode',
+      },
+    };
+  },
 }));

@@ -1,18 +1,38 @@
 <app-auth-stage
   door="student"
   variant="student"
-  [badge]="mode === 'verify' ? 'Check your inbox' : mode === 'login' ? 'Campus is live' : 'Student door'"
+  [badge]="
+    mode === 'verify'
+      ? 'Check your inbox'
+      : mode === 'forgot' || mode === 'reset'
+        ? 'Student reset'
+        : mode === 'login'
+          ? 'Campus is live'
+          : 'Student door'
+  "
   [headline]="
-    mode === 'verify' ? 'Confirm your email.' : mode === 'login' ? 'Cart, pickup, Paystack pay.' : 'Join the market.'
+    mode === 'verify'
+      ? 'Confirm your email.'
+      : mode === 'forgot'
+        ? 'Reset your password.'
+        : mode === 'reset'
+          ? 'Enter your code.'
+          : mode === 'login'
+            ? 'Cart, pickup, Paystack pay.'
+            : 'Join the market.'
   "
   [lead]="
     mode === 'verify'
       ? 'Enter the 6-digit code we sent. Then finish your campus profile and shop.'
-      : mode === 'login'
-        ? 'Phone or email you used on campus — then browse stalls that are open now.'
-        : 'Create a student account with your real email and phone. We will email a code to verify it.'
+      : mode === 'forgot'
+        ? 'We email a student reset code — different mail from stall resets.'
+        : mode === 'reset'
+          ? 'Use the code from your email with a new password on the student door.'
+          : mode === 'login'
+            ? 'Phone or email you used on campus — then browse stalls that are open now.'
+            : 'Create a student account with your real email and phone. We will email a code to verify it.'
   "
-  image="/hero/market-fruit.jpg"
+  image="/hero/campus-crowd.jpg"
   [showTickets]="mode === 'login'"
 >
   <form class="oja-auth-card" (ngSubmit)="submit()" autocomplete="off">
@@ -20,15 +40,29 @@
 
     <div class="oja-auth-lead">
       <h1 class="m-0 font-display text-[clamp(32px,4vw,42px)] tracking-tighter">
-        {{ mode === 'verify' ? 'Enter your code.' : mode === 'login' ? 'Welcome back.' : 'Join the market.' }}
+        {{
+          mode === 'verify'
+            ? 'Enter your code.'
+            : mode === 'forgot'
+              ? 'Reset password.'
+              : mode === 'reset'
+                ? 'New password.'
+                : mode === 'login'
+                  ? 'Welcome back.'
+                  : 'Join the market.'
+        }}
       </h1>
       <p class="m-0 font-semibold leading-relaxed text-oja-muted">
         {{
           mode === 'verify'
             ? verifyHint || 'We sent a verification code to your email.'
-            : mode === 'login'
-              ? 'Cart, pickup orders, and Paystack pay — phone or email you used on campus.'
-              : 'Create a student account with your real email and phone, then confirm the email.'
+            : mode === 'forgot'
+              ? 'We’ll email a 6-digit student reset code. Stall sellers use the seller door instead.'
+              : mode === 'reset'
+                ? 'Enter the code from your email and choose a new password.'
+                : mode === 'login'
+                  ? 'Cart, pickup orders, and Paystack pay — phone or email you used on campus.'
+                  : 'Create a student account with your real email and phone, then confirm the email.'
         }}
       </p>
     </div>
@@ -76,6 +110,75 @@
         </p>
         <p class="m-0 text-[13px] font-semibold text-oja-muted">
           <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="backFromVerify()">
+            Back to sign in
+          </button>
+        </p>
+      </div>
+    } @else if (mode === 'forgot' || mode === 'reset') {
+      <app-field label="Email or phone">
+        <input
+          pInputText
+          name="oja_buyer_reset_id"
+          [(ngModel)]="identifier"
+          autocomplete="username"
+          placeholder="you@school.edu or 080…"
+          required
+          [readonly]="mode === 'reset'"
+        />
+      </app-field>
+
+      @if (mode === 'reset') {
+        <app-field label="Reset code">
+          <input
+            pInputText
+            name="oja_buyer_reset_code"
+            [(ngModel)]="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            placeholder="6 digits"
+            required
+          />
+        </app-field>
+        <app-field label="New password">
+          <p-password
+            name="oja_buyer_reset_password"
+            [(ngModel)]="password"
+            [feedback]="false"
+            [toggleMask]="true"
+            [fluid]="true"
+            autocomplete="new-password"
+          />
+        </app-field>
+        <app-field label="Confirm password">
+          <p-password
+            name="oja_buyer_reset_confirm"
+            [(ngModel)]="confirm"
+            [feedback]="false"
+            [toggleMask]="true"
+            [fluid]="true"
+            autocomplete="new-password"
+          />
+        </app-field>
+      }
+
+      @if (error) {
+        <p-message severity="error" [text]="error" />
+      }
+      @if (info) {
+        <p-message severity="info" [text]="info" />
+      }
+
+      <p-button
+        type="submit"
+        styleClass="oja-auth-primary"
+        [label]="mode === 'forgot' ? 'Send reset code' : 'Save & enter'"
+        [loading]="busy"
+        [fluid]="true"
+      />
+
+      <div class="grid gap-3 pt-1">
+        <p class="m-0 font-semibold text-oja-muted">
+          <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="showLogin()">
             Back to sign in
           </button>
         </p>
@@ -173,6 +276,14 @@
       />
 
       <div class="grid gap-3 pt-1">
+        @if (mode === 'login') {
+          <p class="m-0 font-semibold text-oja-muted">
+            Forgot password?
+            <button type="button" class="border-0 bg-transparent p-0 font-extrabold text-oja-deep" (click)="showForgot()">
+              Reset with email
+            </button>
+          </p>
+        }
         <p class="m-0 font-semibold text-oja-muted">
           @if (mode === 'login') {
             First time here?

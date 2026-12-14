@@ -384,6 +384,8 @@ export interface Cart {
   ojaFeePercent?: number;
   paystackSharePercent?: number;
   campusFeePercent?: number;
+  deliveryFeeNaira?: number;
+  deliveryMinCartNaira?: number;
 }
 
 export interface WalletEntryRow {

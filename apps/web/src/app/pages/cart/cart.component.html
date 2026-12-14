@@ -13,7 +13,7 @@
             }
           </h1>
           <p class="cart-lead">
-            Checkout creates one order per stall. Pay with Paystack, then collect at the stall with your pickup code.
+            Checkout creates one order per stall. Pick stall pickup or campus delivery, then pay with Paystack.
           </p>
         </div>
         <a class="cart-shop" routerLink="/market">Continue shopping</a>
@@ -22,7 +22,7 @@
       @if (!cart.items.length) {
         <div class="cart-empty">
           <h2>Your cart is empty</h2>
-          <p>Add items from a product page, then check out for stall pickup.</p>
+          <p>Add items from a product page, then check out for pickup or campus delivery.</p>
           <a routerLink="/market" class="cart-empty__cta">Browse the market</a>
         </div>
       } @else {
@@ -101,6 +101,68 @@
           <aside class="cart-summary" aria-label="Order summary">
             <h2>Order summary</h2>
 
+            <div class="cart-fulfill" role="group" aria-label="How you'll get it">
+              <button
+                type="button"
+                class="cart-fulfill__btn"
+                [class.is-on]="fulfillment === 'pickup'"
+                (click)="fulfillment = 'pickup'"
+              >
+                Pickup at stall
+              </button>
+              <button
+                type="button"
+                class="cart-fulfill__btn"
+                [class.is-on]="fulfillment === 'delivery'"
+                (click)="fulfillment = 'delivery'"
+              >
+                Campus delivery
+              </button>
+            </div>
+
+            @if (fulfillment === 'delivery') {
+              <p class="cart-fee-note">
+                Runner fee ₦{{ deliveryFee | number }} · unlock at ₦{{ deliveryMin | number }} bag total.
+              </p>
+              @if (!deliveryUnlocked) {
+                <p class="cart-fee-note cart-fee-note--warn">
+                  Add a bit more to unlock campus delivery.
+                </p>
+              }
+              <label class="cart-field">
+                Deliver to
+                <select name="address" [(ngModel)]="addressId">
+                  <option value="">Choose a saved address</option>
+                  @for (a of addresses; track a.documentId) {
+                    <option [value]="a.documentId">{{ a.label }} — {{ a.line }}</option>
+                  }
+                </select>
+              </label>
+              <details class="cart-new-addr">
+                <summary>Save a new address</summary>
+                <label class="cart-field">
+                  Label
+                  <input type="text" name="newLabel" [(ngModel)]="newLabel" placeholder="Hostel A" />
+                </label>
+                <label class="cart-field">
+                  Where exactly
+                  <input type="text" name="newLine" [(ngModel)]="newLine" placeholder="Block 2, room 14" />
+                </label>
+                <label class="cart-field">
+                  Phone for runner
+                  <input type="tel" name="newPhone" [(ngModel)]="newPhone" placeholder="080…" />
+                </label>
+                <p-button
+                  styleClass="w-full cart-checkout-cash"
+                  label="Save address"
+                  [outlined]="true"
+                  severity="secondary"
+                  [loading]="busy"
+                  (onClick)="saveAddress()"
+                />
+              </details>
+            }
+
             <label class="cart-field">
               Note for stalls
               <input
@@ -128,6 +190,12 @@
                 <span>Items ({{ cart.count || cart.items.length }})</span>
                 <b>₦{{ cart.subtotal | number }}</b>
               </div>
+              @if (fulfillment === 'delivery') {
+                <div>
+                  <span>Delivery</span>
+                  <b>₦{{ deliveryFee | number }}</b>
+                </div>
+              }
               @if (campusFee > 0) {
                 <div>
                   <span>Campus fee</span>
@@ -142,13 +210,13 @@
               }
               <div>
                 <span>Fulfilment</span>
-                <b>Pickup at stall</b>
+                <b>{{ fulfillment === 'delivery' ? 'Campus delivery' : 'Pickup at stall' }}</b>
               </div>
             </div>
 
             <div class="cart-pay">
               <span>You pay at Paystack</span>
-              <strong>₦{{ (cart.total ?? cart.subtotal) | number }}</strong>
+              <strong>₦{{ payTotal | number }}</strong>
             </div>
 
             <p-button
@@ -159,7 +227,7 @@
             />
             <p-button
               styleClass="w-full cart-checkout-cash"
-              label="Pay cash at pickup"
+              [label]="fulfillment === 'delivery' ? 'Pay cash on delivery' : 'Pay cash at pickup'"
               [outlined]="true"
               severity="secondary"
               [loading]="busy"
@@ -172,7 +240,7 @@
         </div>
 
         <div class="cart-trust" aria-label="How Oja works">
-          <span>Campus pickup<em>Collect at each stall spot</em></span>
+          <span>{{ fulfillment === 'delivery' ? 'Campus delivery' : 'Campus pickup' }}<em>{{ fulfillment === 'delivery' ? 'Runner brings it with dual codes' : 'Collect at each stall spot' }}</em></span>
           <span>Paystack pay<em>Stall settles after payment</em></span>
           <span>Stall price<em>No marketplace markup</em></span>
         </div>

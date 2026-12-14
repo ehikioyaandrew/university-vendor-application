@@ -14,6 +14,8 @@ import { AuthStageComponent } from '../../shell/auth-stage/auth-stage.component'
 import { AuthDoorsComponent } from '../../ui/auth-doors/auth-doors.component';
 import { FieldComponent } from '../../ui/field/field.component';
 
+type Mode = 'login' | 'register' | 'verify' | 'forgot' | 'reset';
+
 @Component({
   selector: 'app-buyer-login',
   imports: [
@@ -37,14 +39,19 @@ export class BuyerLoginComponent {
   private readonly notify = inject(NotifyService);
   private readonly posthog = inject(PosthogService);
 
-  mode: 'login' | 'register' | 'verify' = 'login';
+  mode: Mode = 'login';
   name = '';
   email = '';
   phone = '';
+  /** Email or phone for forgot / reset. */
+  identifier = '';
   password = '';
+  confirm = '';
+  code = '';
   verifyCode = '';
   verifyHint = '';
   error = '';
+  info = '';
   busy = false;
   socialBusy = false;
   providers: SocialStatus = { google: false, facebook: false, connectBase: '/api/connect' };
@@ -55,6 +62,8 @@ export class BuyerLoginComponent {
       this.openVerify(verifyEmail, `Enter the code we sent to ${verifyEmail}.`);
     } else if (this.route.snapshot.queryParamMap.get('register') === '1') {
       this.mode = 'register';
+    } else if (this.route.snapshot.queryParamMap.get('forgot') === '1') {
+      this.showForgot();
     }
     if (this.session.token() && this.session.isBuyer()) {
       void this.router.navigateByUrl(this.afterAuthUrl());
@@ -81,14 +90,39 @@ export class BuyerLoginComponent {
   toggleMode() {
     this.mode = this.mode === 'login' ? 'register' : 'login';
     this.error = '';
+    this.info = '';
     this.verifyCode = '';
     this.verifyHint = '';
+    this.code = '';
+    this.confirm = '';
     if (this.mode === 'register') {
       this.name = '';
       this.email = '';
       this.phone = '';
       this.password = '';
     }
+  }
+
+  showForgot() {
+    this.mode = 'forgot';
+    this.error = '';
+    this.info = '';
+    this.code = '';
+    this.password = '';
+    this.confirm = '';
+    if (!this.identifier.trim()) {
+      const hint = this.phone.trim() || this.email.trim();
+      if (hint) this.identifier = hint;
+    }
+  }
+
+  showLogin() {
+    this.mode = 'login';
+    this.error = '';
+    this.info = '';
+    this.code = '';
+    this.verifyCode = '';
+    this.verifyHint = '';
   }
 
   startSocial(provider: 'google' | 'facebook') {
@@ -110,12 +144,21 @@ export class BuyerLoginComponent {
     this.verifyCode = '';
     this.verifyHint = message || `We sent a 6-digit code to ${email}.`;
     this.error = '';
+    this.info = '';
     this.busy = false;
   }
 
   submit() {
     if (this.mode === 'verify') {
       this.submitVerify();
+      return;
+    }
+    if (this.mode === 'forgot') {
+      this.requestResetCode();
+      return;
+    }
+    if (this.mode === 'reset') {
+      this.submitReset();
       return;
     }
 
@@ -128,6 +171,7 @@ export class BuyerLoginComponent {
     }
     this.busy = true;
     this.error = '';
+    this.info = '';
 
     if (this.mode === 'register') {
       const name = this.name.trim();
@@ -186,6 +230,61 @@ export class BuyerLoginComponent {
     });
   }
 
+  private requestResetCode() {
+    this.error = '';
+    this.info = '';
+    if (!this.identifier.trim()) {
+      this.error = 'Enter the email or phone on your student account.';
+      return;
+    }
+    this.busy = true;
+    this.api.buyerForgotPassword(this.identifier).subscribe({
+      next: (response) => {
+        this.busy = false;
+        this.info = response.data?.message || 'If that student account exists, a reset code was sent.';
+        this.mode = 'reset';
+      },
+      error: (err) => {
+        this.busy = false;
+        this.error = err?.error?.error?.message || 'Could not send a reset code. Try again shortly.';
+      },
+    });
+  }
+
+  private submitReset() {
+    this.error = '';
+    this.info = '';
+    if (this.password.length < 6) {
+      this.error = 'New password must be at least 6 characters.';
+      return;
+    }
+    if (this.password !== this.confirm) {
+      this.error = 'Passwords do not match.';
+      return;
+    }
+    if (!/^\d{6}$/.test(this.code.trim())) {
+      this.error = 'Enter the 6-digit code from your email.';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .buyerResetPassword({
+        identifier: this.identifier,
+        code: this.code.trim(),
+        password: this.password,
+      })
+      .subscribe({
+        next: (auth) => {
+          this.finish(auth.jwt, auth.user);
+          this.posthog.capture('buyer_password_reset', { source: 'buyer_login_page' });
+        },
+        error: (err) => {
+          this.busy = false;
+          this.error = err?.error?.error?.message || 'Could not reset that password.';
+        },
+      });
+  }
+
   submitVerify() {
     const email = this.email.trim().toLowerCase();
     const code = String(this.verifyCode || '').replace(/\D/g, '');
@@ -230,6 +329,7 @@ export class BuyerLoginComponent {
     this.verifyCode = '';
     this.verifyHint = '';
     this.error = '';
+    this.info = '';
   }
 
   private finish(jwt: string, user: AuthUser) {
@@ -241,7 +341,9 @@ export class BuyerLoginComponent {
         this.notify.ok(
           this.mode === 'verify' || this.mode === 'register'
             ? 'Email confirmed — finish your campus profile.'
-            : 'Signed in.',
+            : this.mode === 'reset'
+              ? 'Password updated — you are in.'
+              : 'Signed in.',
         );
         void this.router.navigateByUrl(this.afterAuthUrl());
       },
@@ -250,7 +352,9 @@ export class BuyerLoginComponent {
         this.notify.ok(
           this.mode === 'verify' || this.mode === 'register'
             ? 'Email confirmed — finish your campus profile.'
-            : 'Signed in.',
+            : this.mode === 'reset'
+              ? 'Password updated — you are in.'
+              : 'Signed in.',
         );
         void this.router.navigateByUrl(this.afterAuthUrl());
       },

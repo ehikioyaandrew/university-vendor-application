@@ -40,6 +40,10 @@
             <em class="dash-nav-ct">{{ stall.openOrderCount }}</em>
           }
         </a>
+        <a class="dash-nav-item" routerLink="/dashboard/messages" routerLinkActive="is-active">
+          <span class="dash-nav-ic" aria-hidden="true">Ch</span>
+          <span class="dash-nav-lb">Chats</span>
+        </a>
         <a class="dash-nav-item" routerLink="/dashboard/items" routerLinkActive="is-active">
           <span class="dash-nav-ic" aria-hidden="true">It</span>
           <span class="dash-nav-lb">Items</span>
@@ -141,6 +145,7 @@
             <b>{{ stall.openOrderCount }}</b>
           }
         </a>
+        <a class="dash-chip" routerLink="/dashboard/messages" routerLinkActive="is-on">Chats</a>
         <a class="dash-chip" routerLink="/dashboard/items" routerLinkActive="is-on">Items</a>
         <a class="dash-chip" routerLink="/dashboard/wallet" routerLinkActive="is-on">Wallet</a>
         <a class="dash-chip" routerLink="/dashboard/plan" routerLinkActive="is-on">Plan</a>

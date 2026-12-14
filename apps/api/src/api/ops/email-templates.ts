@@ -10,12 +10,23 @@ function webBase() {
   return String(process.env.WEB_URL || 'https://staging.ojaoncampus.com').replace(/\/$/, '');
 }
 
+/** Branded email heroes on the web CDN — student vs stall must never look the same. */
+export function defaultEmailHero(kind: 'student' | 'stall') {
+  const base = webBase();
+  return kind === 'student' ? `${base}/hero/campus-crowd.jpg` : `${base}/hero/street-grill.jpg`;
+}
+
+export function emailHeroOrDefault(kind: 'student' | 'stall', heroImageUrl?: string | null) {
+  const custom = String(heroImageUrl || '').trim();
+  return custom || defaultEmailHero(kind);
+}
+
 /** Absolute URL for Strapi/CDN media — empty when missing (email clients need https). */
 export function absoluteMediaUrl(file?: { url?: string | null } | string | null) {
   const raw = typeof file === 'string' ? file : String(file?.url || '').trim();
   if (!raw) return '';
   if (/^https?:\/\//i.test(raw)) return raw;
-  const base = String(process.env.AWS_CDN_URL || process.env.PUBLIC_URL || '').replace(/\/$/, '');
+  const base = String(process.env.AWS_CDN_URL || process.env.PUBLIC_URL || webBase()).replace(/\/$/, '');
   if (!base) return '';
   return raw.startsWith('/') ? `${base}${raw}` : `${base}/${raw}`;
 }
@@ -82,7 +93,7 @@ export function verifyEmailTemplate(input: { name?: string; code: string; heroIm
   const html = ojaEmailShell({
     title: 'Confirm your email',
     preheader: `Code ${input.code} — expires in 10 minutes`,
-    heroImageUrl: input.heroImageUrl,
+    heroImageUrl: emailHeroOrDefault('student', input.heroImageUrl),
     bodyHtml: `
       <p style="margin:0 0 14px;">Hi ${name},</p>
       <p style="margin:0 0 18px;">Enter this code on Oja to finish creating your student account.</p>
@@ -103,7 +114,7 @@ export function welcomeBuyerTemplate(input: { name?: string; heroImageUrl?: stri
   const html = ojaEmailShell({
     title: 'You are in',
     preheader: 'Finish your campus profile and start shopping',
-    heroImageUrl: input.heroImageUrl,
+    heroImageUrl: emailHeroOrDefault('student', input.heroImageUrl),
     bodyHtml: `
       <p style="margin:0 0 14px;">Hi ${name},</p>
       <p style="margin:0 0 18px;">Your email is confirmed. Finish your campus profile, then browse stalls that are open now.</p>
@@ -115,6 +126,29 @@ export function welcomeBuyerTemplate(input: { name?: string; heroImageUrl?: stri
   return { subject, text, html };
 }
 
+/** Student desk password reset — campus crowd hero (never the stall grill). */
+export function buyerResetTemplate(input: { code: string; name?: string; heroImageUrl?: string }) {
+  const name = escapeHtml(input.name || 'there');
+  const code = escapeHtml(input.code);
+  const subject = 'Oja student reset code';
+  const text = `Hi ${input.name || 'there'},\n\nYour Oja student reset code is ${input.code}. It expires in 10 minutes.\nUse it with your new password on the student door.\nIf you did not ask for this, ignore this email.`;
+  const html = ojaEmailShell({
+    title: 'Student reset code',
+    preheader: `Code ${input.code} — expires in 10 minutes`,
+    heroImageUrl: emailHeroOrDefault('student', input.heroImageUrl),
+    bodyHtml: `
+      <p style="margin:0 0 14px;">Hi ${name},</p>
+      <p style="margin:0 0 18px;">Use this code with your new password on the student door.</p>
+      <p style="margin:0 0 18px;text-align:center;">
+        <span style="display:inline-block;padding:14px 22px;border-radius:14px;background:#1a1410;color:#fff7ed;font-size:28px;font-weight:800;letter-spacing:0.28em;font-family:Arial,Helvetica,sans-serif;">${code}</span>
+      </p>
+      <p style="margin:0;color:#6b5b4d;font-size:13px;">Expires in 10 minutes. If you did not ask for this, ignore this email.</p>
+    `,
+  });
+  return { subject, text, html };
+}
+
+/** Stall seller password reset — street grill hero (never the student campus shot). */
 export function sellerResetTemplate(input: { code: string; heroImageUrl?: string }) {
   const code = escapeHtml(input.code);
   const subject = 'Oja stall reset code';
@@ -122,7 +156,7 @@ export function sellerResetTemplate(input: { code: string; heroImageUrl?: string
   const html = ojaEmailShell({
     title: 'Stall reset code',
     preheader: `Code ${input.code} — expires in 10 minutes`,
-    heroImageUrl: input.heroImageUrl,
+    heroImageUrl: emailHeroOrDefault('stall', input.heroImageUrl),
     bodyHtml: `
       <p style="margin:0 0 18px;">Use this code with your new password on the seller door.</p>
       <p style="margin:0 0 18px;text-align:center;">

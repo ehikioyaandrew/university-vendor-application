@@ -1016,6 +1016,42 @@ export interface ApiOrderItemOrderItem extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiOrderMessageOrderMessage extends Struct.CollectionTypeSchema {
+  collectionName: 'order_messages';
+  info: {
+    displayName: 'Order Message';
+    pluralName: 'order-messages';
+    singularName: 'order-message';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    author: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    body: Schema.Attribute.Text & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::order-message.order-message'
+    > &
+      Schema.Attribute.Private;
+    order: Schema.Attribute.Relation<'manyToOne', 'api::order.order'>;
+    publishedAt: Schema.Attribute.DateTime;
+    senderRole: Schema.Attribute.Enumeration<['buyer', 'seller']> &
+      Schema.Attribute.Required;
+    shop: Schema.Attribute.Relation<'manyToOne', 'api::shop.shop'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiOrderOrder extends Struct.CollectionTypeSchema {
   collectionName: 'orders';
   info: {
@@ -2062,6 +2098,7 @@ declare module '@strapi/strapi' {
       'api::notification.notification': ApiNotificationNotification;
       'api::ops.ops': ApiOpsOps;
       'api::order-item.order-item': ApiOrderItemOrderItem;
+      'api::order-message.order-message': ApiOrderMessageOrderMessage;
       'api::order.order': ApiOrderOrder;
       'api::product.product': ApiProductProduct;
       'api::review.review': ApiReviewReview;
