@@ -22,6 +22,7 @@
     "upgrade:dry": "npx @strapi/upgrade latest --dry"
   },
   "dependencies": {
+    "@azure/storage-blob": "^12.34.0",
     "@strapi/admin": "5.58.0",
     "@strapi/database": "5.58.0",
     "@strapi/plugin-cloud": "5.58.0",
@@ -35,6 +36,7 @@
     "react-dom": "^18.0.0",
     "react-router-dom": "^6.30.3",
     "socket.io": "^4.8.4",
+    "strapi-provider-upload-azure-blob": "file:providers/upload-azure-blob",
     "styled-components": "^6.0.0",
     "winston-transport": "^4.9.0"
   },

@@ -29,6 +29,30 @@ function uploadConfig(env: Core.Config.Shared.ConfigParams['env']) {
     deniedTypes,
   };
 
+  const azureContainer = env('AZURE_STORAGE_CONTAINER', '').trim();
+  if (azureContainer) {
+    return {
+      config: {
+        provider: 'strapi-provider-upload-azure-blob',
+        providerOptions: {
+          connectionString: env('AZURE_STORAGE_CONNECTION_STRING', ''),
+          account: env('AZURE_STORAGE_ACCOUNT', ''),
+          accountKey: env('AZURE_STORAGE_ACCOUNT_KEY', ''),
+          containerName: azureContainer,
+          // Public prefix for file URLs; defaults to https://{account}.blob.core.windows.net/{container}
+          publicBaseUrl: env('AZURE_STORAGE_PUBLIC_URL', ''),
+          rootPath: env('AZURE_STORAGE_ROOT_PATH', 'media'),
+        },
+        actionOptions: {
+          upload: {},
+          uploadStream: {},
+          delete: {},
+        },
+        security,
+      },
+    };
+  }
+
   const bucket = env('AWS_BUCKET', '').trim();
   if (!bucket) {
     // Local disk (dev / until media bucket is set).

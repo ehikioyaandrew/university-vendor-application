@@ -1,0 +1,16 @@
+{
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": ["/fonts/*", "/hero/*", "/*.{js,css,map,ico,png,jpg,jpeg,webp,svg,gif,woff,woff2,txt,json,webmanifest}"]
+  },
+  "routes": [
+    {
+      "route": "/index.html",
+      "headers": { "cache-control": "no-cache" }
+    }
+  ],
+  "globalHeaders": {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin"
+  }
+}

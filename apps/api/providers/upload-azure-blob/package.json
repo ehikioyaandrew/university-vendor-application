@@ -1,0 +1,10 @@
+{
+  "name": "strapi-provider-upload-azure-blob",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Oja Strapi upload provider for Azure Blob Storage",
+  "main": "index.js",
+  "peerDependencies": {
+    "@azure/storage-blob": "^12.26.0"
+  }
+}

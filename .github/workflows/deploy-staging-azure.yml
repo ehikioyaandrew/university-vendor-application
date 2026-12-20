@@ -1,0 +1,117 @@
+# Azure staging deploy — manual until cutover (see infra/azure/CUTOVER.md).
+# AWS staging (deploy-staging.yml) keeps running on push to main until then.
+#
+# Repo secrets (Settings → Secrets and variables → Actions, environment "staging"):
+#   AZURE_CLIENT_ID          app registration used by GitHub OIDC (no client secret)
+#   AZURE_TENANT_ID
+#   AZURE_SUBSCRIPTION_ID
+#   AZURE_STATIC_WEB_APPS_API_TOKEN_STAGING   deployment token of the staging Static Web App
+# Repo variables:
+#   AZURE_WEBAPP_NAME_STAGING   e.g. oja-api-staging
+#   AZURE_API_URL_STAGING       e.g. https://api-staging.ojaoncampus.com
+#
+# See infra/azure/SETUP.md for the one-time OIDC + resource setup.
+name: Deploy staging (Azure)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging-azure
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  web:
+    name: Web → Static Web Apps
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Build Angular (azure-staging)
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx ng build --configuration=azure-staging
+
+      - name: Upload to Static Web Apps
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_STAGING }}
+          action: upload
+          app_location: apps/web/dist/web/browser
+          skip_app_build: true
+          skip_api_build: true
+
+  api:
+    name: API → App Service
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+
+      - name: Build Strapi
+        working-directory: apps/api
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+          # Build-time placeholders only; runtime secrets live in App Service settings.
+          APP_KEYS: build,build
+          API_TOKEN_SALT: build
+          ADMIN_JWT_SECRET: build
+          TRANSFER_TOKEN_SALT: build
+          JWT_SECRET: build
+          ENCRYPTION_KEY: build1234567890123456789012345678
+        run: |
+          npm ci
+          npm run build
+          npm prune --omit=dev
+
+      - name: Package
+        working-directory: apps/api
+        run: |
+          rm -f .env .env.*
+          zip -qr ../../api.zip . -x '.tmp/*' 'public/uploads/*'
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME_STAGING }}
+          package: api.zip
+
+      - name: Health check
+        env:
+          API_URL: ${{ vars.AZURE_API_URL_STAGING }}
+        run: |
+          test -n "$API_URL" || { echo "Missing AZURE_API_URL_STAGING"; exit 1; }
+          for i in $(seq 1 30); do
+            if curl -sf "$API_URL/api/universities" >/dev/null; then
+              echo "API health OK"
+              exit 0
+            fi
+            echo "Waiting for Strapi... ($i)"
+            sleep 10
+          done
+          echo "API health check failed"
+          exit 1

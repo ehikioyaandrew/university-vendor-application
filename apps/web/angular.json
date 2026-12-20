@@ -77,6 +77,28 @@
                 }
               ]
             },
+            "azure-staging": {
+              "optimization": true,
+              "outputHashing": "all",
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "2MB",
+                  "maximumError": "3MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "12kB",
+                  "maximumError": "20kB"
+                }
+              ],
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.azure-staging.ts"
+                }
+              ]
+            },
             "production": {
               "budgets": [
                 {
@@ -109,6 +131,9 @@
             },
             "staging": {
               "buildTarget": "web:build:staging"
+            },
+            "azure-staging": {
+              "buildTarget": "web:build:azure-staging"
             },
             "test": {
               "buildTarget": "web:build:test"
