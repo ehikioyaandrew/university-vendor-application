@@ -1,6 +1,7 @@
 import { factories } from '@strapi/strapi';
 import type { Core } from '@strapi/strapi';
 import { emitToShop, emitToUser } from '../../../realtime/socket';
+import { pushToUser } from '../../push-subscription/send';
 
 async function loadOrder(strapi: Core.Strapi, documentId: string) {
   return strapi.documents('api::order.order').findOne({
@@ -96,6 +97,24 @@ export default factories.createCoreController('api::order-message.order-message'
     };
     if (order.customer?.id) emitToUser(order.customer.id, 'order:updated', payload);
     if (order.shop?.documentId) emitToShop(order.shop.documentId, 'order:updated', payload);
+
+    const code = String(order.code || '').trim();
+    const pushed = isBuyer
+      ? pushToUser(strapi, order.shop?.owner?.id, {
+          title: `${order.buyerName || 'Buyer'} · ${code || 'order chat'}`,
+          body,
+          url: '/dashboard/messages',
+          tag: `chat-${order.documentId}`,
+        })
+      : pushToUser(strapi, order.customer?.id, {
+          title: `${order.shop?.name || 'Stall'} · ${code || 'order chat'}`,
+          body,
+          url: `/orders/${order.documentId}/chat`,
+          tag: `chat-${order.documentId}`,
+        });
+    void pushed.catch((err) => {
+      strapi.log.warn(`Chat push skip: ${(err as Error)?.message || err}`);
+    });
 
     ctx.body = { data: publicMessage(created) };
   },

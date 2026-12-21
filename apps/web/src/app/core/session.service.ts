@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { AuthUser } from './models';
 import { PosthogService } from './posthog.service';
+import { forgetPushDevice } from './push-device';
 
 const TOKEN = 'oja.jwt';
 const USER = 'oja.user';
@@ -25,6 +26,7 @@ export class SessionService {
   }
 
   clear() {
+    forgetPushDevice(this.token());
     localStorage.removeItem(TOKEN);
     localStorage.removeItem(USER);
     this.posthog.reset();

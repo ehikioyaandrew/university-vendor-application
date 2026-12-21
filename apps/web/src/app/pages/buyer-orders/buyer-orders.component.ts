@@ -18,6 +18,7 @@ import { RealtimeService } from '../../core/realtime.service';
 import { SessionService } from '../../core/session.service';
 import { HeaderComponent } from '../../shell/header/header.component';
 import { SiteFooterComponent } from '../../shell/site-footer/site-footer.component';
+import { AlertsCardComponent } from '../../ui/alerts-card/alerts-card.component';
 
 type VendorOption = { label: string; value: string };
 
@@ -26,6 +27,7 @@ type VendorOption = { label: string; value: string };
   imports: [
     HeaderComponent,
     SiteFooterComponent,
+    AlertsCardComponent,
     RouterLink,
     FormsModule,
     DecimalPipe,

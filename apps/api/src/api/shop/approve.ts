@@ -1,6 +1,7 @@
 import type { Core } from '@strapi/strapi';
 import { autoApprovedStallJob } from '../../ai/auto';
 import { emitAdminPulse, emitSitePulse } from '../../realtime/socket';
+import { pushToUser } from '../push-subscription/send';
 import { shopIsOpen } from './open';
 
 /** Put a stall on the market shelf (status=live) and clear remaining setup countdown. */
@@ -23,20 +24,26 @@ export async function markShopLive(
   }
 
   const name = updated.name || shop.name || 'Stall';
+  const body =
+    how === 'paystack'
+      ? `${name} is live after Paystack plan payment.`
+      : `${name} is approved and can sell on the campus market.`;
   await strapi.documents('api::notification.notification').create({
     data: {
       channel: 'in_app',
       kind: 'manual',
       title: 'Stall approved',
-      body:
-        how === 'paystack'
-          ? `${name} is live after Paystack plan payment.`
-          : `${name} is approved and can sell on the campus market.`,
+      body,
       status: 'sent',
       sentAt: new Date().toISOString(),
       shop: updated.documentId,
     },
   });
+  void pushToUser(strapi, (updated.owner as { id?: number } | undefined)?.id, {
+    title: 'Stall approved',
+    body,
+    url: '/dashboard',
+  }).catch(() => undefined);
 
   await autoApprovedStallJob(strapi, {
     shopId: updated.documentId,

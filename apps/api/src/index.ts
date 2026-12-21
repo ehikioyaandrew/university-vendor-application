@@ -21,6 +21,14 @@ const publicActions = [
   // Meta Cloud API callbacks (auth: false on routes; allow list for safety)
   'api::ops.ops.whatsappWebhook',
   'api::ops.ops.whatsappWebhookVerify',
+  'api::push-subscription.push-subscription.publicKey',
+];
+
+const pushActions = [
+  'api::push-subscription.push-subscription.publicKey',
+  'api::push-subscription.push-subscription.subscribe',
+  'api::push-subscription.push-subscription.unsubscribe',
+  'api::push-subscription.push-subscription.test',
 ];
 
 const customerActions = [
@@ -295,9 +303,9 @@ export default {
       ...publicActions,
       'api::order.order.paystackWebhook',
     ]);
-    await allow(strapi, 'authenticated', sellerActions);
-    await allow(strapi, 'customer', customerActions);
-    await allow(strapi, 'oja_admin', ojaAdminActions);
+    await allow(strapi, 'authenticated', [...sellerActions, ...pushActions]);
+    await allow(strapi, 'customer', [...customerActions, ...pushActions]);
+    await allow(strapi, 'oja_admin', [...ojaAdminActions, ...pushActions]);
 
     // Social login (Google / Facebook) — enabled only when secrets exist.
     try {

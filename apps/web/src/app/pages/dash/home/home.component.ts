@@ -20,12 +20,14 @@ import { PhotoComponent } from '../../../shell/photo/photo.component';
 import { FieldComponent } from '../../../ui/field/field.component';
 import { CountdownComponent } from '../../../ui/countdown/countdown.component';
 import { PersonRowComponent } from '../../../ui/person-row/person-row.component';
+import { AlertsCardComponent } from '../../../ui/alerts-card/alerts-card.component';
 import { downloadExcel, downloadPdf } from '../export-book';
 import { StallStore } from '../stall.store';
 
 @Component({
   selector: 'app-dash-home',
   imports: [
+    AlertsCardComponent,
     FormsModule,
     RouterLink,
     DecimalPipe,
