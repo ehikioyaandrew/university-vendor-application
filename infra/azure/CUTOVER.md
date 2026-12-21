@@ -85,14 +85,27 @@ OLD_MEDIA_BASES=https://staging.ojaoncampus.com,https://d1p5mk52tli6ab.cloudfron
 
 Smoke-test the checklist from step 0 on `https://staging.ojaoncampus.com`.
 
-## 7. Decommission AWS (after ~7 quiet days)
+## 7. Move DNS off Route 53
+
+`ojaoncampus.com` DNS lives in a Route 53 hosted zone, so it must move before AWS is closed.
+
+1. Export every record: `aws route53 list-resource-record-sets --hosted-zone-id <zone id> > dns-backup.json`
+   (TXT for Brevo and Zoho, MX and DKIM for Zoho, Brevo DKIM/DMARC, `staging`, `api-staging`, …).
+2. Create an **Azure DNS** zone `ojaoncampus.com` in the `oja-staging` resource group (or use Namecheap
+   BasicDNS) and recreate every record. Skip the Route 53 NS/SOA records.
+3. Check a few records against the new nameservers, e.g.
+   `nslookup -type=MX ojaoncampus.com <new nameserver>`.
+4. Namecheap → Domain List → `ojaoncampus.com` → Nameservers → Custom DNS → the Azure DNS nameservers.
+5. Keep the Route 53 zone for 48 hours while caches expire, then delete it.
+
+## 8. Decommission AWS (after ~7 quiet days)
 
 Take a final RDS snapshot and keep the `oja.dump` file, then delete in this order:
 CloudFront `E14A8KPSW2LED` → EC2 + Elastic IP `13.61.214.71` → RDS `oja-stagging` →
 S3 `oja-web-staging` / `oja-media-staging` → ECR `eja-api` → IAM deploy users. Remove the old
-AWS secrets from GitHub.
+AWS secrets from GitHub. Delete the Route 53 hosted zone only after step 7 has settled.
 
 ## Rollback
 
-Before step 7: point the `staging` CNAME back to CloudFront, `pm2 start oja-api` on EC2,
+Before step 8: point the `staging` CNAME back to CloudFront, `pm2 start oja-api` on EC2,
 and revert the webhook URLs. Anything written on Azure after the cutover would need re-entry.

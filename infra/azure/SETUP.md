@@ -109,7 +109,8 @@ Then run **Actions → Deploy staging (Azure) → Run workflow**.
 
 ## 5. Domains
 
-DNS for `ojaoncampus.com` stays where it is (Namecheap) unless we move it to Azure DNS later.
+DNS for `ojaoncampus.com` is hosted in **AWS Route 53** today (Namecheap nameservers point to
+`ns-…awsdns…`). Add the records below in Route 53 until the DNS move in [CUTOVER.md](./CUTOVER.md).
 
 | Host | Record | Points to |
 |------|--------|-----------|
