@@ -3,7 +3,7 @@ import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
 
-export type LegalSlug = 'acceptable-use' | 'shipping' | 'returns';
+export type LegalSlug = 'terms' | 'privacy' | 'acceptable-use' | 'shipping' | 'returns';
 
 type LegalDoc = {
   slug: LegalSlug;
@@ -157,9 +157,176 @@ const DOCS: Record<LegalSlug, LegalDoc> = {
       },
     ],
   },
+  terms: {
+    slug: 'terms',
+    title: 'Terms of Service',
+    updated: '21 December 2026',
+    summary:
+      'These terms are the agreement between you and PAVLAB TECHNOLOGIES LTD, which runs Oja. By creating an account or placing an order, you agree to them.',
+    sections: [
+      {
+        heading: 'Who we are',
+        body: [
+          'Oja is a campus marketplace operated by PAVLAB TECHNOLOGIES LTD, a company registered in Nigeria (“Oja”, “we”, “us”).',
+          'Oja connects students with campus stalls and campus delivery runners. Stalls sell their own goods; Oja provides the marketplace, payments, and support.',
+        ],
+      },
+      {
+        heading: 'Your account',
+        body: [
+          'Give accurate details (name, phone, email, campus) and keep them up to date.',
+          'Keep your login private. You are responsible for activity on your account; tell us at support@ojaoncampus.com if you think it has been misused.',
+          'Oja is meant for users aged 18 and over. If you are under 18, use Oja only with the consent of a parent or guardian.',
+        ],
+      },
+      {
+        heading: 'Buying on Oja',
+        body: [
+          'When you place an order, you are buying from the stall, not from Oja. The stall is responsible for the goods, their description, and their quality.',
+          'Prices are set by stalls. A campus fee and any delivery fee are shown at checkout before you pay.',
+          'Online payments are processed by Paystack. Pickup codes, delivery, cancellations and refunds follow our Shipping & Fulfilment and Returns & Refunds policies.',
+        ],
+      },
+      {
+        heading: 'Selling on Oja (stalls)',
+        body: [
+          'Stalls must complete onboarding, keep listings accurate, and fulfil paid orders promptly or cancel and refund them.',
+          'To receive payouts, a stall owner completes a one-time identity check (BVN match through Paystack) and adds a settlement bank account in the stall’s or owner’s name.',
+          'Sales are settled through Paystack split payments to the stall’s settlement account. Stall plans and any fees are shown in the stall dashboard before you commit.',
+          'Stalls must follow the Acceptable Use Policy. Oja may hold payouts, hide listings, or suspend a stall when fraud, abuse, or policy breaches are suspected.',
+        ],
+      },
+      {
+        heading: 'Delivery runners',
+        body: [
+          'Runners who opt in collect orders from stalls and hand them to buyers on campus using the codes shown in the app.',
+          'Runners must handle orders honestly and promptly, and must not open, swap, or keep goods.',
+        ],
+      },
+      {
+        heading: 'Content you add',
+        body: [
+          'You keep ownership of photos, listings, reviews, and messages you add. You allow Oja to display and use them to run and promote the marketplace.',
+          'Do not upload content you do not have the right to share, or content that breaks the Acceptable Use Policy.',
+        ],
+      },
+      {
+        heading: 'Suspension and closing accounts',
+        body: [
+          'You can stop using Oja at any time and ask us to close your account (see the Privacy Policy for what we keep).',
+          'We may suspend or close accounts that break these terms, put other users at risk, or are needed to comply with the law.',
+        ],
+      },
+      {
+        heading: 'Our responsibility',
+        body: [
+          'We work to keep Oja available and secure, but we cannot promise it will always be uninterrupted or error-free.',
+          'Oja is not responsible for goods sold by stalls, but we help resolve order problems through order issues and our Returns & Refunds Policy.',
+          'Nothing in these terms limits rights you have under Nigerian consumer protection law that cannot be limited.',
+        ],
+      },
+      {
+        heading: 'Changes and law',
+        body: [
+          'We may update these terms. If changes are significant, we will tell you in the app or by email before they apply.',
+          'These terms are governed by the laws of the Federal Republic of Nigeria.',
+          'Questions: support@ojaoncampus.com.',
+        ],
+      },
+    ],
+  },
+  privacy: {
+    slug: 'privacy',
+    title: 'Privacy Policy',
+    updated: '21 December 2026',
+    summary:
+      'This policy explains what personal data Oja collects, why, who we share it with, and the rights you have under the Nigeria Data Protection Act 2023. PAVLAB TECHNOLOGIES LTD is the data controller.',
+    sections: [
+      {
+        heading: 'What we collect',
+        body: [
+          'Account details: name, username, email, phone number, campus, profile photo, and how you signed in (email, Google, or Facebook).',
+          'Orders: items, amounts, payment references, pickup or delivery details, delivery addresses and phone numbers you give, order chat messages, reviews, and order issues.',
+          'Stall owners: stall details, settlement bank name and account number, and the result of a one-time BVN identity check. Oja stores only the last four digits of your BVN, never the full number.',
+          'Support: messages you send to Bode, support tickets, emails, and WhatsApp chats with Oja.',
+          'Usage: pages viewed, device and browser type, and errors, collected with analytics cookies and similar storage.',
+          'We do not collect card numbers — Paystack handles card details directly.',
+        ],
+      },
+      {
+        heading: 'Why we use it',
+        body: [
+          'To run your account and the marketplace: show stalls and products, take orders, process payments and payouts, and arrange pickup or delivery (contract).',
+          'To verify stall owners and prevent fraud, chargebacks, and abuse (legitimate interests and legal obligations).',
+          'To send order receipts, status updates, and security messages by email, SMS, WhatsApp, or app notifications (contract).',
+          'To answer support requests and resolve disputes (contract and legitimate interests).',
+          'To understand how Oja is used and fix problems (legitimate interests). You can block analytics cookies in your browser.',
+          'To keep financial and tax records the law requires (legal obligation).',
+        ],
+      },
+      {
+        heading: 'Who we share it with',
+        body: [
+          'Stalls and runners: the stall you buy from and the runner delivering your order see what they need to fulfil it (name, order, pickup or delivery details, phone).',
+          'Paystack: payments, refunds, BVN identity checks, and stall settlement.',
+          'Brevo: sending emails and SMS. Zoho: our support inbox.',
+          'Meta (WhatsApp): order and support messages when you chat with Oja on WhatsApp.',
+          'Amazon Web Services: hosting for our servers, database, and uploaded photos.',
+          'PostHog: product analytics and error reports.',
+          'AI providers (OpenAI, Google, Groq): to draft replies in our support assistant, Bode. We send only what is needed to answer the request.',
+          'Authorities: when the law requires it, or to protect users and Oja from fraud or harm.',
+          'We do not sell your personal data.',
+        ],
+      },
+      {
+        heading: 'Where it is stored',
+        body: [
+          'Some of these providers store or process data outside Nigeria (for example in the European Union and the United States). We use providers that apply appropriate safeguards, as the Nigeria Data Protection Act requires.',
+        ],
+      },
+      {
+        heading: 'How long we keep it',
+        body: [
+          'Account data: while your account is open. When you ask us to delete your account, we delete or anonymise your data, except what we must keep.',
+          'Orders and payment records: as long as Nigerian tax and financial record-keeping laws require.',
+          'Support messages and analytics: only as long as they are useful to run and improve Oja.',
+        ],
+      },
+      {
+        heading: 'Your rights',
+        body: [
+          'You can ask to see, correct, download, or delete your personal data, object to or restrict some uses, and withdraw consent where we rely on it.',
+          'Email privacy@ojaoncampus.com from the email on your account. We reply within 30 days and may ask you to confirm your identity.',
+          'If you are not satisfied, you can complain to the Nigeria Data Protection Commission (NDPC).',
+        ],
+      },
+      {
+        heading: 'Security',
+        body: [
+          'Connections to Oja use HTTPS, passwords are stored hashed, and access to stall and payment data is limited to staff who need it.',
+          'No system is perfectly secure. If a breach affects your data, we will tell you and the NDPC as the law requires.',
+        ],
+      },
+      {
+        heading: 'Children',
+        body: [
+          'Oja is built for university communities and is meant for users aged 18 and over. Users under 18 should use Oja only with a parent or guardian’s consent.',
+        ],
+      },
+      {
+        heading: 'Changes and contact',
+        body: [
+          'We will update this page when our practices change and tell you about significant changes in the app or by email.',
+          'Privacy questions and requests: privacy@ojaoncampus.com. Everything else: support@ojaoncampus.com.',
+        ],
+      },
+    ],
+  },
 };
 
 const NAV: { slug: LegalSlug; label: string }[] = [
+  { slug: 'terms', label: 'Terms' },
+  { slug: 'privacy', label: 'Privacy' },
   { slug: 'acceptable-use', label: 'Acceptable use' },
   { slug: 'shipping', label: 'Shipping' },
   { slug: 'returns', label: 'Returns' },
@@ -179,10 +346,10 @@ export class LegalComponent {
   readonly doc = toSignal(
     this.route.data.pipe(
       map((data) => {
-        const slug = (data['slug'] as LegalSlug) || 'acceptable-use';
-        return DOCS[slug] || DOCS['acceptable-use'];
+        const slug = (data['slug'] as LegalSlug) || 'terms';
+        return DOCS[slug] || DOCS['terms'];
       }),
     ),
-    { initialValue: DOCS['acceptable-use'] },
+    { initialValue: DOCS['terms'] },
   );
 }
