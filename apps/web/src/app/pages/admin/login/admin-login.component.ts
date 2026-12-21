@@ -49,7 +49,7 @@ export class AdminLoginComponent {
       error: () => {
         this.busy = false;
         this.error =
-          'That admin email and password did not match. Use admin@oja.local / OjaRoom2026 (Oja /ops control room — not Strapi /admin).';
+          'That admin email and password did not match. This is the Oja /ops control room login, not Strapi /admin.';
       },
     });
   }

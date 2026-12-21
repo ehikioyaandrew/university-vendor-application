@@ -357,6 +357,11 @@ export default {
     // /ops (Angular) uses users-permissions admin@oja.local — NOT Strapi panel /admin.
     const adminEmail = 'admin@oja.local';
     const adminPassword = process.env.OJA_ADMIN_PASSWORD || 'OjaRoom2026';
+    if (!process.env.OJA_ADMIN_PASSWORD && process.env.NODE_ENV === 'production') {
+      strapi.log.warn(
+        'OJA_ADMIN_PASSWORD is not set — /ops admin is using the default password. Set it on this server and restart.',
+      );
+    }
     const existingAdmin = await strapi.db.query('plugin::users-permissions.user').findOne({
       where: { email: adminEmail },
       populate: ['role'],
