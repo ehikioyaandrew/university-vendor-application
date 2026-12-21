@@ -9,6 +9,8 @@ import { RouterLink } from '@angular/router';
       <div class="site-footer__inner">
         <p class="site-footer__brand">Oja campus market</p>
         <nav class="site-footer__legal" aria-label="Legal">
+          <a routerLink="/legal/terms">Terms</a>
+          <a routerLink="/legal/privacy">Privacy</a>
           <a routerLink="/legal/acceptable-use">Acceptable use</a>
           <a routerLink="/legal/shipping">Shipping</a>
           <a routerLink="/legal/returns">Returns</a>
