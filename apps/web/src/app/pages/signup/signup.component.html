@@ -106,6 +106,12 @@
       <p-message severity="error" [text]="error" />
     }
     <p-button type="submit" styleClass="oja-auth-primary" [label]="submitLabel" [fluid]="true" [loading]="busy" />
+    <p class="m-0 text-[13px] font-semibold text-oja-muted">
+      By opening a stall you agree to our
+      <a class="font-extrabold text-oja-deep" routerLink="/legal/terms">Terms</a>,
+      <a class="font-extrabold text-oja-deep" routerLink="/legal/acceptable-use">Acceptable Use Policy</a> and
+      <a class="font-extrabold text-oja-deep" routerLink="/legal/privacy">Privacy Policy</a>.
+    </p>
     <p class="m-0 font-semibold text-oja-muted">
       Already selling? <a class="font-extrabold text-oja-deep" routerLink="/login">Log in</a>
     </p>

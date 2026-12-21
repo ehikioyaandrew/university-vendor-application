@@ -43,7 +43,21 @@ import { LegalComponent } from './pages/legal/legal.component';
 
 export const routes: Routes = [
   { path: '', component: LandingComponent },
-  { path: 'legal', pathMatch: 'full', redirectTo: 'legal/acceptable-use' },
+  { path: 'legal', pathMatch: 'full', redirectTo: 'legal/terms' },
+  {
+    path: 'legal/terms',
+    component: LegalComponent,
+    data: { slug: 'terms' },
+  },
+  {
+    path: 'legal/privacy',
+    component: LegalComponent,
+    data: { slug: 'privacy' },
+  },
+  { path: 'terms', redirectTo: 'legal/terms', pathMatch: 'full' },
+  { path: 'privacy', redirectTo: 'legal/privacy', pathMatch: 'full' },
+  { path: 'legal/terms-of-service', redirectTo: 'legal/terms', pathMatch: 'full' },
+  { path: 'legal/privacy-policy', redirectTo: 'legal/privacy', pathMatch: 'full' },
   {
     path: 'legal/acceptable-use',
     component: LegalComponent,

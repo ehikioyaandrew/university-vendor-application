@@ -274,6 +274,13 @@
         [loading]="busy"
         [fluid]="true"
       />
+      @if (mode === 'register') {
+        <p class="m-0 text-[13px] font-semibold text-oja-muted">
+          By creating an account you agree to our
+          <a class="font-extrabold text-oja-deep" routerLink="/legal/terms">Terms</a> and
+          <a class="font-extrabold text-oja-deep" routerLink="/legal/privacy">Privacy Policy</a>.
+        </p>
+      }
 
       <div class="grid gap-3 pt-1">
         @if (mode === 'login') {
