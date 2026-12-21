@@ -59,7 +59,7 @@ const DOCS: Record<LegalSlug, LegalDoc> = {
         heading: 'Enforcement',
         body: [
           'We may warn, hide listings, hold payouts that landed on our main account, suspend accounts, or involve campus authorities or law enforcement when needed.',
-          'Questions: reply through Bode / in-app support, or email noreply@ojaoncampus.com (mark “Acceptable use”).',
+          'Questions: reply through Bode / in-app support, or email support@ojaoncampus.com (mark “Acceptable use”).',
         ],
       },
     ],
@@ -152,7 +152,7 @@ const DOCS: Record<LegalSlug, LegalDoc> = {
       {
         heading: 'Contact',
         body: [
-          'Use Bode or in-app support from your order, or email noreply@ojaoncampus.com with your order reference (mark “Refund” or “Dispute”).',
+          'Use Bode or in-app support from your order, or email support@ojaoncampus.com with your order reference (mark “Refund” or “Dispute”).',
         ],
       },
     ],
