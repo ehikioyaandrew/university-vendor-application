@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { ToastModule } from 'primeng/toast';
 import { LoadingService } from './core/loading.service';
 import { PosthogService } from './core/posthog.service';
+import { PushService } from './core/push.service';
 import { SessionService } from './core/session.service';
 import { ThemeService } from './core/theme.service';
 import { BodeDeskComponent } from './ui/bode-desk/bode-desk.component';
@@ -23,5 +24,6 @@ export class AppComponent {
     // Init analytics (no-op without posthogKey); identify returning sessions.
     const posthog = inject(PosthogService);
     posthog.identify(inject(SessionService).user());
+    inject(PushService).init();
   }
 }

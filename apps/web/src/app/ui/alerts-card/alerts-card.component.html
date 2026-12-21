@@ -1,0 +1,71 @@
+@if (visible) {
+  <section class="alerts-card" [class.alerts-card--settings]="variant === 'settings'" aria-label="Order alerts">
+    @switch (push.state()) {
+      @case ('off') {
+        <div class="alerts-card__copy">
+          <strong>Turn on order alerts</strong>
+          <p>{{ pitch() }}</p>
+        </div>
+        <div class="alerts-card__actions">
+          <p-button label="Turn on alerts" size="small" [loading]="push.busy()" (onClick)="enable()" />
+          @if (push.canInstall()) {
+            <p-button label="Install Oja" size="small" [outlined]="true" (onClick)="push.install()" />
+          }
+          @if (variant === 'prompt') {
+            <p-button label="Not now" size="small" [text]="true" (onClick)="push.dismiss()" />
+          }
+        </div>
+      }
+      @case ('on') {
+        <div class="alerts-card__copy">
+          @if (variant === 'settings') {
+            <strong>Order alerts are on</strong>
+            <p>This device gets a ping when an order moves.</p>
+          } @else {
+            <strong>Install Oja</strong>
+            <p>Open Oja from your home screen like an app.</p>
+          }
+        </div>
+        <div class="alerts-card__actions">
+          @if (push.canInstall()) {
+            <p-button label="Install Oja" size="small" (onClick)="push.install()" />
+          }
+          @if (variant === 'settings') {
+            <p-button label="Send test" size="small" [outlined]="true" [loading]="testing()" (onClick)="test()" />
+            <p-button label="Turn off" size="small" [text]="true" (onClick)="disable()" />
+          } @else {
+            <p-button label="Not now" size="small" [text]="true" (onClick)="push.dismiss()" />
+          }
+        </div>
+      }
+      @case ('ios-install') {
+        <div class="alerts-card__copy">
+          <strong>Get order alerts on iPhone</strong>
+          <p>iPhone only shows Oja alerts once Oja is on your Home Screen (iOS 16.4 or newer).</p>
+          <ol>
+            <li>Tap the <b>Share</b> button in Safari.</li>
+            <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+            <li>Open Oja from your Home Screen and tap <b>Turn on alerts</b>.</li>
+          </ol>
+        </div>
+        @if (variant === 'prompt') {
+          <div class="alerts-card__actions">
+            <p-button label="Got it" size="small" [text]="true" (onClick)="push.dismiss()" />
+          </div>
+        }
+      }
+      @case ('blocked') {
+        <div class="alerts-card__copy">
+          <strong>Order alerts are blocked</strong>
+          <p>Open your browser's site settings for Oja, allow notifications, then reload this page.</p>
+        </div>
+      }
+      @default {
+        <div class="alerts-card__copy">
+          <strong>Order alerts</strong>
+          <p>This browser cannot show Oja alerts. Use Chrome on Android, or add Oja to your iPhone Home Screen.</p>
+        </div>
+      }
+    }
+  </section>
+}

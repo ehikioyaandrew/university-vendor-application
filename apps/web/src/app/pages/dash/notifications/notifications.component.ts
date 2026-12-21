@@ -7,11 +7,12 @@ import { TextareaModule } from 'primeng/textarea';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { AdminNotification } from '../../../core/models';
+import { AlertsCardComponent } from '../../../ui/alerts-card/alerts-card.component';
 import { StallStore } from '../stall.store';
 
 @Component({
   selector: 'app-dash-notifications',
-  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, TextareaModule],
+  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, TextareaModule, AlertsCardComponent],
   templateUrl: './notifications.component.html',
   styleUrl: './notifications.component.scss',
 })

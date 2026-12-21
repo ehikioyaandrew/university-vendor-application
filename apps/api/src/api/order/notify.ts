@@ -5,6 +5,7 @@ import { getOps } from '../ops/settings';
 import { sendWhatsAppTemplate, whatsappConfigured } from '../ops/whatsapp';
 import { brevoConfigured, sendBrevoSms } from '../ops/brevo';
 import { deliverTransactionalEmail } from '../ops/mail';
+import { pushToShopOwner, pushToUser } from '../push-subscription/send';
 import {
   absoluteMediaUrl,
   orderPaidBuyerTemplate,
@@ -46,7 +47,21 @@ export async function notifyShop(
   emitToShop(input.shopId, 'stall:refresh', { reason: input.kind || 'new_order', at: Date.now() });
   emitAdminPulse('notification');
 
+  if ((input.channel || 'in_app') === 'in_app') {
+    void pushToShopOwner(strapi, input.shopId, {
+      title: input.title,
+      body: input.body,
+      url: (input.kind || 'new_order') === 'new_order' ? '/dashboard/orders' : '/dashboard/notifications',
+      tag: input.orderCode ? `order-${input.orderCode}` : undefined,
+    }).catch((err) => {
+      strapi.log.warn(`Stall push skip: ${(err as Error)?.message || err}`);
+    });
+  }
+
   if ((input.kind || 'new_order') === 'new_order' && input.paymentConfirmed) {
+    await maybePushPaidOrderBuyer(strapi, input).catch((err) => {
+      strapi.log.warn(`Buyer paid push skip: ${(err as Error)?.message || err}`);
+    });
     await maybeWhatsAppPaidOrder(strapi, input).catch((err) => {
       strapi.log.warn(`WhatsApp paid-order skip: ${(err as Error)?.message || err}`);
     });
@@ -92,6 +107,7 @@ async function loadOrderContacts(strapi: Core.Strapi, orderDocumentId?: string) 
     code?: string;
     buyerName?: string;
     customer?: {
+      id?: number;
       email?: string;
       contactEmail?: string;
       phone?: string;
@@ -148,6 +164,20 @@ async function maybeEmailPaidOrder(
     });
     await deliverTransactionalEmail(strapi, { to: buyerTo, ...mail });
   }
+}
+
+async function maybePushPaidOrderBuyer(
+  strapi: Core.Strapi,
+  input: { orderCode?: string; orderDocumentId?: string },
+) {
+  const order = await loadOrderContacts(strapi, input.orderDocumentId);
+  const code = String(input.orderCode || order?.code || '').trim();
+  await pushToUser(strapi, order?.customer?.id, {
+    title: 'Payment received',
+    body: `Order ${code} is paid. ${order?.shop?.name || 'The stall'} will start preparing it.`,
+    url: '/orders',
+    tag: code ? `order-${code}` : undefined,
+  });
 }
 
 async function maybeSmsPaidOrder(
@@ -241,6 +271,14 @@ export async function notifyOrderProgress(
   if (!order) return;
   const code = String(order.code || '').trim();
   const pickup = String(order.pickupCode || '').trim();
+  await pushToUser(strapi, order.customer?.id, {
+    title: `Order ${code}`.trim(),
+    body: `Your order ${copy}.`,
+    url: '/orders',
+    tag: code ? `order-${code}` : undefined,
+  }).catch((err) => {
+    strapi.log.warn(`Order status push skip: ${(err as Error)?.message || err}`);
+  });
   const buyerTo =
     realEmail(order.buyerEmail) || realEmail(order.customer?.contactEmail) || realEmail(order.customer?.email);
   if (buyerTo) {
