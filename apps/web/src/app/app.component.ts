@@ -8,10 +8,11 @@ import { SessionService } from './core/session.service';
 import { ThemeService } from './core/theme.service';
 import { BodeDeskComponent } from './ui/bode-desk/bode-desk.component';
 import { OjaLoaderComponent } from './ui/oja-loader/oja-loader.component';
+import { UpdateBannerComponent } from './ui/update-banner/update-banner.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, ToastModule, OjaLoaderComponent, BodeDeskComponent],
+  imports: [RouterOutlet, ToastModule, OjaLoaderComponent, BodeDeskComponent, UpdateBannerComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
 })

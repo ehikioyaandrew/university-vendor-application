@@ -11,7 +11,7 @@ import { catchError, map } from 'rxjs/operators';
 import { ApiService } from '../../core/api.service';
 import { assetUrl, productPhoto } from '../../core/media';
 import { NotifyService } from '../../core/notify.service';
-import { Order, OrderItem, Product, orderCheckoutUrl, orderPayRef } from '../../core/models';
+import { Order, OrderItem, Product, orderCheckoutUrl, orderPayRef, paidCallbackUrl } from '../../core/models';
 import { isRealPayEmail, readPayEmail, savePayEmail } from '../../core/pay-email';
 import { PosthogService } from '../../core/posthog.service';
 import { RealtimeService } from '../../core/realtime.service';
@@ -595,8 +595,8 @@ export class BuyerOrdersComponent {
         this.email = email;
         savePayEmail(email);
       }
-      window.open(existingUrl, '_blank', 'noopener');
-      this.notify.info('Paystack reopened — after paying, tap I’ve paid — verify.');
+      this.notify.info('Opening Paystack — you’ll come back here after paying.');
+      window.location.assign(existingUrl);
       return;
     }
 
@@ -613,19 +613,22 @@ export class BuyerOrdersComponent {
     this.needEmail = false;
     savePayEmail(email);
     this.busyId = order.documentId;
-    const callbackUrl = `${window.location.origin}/orders?paid=${order.documentId}`;
-    this.api.payWithPaystack(token, order.documentId, { email, callbackUrl }).subscribe({
+    this.api.payWithPaystack(token, order.documentId, { email, callbackUrl: paidCallbackUrl() }).subscribe({
       next: (response) => {
-        this.busyId = '';
+        const url = response.meta?.checkoutUrl || orderCheckoutUrl(response.data);
+        if (!url) {
+          this.busyId = '';
+          this.notify.fail('Paystack did not return a checkout link. Try again.');
+          this.reload();
+          return;
+        }
         const fee = Number(response.meta?.checkoutFee || 0);
         this.notify.ok(
           fee > 0
-            ? `Paystack opened — items ₦${Number(response.meta?.itemTotal || order.amount).toLocaleString('en-NG')} + checkout fee ₦${fee.toLocaleString('en-NG')}.`
-            : 'Paystack checkout opened.',
+            ? `Opening Paystack — items ₦${Number(response.meta?.itemTotal || order.amount).toLocaleString('en-NG')} + checkout fee ₦${fee.toLocaleString('en-NG')}.`
+            : 'Opening Paystack — you’ll come back here after paying.',
         );
-        const url = response.meta?.checkoutUrl || orderCheckoutUrl(response.data);
-        if (url) window.open(url, '_blank', 'noopener');
-        this.reload();
+        window.location.assign(url);
       },
       error: (err) => {
         this.busyId = '';
