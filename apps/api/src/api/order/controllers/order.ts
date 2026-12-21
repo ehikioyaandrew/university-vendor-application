@@ -1365,7 +1365,11 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     if (markingCollected && saved.pickupCode) {
       const given = String(body.pickupCode || '').replace(/\D/g, '');
       if (given !== String(saved.pickupCode)) {
-        return ctx.badRequest('Enter the pickup code the buyer shows');
+        return ctx.badRequest(
+          given
+            ? 'That pickup code does not match this order. Check the code on the buyer’s Oja order.'
+            : 'Enter the pickup code the buyer shows',
+        );
       }
     }
 

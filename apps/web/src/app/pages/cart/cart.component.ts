@@ -6,7 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { productPhoto } from '../../core/media';
-import { Address, Cart, CartLine } from '../../core/models';
+import { Address, Cart, CartLine, paidCallbackUrl } from '../../core/models';
 import { isRealPayEmail, readPayEmail, savePayEmail } from '../../core/pay-email';
 import { PosthogService } from '../../core/posthog.service';
 import { SessionService } from '../../core/session.service';
@@ -226,7 +226,7 @@ export class CartComponent {
       savePayEmail(email);
     }
     this.busy = true;
-    const callbackUrl = `${window.location.origin}/orders`;
+    const callbackUrl = paidCallbackUrl();
     this.api
       .checkoutCart(token, {
         fulfillment: this.fulfillment,

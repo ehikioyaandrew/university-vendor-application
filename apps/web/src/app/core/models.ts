@@ -517,6 +517,11 @@ export function orderCheckoutUrl(order?: Pick<Order, 'paymentCheckoutUrl' | 'squ
   return order?.paymentCheckoutUrl || order?.squadCheckoutUrl || '';
 }
 
+/** Where Paystack sends the buyer after paying; the API adds `?paid=<order>` and My orders auto-verifies. */
+export function paidCallbackUrl() {
+  return `${window.location.origin}/orders`;
+}
+
 /** True for Paystack orders and old rows stored as 'squad'. */
 export function paidOnline(method?: string | null) {
   return method === 'paystack' || method === 'squad';

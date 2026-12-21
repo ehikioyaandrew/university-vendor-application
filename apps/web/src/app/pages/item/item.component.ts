@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { NotifyService } from '../../core/notify.service';
 import { MediaAsset, assetUrl } from '../../core/media';
-import { Order, Product, Review, orderCheckoutUrl } from '../../core/models';
+import { Order, Product, Review, orderCheckoutUrl, paidCallbackUrl } from '../../core/models';
 import { PosthogService } from '../../core/posthog.service';
 import { SavedService } from '../../core/saved.service';
 import { SessionService } from '../../core/session.service';
@@ -315,14 +315,17 @@ export class ItemComponent {
               goOrders();
               return;
             }
-            this.api.payWithPaystack(token, response.data.documentId, { email }).subscribe({
+            this.api.payWithPaystack(token, response.data.documentId, { email, callbackUrl: paidCallbackUrl() }).subscribe({
               next: (paid) => {
-                this.busy = false;
                 this.order = paid.data;
-                this.notify.ok('Opening Paystack checkout…');
                 const url = paid.meta?.checkoutUrl || orderCheckoutUrl(paid.data);
-                if (url) window.open(url, '_blank', 'noopener');
-                goOrders();
+                if (!url) {
+                  this.busy = false;
+                  goOrders();
+                  return;
+                }
+                this.notify.ok('Opening Paystack — you’ll come back here after paying.');
+                window.location.assign(url);
               },
               error: (err) => {
                 this.busy = false;
@@ -359,12 +362,12 @@ export class ItemComponent {
       return;
     }
     this.busy = true;
-    this.api.payWithPaystack(token, this.order.documentId, { email }).subscribe({
+    this.api.payWithPaystack(token, this.order.documentId, { email, callbackUrl: paidCallbackUrl() }).subscribe({
       next: (paid) => {
-        this.busy = false;
         this.order = paid.data;
         const url = paid.meta?.checkoutUrl || orderCheckoutUrl(paid.data);
-        if (url) window.open(url, '_blank', 'noopener');
+        if (url) window.location.assign(url);
+        else this.busy = false;
       },
       error: (err) => {
         this.busy = false;

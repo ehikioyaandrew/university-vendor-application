@@ -163,6 +163,7 @@ export class DashOrdersComponent {
   }
 
   select(order: Order) {
+    if (order.documentId !== this.selectedId) this.pickupCode = '';
     this.selectedId = order.documentId;
   }
 
@@ -223,10 +224,21 @@ export class DashOrdersComponent {
     this.save(order, { fulfillmentStatus: 'ready' });
   }
 
+  get pickupDigits() {
+    return this.pickupCode.replace(/\D/g, '');
+  }
+
+  canHandOver(order: Order) {
+    if (order.fulfillment === 'delivery') return false;
+    if (order.status === 'collected' || order.status === 'cancelled') return false;
+    if (order.fulfillmentStatus === 'collected' || order.fulfillmentStatus === 'cancelled') return false;
+    return order.status === 'paid' || order.fulfillmentStatus === 'ready';
+  }
+
   collect(order: Order) {
-    const pickupCode = this.pickupCode.trim();
-    if (order.hasPickupCode && pickupCode.replace(/\D/g, '').length < 4) {
-      this.notify.fail('Enter the pickup code the buyer shows.');
+    const pickupCode = this.pickupDigits;
+    if (order.hasPickupCode && pickupCode.length < 6) {
+      this.notify.fail('Enter the 6-digit pickup code the buyer shows.');
       return;
     }
     this.save(order, {
@@ -314,17 +326,31 @@ export class DashOrdersComponent {
       return;
     }
     this.busy = true;
-    this.api.payWithPaystack(token, order.documentId, { email }).subscribe({
+    // Open the tab during the tap; a tab opened after the API reply gets popup-blocked.
+    const tab = window.open('', '_blank');
+    const callbackUrl = `${window.location.origin}/dashboard/orders`;
+    this.api.payWithPaystack(token, order.documentId, { email, callbackUrl }).subscribe({
       next: (response) => {
         this.busy = false;
         this.selectedId = order.documentId;
-        this.notify.ok('Paystack checkout ready — open the link for the buyer.');
         this.stall.refreshLive();
         const url = response.meta?.checkoutUrl || orderCheckoutUrl(response.data);
-        if (url && typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
+        if (!url) {
+          tab?.close();
+          this.notify.fail('Paystack did not return a checkout link. Try again.');
+          return;
+        }
+        if (tab) {
+          tab.opener = null;
+          tab.location.href = url;
+          this.notify.ok('Paystack checkout opened in a new tab for the buyer.');
+        } else {
+          this.notify.info('Your browser blocked the new tab. Tap Reopen link.');
+        }
       },
       error: (err) => {
         this.busy = false;
+        tab?.close();
         this.notify.fail(err?.error?.error?.message || 'Could not start Paystack checkout.');
       },
     });
@@ -377,6 +403,10 @@ export class DashOrdersComponent {
           amount: order.amount,
         });
         this.selectedId = order.documentId;
+        if (input.status === 'collected') {
+          this.pickupCode = '';
+          this.notify.ok('Code matched. Order collected.');
+        }
         this.stall.refreshLive();
       },
       error: (err) => {
