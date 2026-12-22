@@ -33,6 +33,11 @@ export class AlertsCardComponent {
       : 'Get a ping when your order is paid, ready, or on its way, even with Oja closed.',
   );
 
+  /** In a browser tab while this browser already has the Oja app installed. */
+  get installedElsewhere() {
+    return this.push.installed() && !this.push.isStandalone();
+  }
+
   get visible() {
     if (!this.session.token()) return false;
     if (this.variant === 'settings') return true;

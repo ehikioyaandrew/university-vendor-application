@@ -33,6 +33,8 @@ export class PushService {
 
   readonly state = signal<AlertsState>('unsupported');
   readonly canInstall = signal(false);
+  /** Running as the app, or this browser already has Oja installed (Chrome/Edge only can tell). */
+  readonly installed = signal(false);
   readonly dismissed = signal(localStorage.getItem(DISMISSED) === '1');
   readonly busy = signal(false);
 
@@ -43,13 +45,15 @@ export class PushService {
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault();
       this.installEvent = event as InstallPromptEvent;
-      this.canInstall.set(true);
+      this.canInstall.set(!this.installed());
     });
     window.addEventListener('appinstalled', () => {
       this.installEvent = null;
+      this.installed.set(true);
       this.canInstall.set(false);
       this.posthog.capture('app_installed');
     });
+    void this.detectInstalled();
 
     if ('serviceWorker' in navigator) {
       this.registration = navigator.serviceWorker.register('/sw.js').catch(() => null);
@@ -58,6 +62,23 @@ export class PushService {
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => void this.syncIfGranted());
+  }
+
+  private async detectInstalled() {
+    if (this.isStandalone()) {
+      this.installed.set(true);
+      return;
+    }
+    const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> };
+    try {
+      const apps = (await nav.getInstalledRelatedApps?.()) || [];
+      if (apps.length) {
+        this.installed.set(true);
+        this.canInstall.set(false);
+      }
+    } catch {
+      // Not supported (Firefox, Safari): fall back to the browser's own install check.
+    }
   }
 
   isIos() {
