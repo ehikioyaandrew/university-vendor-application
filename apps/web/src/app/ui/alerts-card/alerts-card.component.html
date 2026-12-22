@@ -5,6 +5,9 @@
         <div class="alerts-card__copy">
           <strong>Turn on order alerts</strong>
           <p>{{ pitch() }}</p>
+          @if (installedElsewhere) {
+            <p>Oja is already installed on this device. Open it from your apps instead of installing again.</p>
+          }
         </div>
         <div class="alerts-card__actions">
           <p-button label="Turn on alerts" size="small" [loading]="push.busy()" (onClick)="enable()" />
@@ -21,6 +24,9 @@
           @if (variant === 'settings') {
             <strong>Order alerts are on</strong>
             <p>This device gets a ping when an order moves.</p>
+            @if (installedElsewhere) {
+              <p>Oja is already installed on this device. Open it from your apps instead of installing again.</p>
+            }
           } @else {
             <strong>Install Oja</strong>
             <p>Open Oja from your home screen like an app.</p>
@@ -47,6 +53,7 @@
             <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
             <li>Open Oja from your Home Screen and tap <b>Turn on alerts</b>.</li>
           </ol>
+          <p>Already added? Open Oja from your Home Screen instead of adding it again.</p>
         </div>
         @if (variant === 'prompt') {
           <div class="alerts-card__actions">
